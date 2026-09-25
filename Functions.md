@@ -1,7 +1,5 @@
 <!-- Generated from docs/language/Functions.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-# Functions
-
 Functions play an important role in Salvo lang:
 
 * They define the contracts of qualifiers.
@@ -139,7 +137,7 @@ params Yield<It, T> {
 // declared one for a pass of your own, since this module beats core.
 ```
 
-We have already seen some examples of functions, so now we will move to the extra bits around the arrow: effects and deductions.
+Beyond the declaration itself, two things hang off the arrow: effects and deductions.
 
 ## Implicit parameters
 
@@ -229,5 +227,5 @@ Details worth knowing:
   Resolution runs *between* the arguments, not after them, so a variable that
   appears only in the implicit's type is still inferred. A `?Yield<It, T>`
   spread goes one step further: `T` is read off `It`'s own declaration (see
-  [Passes](Passes.md)), so the element type of a
+  [Passes](Passes)), so the element type of a
   combinator is never written.

@@ -1,7 +1,5 @@
 <!-- Generated from docs/language/Generics-and-Aliases.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-# Generics and type aliases
-
 ## Generic types
 
 Structs, qualifiers, and arrays can all refer to generic types, using the following syntax:
@@ -70,4 +68,4 @@ Type aliases can be convenient for making union and tuple types more readable. Y
 type Result<S, T> = Ok S | Err T
 ```
 
-Type aliases need to be imported like everything else (see below for details).
+Type aliases need to be imported like everything else ([Modules](Modules)).

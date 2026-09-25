@@ -1,7 +1,5 @@
 <!-- Generated from docs/language/Testing.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-# Testing
-
 A test is a declaration:
 
 ```
@@ -22,6 +20,12 @@ test heap :: pops come out in order ... FAILED
 ```
 
 ## Where tests live
+
+```
+src/
+  cart.sv            // the module
+  cart.test.sv       // its tests — part of the module, so they see its privates
+```
 
 **In a companion file, always.** The tests of module `heap` live in `heap.test.sv` beside `heap.sv`, and a `test` block written in a production source file is an error naming the companion. `.test` is the one dot a file name may carry; the file is module `heap.test`, the **test annex** of module `heap`.
 

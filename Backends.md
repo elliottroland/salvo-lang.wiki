@@ -1,7 +1,5 @@
 <!-- Generated from docs/language/Backends.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-# Backends
-
 One of the aims of Salvo is to make it easy to integrate Salvo code with the backend code. To achieve this, the Salvo compiler builds an internal representation (in Rust), and passes this on to the configured backend implementation to write out the relevant target source code. In order to support this, we distinguish between two layers: the `intrinsic` layer, which is the compiler's, and the `platform` layer, which is yours. The core library is entirely intrinsic; everything an application needs from its target language is a platform effect.
 
 ## Intrinsic

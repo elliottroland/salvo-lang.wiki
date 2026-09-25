@@ -1,9 +1,5 @@
 <!-- Generated from docs/language/Passes.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-# Passes: how `for` works
-
-## Iteration: passes and `next`
-
 Iteration is ordinary Salvo, not a built-in protocol. A **pass** is a value
 that holds a position in a sequence, and a pass is advanced by a `next`
 returning either an element or the end:
@@ -57,11 +53,14 @@ fn next<A, B>(z: Mut Zip<A, B>) -> Emitted (A, B) | Finished => z: Mut { ... }
 ```
 
 Leave the clause off `Zip` and the `for` reports it:
-``` `Zip<(A, B)>` is not iterable … (`Zip` has a matching `next` — declare
-`: Yield<self, (A, B)>` on it to make it a pass) ```.
+
+```
+`Zip<(A, B)>` is not iterable … (`Zip` has a matching `next` — declare
+`: Yield<self, (A, B)>` on it to make it a pass)
+```
 
 A pass that owns something declares itself `linear struct` and names its
-death in its own file ([Linear types](Linear-Types.md)) — and the `for` loop is
+death in its own file ([Linear types](Linear-Types)) — and the `for` loop is
 **never** the discharge. Any *named* pass is advanced **where it lives**: the
 position the loop reaches is what the owner sees next, so a function can take
 two elements and leave the rest — and a linear pass is bound with `let`,

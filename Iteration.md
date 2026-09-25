@@ -1,7 +1,5 @@
 <!-- Generated from docs/language/Iteration.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-# Iteration
-
 ## Iterating anything: `Yield`
 
 `params` groups are how Salvo says what a Rust programmer would say with a
@@ -81,6 +79,13 @@ not — that is data, and the backends walk it in place — so the copy is only
 needed where you walk the same container twice through `iter`:
 `map(iter(copy(xs)), f)`.
 
+`Yield` is the pattern, not the only instance: `core.compare` declares
+`Ordered`, `Eq` and `Hashed` the same way
+([Comparison, equality and hashing](Comparison-and-Hashing)), and
+`core.list` declares `Locate` for algorithms generic over what a *position*
+is ([Mutable handles](Mutable-Handles)). A type joins any of them by
+declaring one function.
+
 ## Obligations: `params` groups on a type
 
 A `params` group can also be stated as an **obligation** on a struct, with a
@@ -139,7 +144,7 @@ Two things keep this a where-clause rather than a trait:
 
 One group is **designated**: the compiler knows `Yield<self, T>` by name and
 reads the clause itself — it is what makes a type a pass, so `for` resolves
-its `next` from the declaration ([Passes](Passes.md)).
+its `next` from the declaration ([Passes](Passes)).
 It is an ordinary `params` group otherwise — declared in std, spreadable
 with `?`. (Linearity used to be the second designated group; it is a
-declaration modifier now, `linear struct` — see [Linear types](Linear-Types.md).)
+declaration modifier now, `linear struct` — see [Linear types](Linear-Types).)

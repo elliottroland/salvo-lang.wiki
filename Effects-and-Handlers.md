@@ -1,7 +1,5 @@
 <!-- Generated from docs/language/Effects-and-Handlers.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-# Effects and handlers
-
 ## Effects
 
 Some modern languages have been playing with algebraic _effects_. At this early stage, we are just using them as a way of passing concrete implementations of "interfaces" around. An effect defines a set of functions which will be available to functions which declare a dependency on it:
@@ -218,6 +216,15 @@ The price of sharing used to be "a monitor declares no dependencies"; since the 
 A monitor serializes with a lock where an actor serializes with a mailbox, and one piece of state can be under only one of them — so a handler is one or the other, read off its shape: mutable state with `send fn` members is an actor's, mutable state with only plain members shares as a monitor. Fit: passive shared state — counters, caches, configuration, cursors, `Random`. A generic effect instance shares like any other: `handler CyclicRandom of Random<Int>` gets a monitor of `Random<Int>`, so genericity costs nothing here.
 
 ## Shareable by default: `use`, `use local`, and `local E`
+
+```
+use Counting()          // shareable: the instance may be captured by a spawn
+use local Counting()    // this frame only — nothing may capture it
+
+fn tally(n: Int) [local Tally] -> None {
+    …                   // declares that its handler need not be shareable
+}
+```
 
 `use H(args)` binds **shareable by default** (user decision 2026-09-20). A stateless handler binds *bare* — shareable without a lock, so `StdOutConsole` and friends pay nothing — and a stateful one binds as a **monitor**: lock-shaped from birth, effectively `let h = spawn H(args); use h`. A `use` of an addr or of a spawn expression is already a handle and needs no words. The motivating goal is *spawn-inheritance*: for `spawn H on pool(2)` to pick up the scope's effects without re-declaration, a bare `[E]` in a signature has to guarantee something that may cross a seam.
 

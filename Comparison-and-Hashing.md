@@ -1,9 +1,5 @@
 <!-- Generated from docs/language/Comparison-and-Hashing.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-# Comparison, equality and hashing
-
-## Comparison, equality and hashing
-
 Three capabilities are declared exactly this way, in `core.compare`:
 
 ```

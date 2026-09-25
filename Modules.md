@@ -1,7 +1,5 @@
 <!-- Generated from docs/language/Modules.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-# Modules and files
-
 The file extension for Salvo source code is `.sv`. Modules correspond to files, so that there is no need to specify the module name or path at the top of the file (as in Java and Kotlin).
 
 The compiler discovers sources by walking the source directory recursively. Hidden directories and cache directories (those carrying a `CACHEDIR.TAG` marker, such as Cargo's `target/`) are skipped. A `.svignore` file at the source root excludes further paths: one path per line, relative to the root, naming a file or a whole directory subtree; blank lines and `#` comments are ignored.
@@ -67,7 +65,7 @@ This is what makes interop itself a matter of *declaration*: a Salvo
 program reaches its target language through a `platform effect` — or a
 `platform handler`, a host implementation of an ordinary Salvo effect —
 whose member functions you declare and the compiler turns into an interface
-for the host to implement (see the backends section) — there is no way to
+for the host to implement (see [Backends](Backends)) — there is no way to
 name a Kotlin method or a Rust function that some declaration in scope does
 not already stand for. Dot-notation still reads like a method call
 (`text.shout()` is `shout(text)`), but the function has to exist. The same

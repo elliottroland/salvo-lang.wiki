@@ -12,6 +12,7 @@
 * [[Passes]]
 * [[Comparison and Hashing]]
 * [[Deductions and Ownership]]
+* [[Mutable Handles]]
 * [[Linear Types]]
 * [[Throwing]]
 * [[Effects and Handlers]]

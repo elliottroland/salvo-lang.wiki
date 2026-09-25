@@ -1,7 +1,5 @@
 <!-- Generated from docs/language/Files.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-# Files
-
 The filesystem is the first place all of this meets: an effect for the capability, linear tokens for the streams, a linear error that cannot be dropped in silence, a pass for the lines, and a `platform handler` at the very bottom.
 
 A program that reads a file declares `[Fs]` and nothing else:

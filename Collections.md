@@ -1,9 +1,5 @@
 <!-- Generated from docs/language/Collections.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-# Collections
-
-## Collections
-
 `List<T>`, `Set<T>` and `Map<K, V>` are the everyday collections, and each has a literal:
 
 ```
@@ -72,7 +68,7 @@ struct Point : auto Ordered<self>, auto Hashed<self> {
 }
 ```
 
-`auto Hashed<self>` generates the `hash` and `eq` that make it a `Set` element and a `Map` key; `auto Ordered<self>` generates the `cmp` that gives it `<`, `<=`, `>` and `>=` and makes it a key of the sorted collections. Both are checked where they are written: the struct may not be `canbe Mut` (a value that changed while a collection held it would corrupt that collection), and every field has to qualify too. A `List` or a tuple qualifies exactly when its elements do, comparing lexicographically. See [Comparison, equality and hashing](Comparison-and-Hashing.md) for the whole story, including hand-written implementations.
+`auto Hashed<self>` generates the `hash` and `eq` that make it a `Set` element and a `Map` key; `auto Ordered<self>` generates the `cmp` that gives it `<`, `<=`, `>` and `>=` and makes it a key of the sorted collections. Both are checked where they are written: the struct may not be `canbe Mut` (a value that changed while a collection held it would corrupt that collection), and every field has to qualify too. A `List` or a tuple qualifies exactly when its elements do, comparing lexicographically. See [Comparison, equality and hashing](Comparison-and-Hashing) for the whole story, including hand-written implementations.
 
 **Equality is opt-in, and compares field by field when generated:**
 
@@ -159,7 +155,7 @@ let numbers: Int[] = array_of(1, 2, 3)
 let zeros: Int[] = array_by(5, i -> 0)
 ```
 
-The array's size can be fetched from `numbers.size()` (see below for dot-notation of functions) and the array can be 0-indexed using `numbers[index]`. Indexing is an array's alone: a list exposes element access as `get(xs, i)`.
+The array's size can be fetched from `numbers.size()` (see [dot-notation](Functions) for calling a function that way) and the array can be 0-indexed using `numbers[index]`. Indexing is an array's alone: a list exposes element access as `get(xs, i)`.
 
 ## Any and Never
 

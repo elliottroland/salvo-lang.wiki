@@ -1,7 +1,5 @@
 <!-- Generated from docs/language/Time.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-# Time
-
 Time is a std module rather than a language feature, and it is not part of `core`, so it is imported. The surface is a dozen names, so one line brings all of it:
 
 ```
