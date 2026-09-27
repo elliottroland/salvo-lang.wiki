@@ -19,7 +19,7 @@ Salvo is an experimental high-level language which compiles to both Rust and Kot
 * [[Implicit Parameters]]
 * [[Lambdas and Variadics]]
 * [[Iteration]]
-* [[Passes]]
+* [[Iterators]]
 * [[Comparison and Hashing]]
 * [[Deductions and Ownership]]
 * [[Mutable Handles]]

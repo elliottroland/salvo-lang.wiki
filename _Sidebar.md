@@ -11,7 +11,7 @@
 * [[Implicit Parameters]]
 * [[Lambdas and Variadics]]
 * [[Iteration]]
-* [[Passes]]
+* [[Iterators]]
 * [[Comparison and Hashing]]
 * [[Deductions and Ownership]]
 * [[Mutable Handles]]
