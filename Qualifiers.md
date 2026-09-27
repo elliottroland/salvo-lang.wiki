@@ -336,21 +336,25 @@ A refinement is **trusted**, exactly as `-> +Q T` is: nothing proves that `add` 
 
 **Refinements travel with their qualifier.** A refinement declared inside `NonEmpty` applies wherever `NonEmpty` is in scope, and nowhere else — you opt into the refinements by opting into the qualifier. A qualifier may only speak about its *own* claim: `NonEmpty` cannot state what a call does to `Sorted`.
 
-**When refinements disagree, none of them apply.** Two qualifiers can both claim a call establishes them, and their claims can be mutually exclusive:
+**When refinements disagree, the call is refused.** Two qualifiers can both claim a call establishes them, and their claims can be mutually exclusive:
 
 ```
 qualifier Q1<T> of List<T> { ... refn something(list: List<T>) => list: +Q1 }
 qualifier Q2<T> of List<T> { ... refn something(list: List<T>) => list: +Q2 }
 ```
 
-Merging these would ask for `+Q1 +Q2`, which is impossible when neither declares `with` the other. That is not an error — the program still compiles, and `something` is simply a less useful function — but the compiler warns, because a refinement you imported silently doing nothing would be impossible to diagnose otherwise. You then have two remedies: test the property yourself with `is` after the call (always possible, since these are state qualifiers), or state the reconciled result in your own module with a top-level `refn`:
+Merging these would ask for `+Q1 +Q2`, which is impossible when neither declares `with` the other. Rather than pick one — and leave you to work out afterwards which claim your value ended up with — the compiler refuses the call and names the place that made each statement:
 
 ```
-// In your own module: replaces the qualifiers' refinements for `list`.
-refn something<T>(list: List<T>) => list: +Q1
+something@lib(xs)    // `lib`'s statement: establishes Q1
+something@main(xs)   // this module's: establishes Q2
 ```
 
-A top-level refinement is module-scoped and not importable. Reconciling is the consumer's call — a library shipping its own reconciliation would just move the disagreement one level up.
+The place you name is the only one that applies, so what the call establishes is what you asked for. Two refinements made by the *same* place are an error where they are written instead, since no selector could separate them.
+
+The other remedies: test the property yourself with `is` after the call (always possible, since these are state qualifiers), or declare `with` on your qualifier so both claims can co-apply and the disagreement disappears.
+
+**A refinement always lives in the qualifier whose claim it is about.** There is no top-level form — a qualifier is the one party entitled to say what happens to its claim, and having one refinement in two possible places bought nothing once ambiguity became a question a call answers. A *constructive* qualifier can hold refinements too, without a `qualifies`: `Sorted` cannot be tested at runtime and still has something to say about an insert that keeps it.
 
 Finally, a refinement reaches **inferred** deductions, so the fact does not die at one frame:
 

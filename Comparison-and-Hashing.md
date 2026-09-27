@@ -40,48 +40,69 @@ let yes = eq(1.5, 1.5)          // true
 there is no total order to promise — the same reason a sorted collection of
 them is refused.
 
-A type of your own joins in by declaring the function — and the *canonical* one
-for a type is written `@`-scoped to it, in the type's own file:
+A type of your own joins in by declaring the function. A function **declared on
+a type** travels with it, and there are two ways to declare one on a struct —
+inside its body, or as your file's answer to an obligation it states:
 
 ```
-struct Person { name: Str, age: Int }
+struct Person {
+    name: Str,
+    age: Int
 
-fn cmp@Person(a: Person, b: Person) -> Int {
+    fn cmp(a: Person, b: Person) -> Int {
+        return cmp(a.age, b.age)
+    }
+}
+```
+
+```
+struct Person : Ordered<self> { name: Str, age: Int }
+
+fn cmp(a: Person, b: Person) -> Int {
     return cmp(a.age, b.age)
 }
 ```
 
-`cmp@Person` is an ordinary function: `cmp(p, q)` and `p.cmp(q)` both reach it.
-The `@` adds two things. It **travels with the type** — a module that imports
-`Person` gets its canonical too, so "orderable" arrives with the type instead of
-depending on which of its file's names you happened to import — and it is what
-an implicit `?cmp` resolves to by default. `export` on it is explicit and must
-match the type's: a public type with a private canonical is a compile error, not
-a silent hole.
+Both declare `cmp` *on* `Person`, and either way it is an ordinary function:
+`cmp(p, q)` and `p.cmp(q)` reach it, and it takes part in overload ranking like
+anything else. What attachment adds is that it **travels with the type** — a
+module that imports `Person` gets its `cmp` too, so "orderable" arrives with the
+type instead of depending on which of its file's names you happened to import —
+and that an implicit `?cmp` resolves to it by default.
 
-Because a canonical is *the* implementation for its type, an ambiguity around
-one is never settled by scope. If another `cmp` also fits, the call says which
-it means, with the same selector the declaration was written with:
+The obligation form is also a check: `: Ordered<self>` says at the declaration
+that a matching `cmp` exists, rather than failing at some distant use.
+
+**Visibility.** A function inside the body takes the struct's own — writing
+`export` on it is an error, because it is contained in the struct. A *detached*
+fulfilment is its own declaration, so if the type is exported it must say
+`export` too; otherwise the capability would be unreachable in the modules that
+can use the type.
+
+**Naming one.** `cmp@Person` names the `cmp` declared on `Person` — at a call,
+and as a value:
 
 ```
-let by_age = cmp@Person(ada, bob)      // the canonical
+let by_age = cmp@Person(ada, bob)      // the one declared on the type
 let by_name = cmp@main(ada, bob)       // this module's own
 let younger = min_of(ada, bob, cmp = cmp@Person)
 ```
 
-A type can also promise the capability at its declaration,
-`struct Person : Ordered<self>`, which checks there that a matching `cmp`
-exists rather than failing at some distant use.
+You need the selector exactly when two `cmp`s fit: ambiguity is always refused
+rather than resolved by scope (see [Functions](Functions)).
 
 For the everyday case — compare the fields, in order — you do not write the
-bodies at all. `auto` asks the compiler for them, on the function:
+bodies at all. `auto` asks the compiler for them:
 
 ```
-struct Point { x: Int, y: Int }
+struct Point {
+    x: Int,
+    y: Int
 
-auto fn cmp@Point(a: Point, b: Point) -> Int
-auto fn eq@Point(a: Point, b: Point) -> Bool
-auto fn hash@Point(value: Point) -> Long
+    auto fn cmp(a: Point, b: Point) -> Int
+    auto fn eq(a: Point, b: Point) -> Bool
+    auto fn hash(value: Point) -> Long
+}
 ```
 
 An `auto fn` has no body: the compiler writes one from the fields. Ordering is
@@ -100,13 +121,16 @@ The point of `auto` being a modifier on the function is that a type can mix.
 Suppose `Person` should be ordered by name, with equality meaning "same rank":
 
 ```
-struct Person : Ordered<self>, Hashed<self> { name: Str, age: Int }
+struct Person : Hashed<self> {
+    name: Str,
+    age: Int
 
-auto fn cmp@Person(a: Person, b: Person) -> Int
-auto fn hash@Person(value: Person) -> Long
+    auto fn cmp(a: Person, b: Person) -> Int
+    auto fn hash(value: Person) -> Long
 
-fn eq@Person(a: Person, b: Person) -> Bool {
-    return cmp(a, b) == 0
+    fn eq(a: Person, b: Person) -> Bool {
+        return cmp(a, b) == 0
+    }
 }
 ```
 
@@ -161,3 +185,81 @@ argument** (`Heap<T>(?cmp) List<T>`), so two built under different orderings
 are different types and refuse to mix. That machinery — slots on a qualifier,
 and the function identities that fill them — is
 [Implicit parameters](Implicit-Parameters).
+
+A keyed container is the same story, and its **constructor asks for the
+identity**: `set_of` takes `?Hashed<T>`, `sorted_set_of` takes `?Ordered<T>`,
+and the pair that resolved lands in the type the call answers. So the ordinary
+case needs nothing —
+
+```
+let names: Mut Set<Str> = mut_set_of()          // the host's own identity
+let people: Mut Set<Person> = mut_set_of()      // `Person`'s declared pair
+```
+
+— and a container keyed by *something else* passes it, which is the one way to
+choose:
+
+```
+fn age_hash(p: Person) -> Long => p { return to_long(p.age) }
+fn same_age(a: Person, b: Person) -> Bool => a, b { return a.age == b.age }
+
+// two people of an age are one member here, and the type says so
+let byage: Mut Set<Person>(age_hash, same_age) =
+    mut_set_of(hash = age_hash, eq = same_age)
+```
+
+An annotation that names a pair does not *choose* it — it has to agree with
+what the constructor resolved, because what fills the slot is what the
+container is actually keyed by.
+
+A hash and an equality are only meaningful **together**: equal values must hash
+equally, and a container looks up by the hash first, so a custom equality beside
+somebody else's hash would quietly do nothing rather than fail. `Hashed` says so
+in its own declaration:
+
+```
+params Hashed<T> => eq with hash {
+    fn hash(value: T) -> Long
+    fn eq(a: T, b: T) -> Bool
+}
+```
+
+`=> eq with hash` means the two are one decision, so a call supplies both or
+neither — writing one and leaving the other to be found is an error that names
+the fix:
+
+```
+// Refused: `eq` is written here, `hash` would be resolved.
+let s: Mut Set<Point> = mut_set_of(eq = same_age)
+
+// Written out — now the pair is stated rather than assembled.
+let s: Mut Set<Point> = mut_set_of(hash = age_hash, eq = same_age)
+```
+
+A function that *holds* an identity says the same thing by taking the whole
+group: `fn collect<T>(x: T, ?Hashed<T>)` forwards both members to whatever it
+builds, where taking only `?hash` would leave the equality to be found. Taking
+the two as separate implicit parameters instead (`?hash: …, ?eq: …`) is how a
+signature opts out of the pairing, since the relation travels with the group.
+
+A **generic** function builds one the same way, by declaring the capability and
+letting the constructor's own slots be filled from it:
+
+```
+fn gather<T>(a: T, b: T, ?Hashed<T>) -> Set<T> => !a, !b {
+    let s: Mut Set<T> = mut_set_of()
+    add(s, a)
+    add(s, b)
+    return s
+}
+```
+
+The container is keyed by whatever the caller's `T` brought with it — a declared
+pair for a struct that has one, the host's own identity for a primitive — and a
+function that only *forwards* the capability to a builder needs to say nothing
+extra either. Both backends key the container by the functions themselves, which
+is what the two runtimes have always taken.
+
+One thing does not work yet, and says so: a keyed container over a **tuple or a
+list**, whose identities are the hosts' own and Salvo cannot name them yet — the
+same reason `(1, 2) == (1, 2)` does not resolve.

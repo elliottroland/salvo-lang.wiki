@@ -97,3 +97,99 @@ println("gates ${settled.parked_gates}, tokens ${settled.parked_tokens}")
 The token is minted like any other and **consumed** by the registration, so a hook you forget to register is the ordinary linearity error rather than a request that quietly never answers. The answer is edge-triggered and one-shot, because delivering it is itself work and ends the idleness that produced it: hearing about the next one means registering again. And it says what it says only while nothing outside the scheduler injects work — a platform handler with a thread of its own can make "idle" stale.
 
 Finally, what a task body may *do*. It is ordinary Salvo, with one restriction: it declares no effects. A task runs detached from the frame that minted it — that frame may have returned by the time it runs — so there is no scope left to supply its handlers from. Reaching an actor needs no effect declaration, so the way to give a task a capability is to hand it an `Addr` as a capture and send to it; anything else belongs in the function that mints. A task may wait (`waitfor` needs no declaration anywhere), and a wait serves the pool it runs on.
+
+## Across machines — the wire (step ① of the network sequence)
+
+Actors will run across a network, and the design that lands them (user decisions 2026-09-26; ROADMAP.md section 2) has one line: **the network enters at the actor group, never at the spawn.** Every actor is spawned by the node that hosts it, on its own pools; what crosses the wire is addresses and messages; a function declaring `[E]` never learns whether `E` is one local handler, an actor, or a group of a hundred across a fleet. The groups, the codecs and the routing arrive in later steps. What exists now is the bottom of the stack, module `net`: the wire.
+
+```
+import net
+
+handler Receiving() [Console] of Inbound {           // frames arrive as messages
+    mailbox { capacity: 16 }
+    send fn frame(from: NodeEndpoint, data: Bytes) => !from, !data {
+        println("${to_str(from)}: ${str_of_bytes(data) ?: "?"}")
+    }
+}
+
+fn main() [use, spawn] {
+    use StdOutConsole()
+    let me = NodeEndpoint { host: "127.0.0.1", port: 7000 }
+    use HostTcpTransport(copy(me))                    // the wire: a host class
+    listen(copy(me), spawn Receiving() on pool(1))    // receive here
+    deliver(copy(me), to_bytes("hello"))              // Ok: accepted by the wire
+}
+```
+
+Two halves, deliberately asymmetric. **Outbound** is a plain effect, `Transport`: `deliver(to, frame)` is a call on the sender's thread that answers whether the frame was handed to the wire — `Ok` means accepted, never that the far side has it. **Inbound** is an *actor* effect: bytes arrive on a thread the host owns, and the only way work from a foreign thread enters the scheduler is a send. So a node that wants to receive spawns an actor serving `Inbound` and registers its addr with `listen`, and the transport sends every arriving frame to it. Delivery is at most once and in order per pair, and nothing more; anything stronger is a protocol over this.
+
+`HostTcpTransport` is the machine's transport and std's first **`threadsafe` platform handler** (Backends.md) — a transport is reached from every pool at once, so the host synchronizes itself and the compiler shares it with no lock. Its listener also tells the scheduler that an outside source of work is open, so a program waiting for a frame is neither idle nor deadlocked while the wire may still deliver one.
+
+`MemTransport` is the double every later step tests on: one `MemNetwork` actor many virtual nodes share (with `partition`, `heal` and `kill` as its members, so a test scripts the faults), and one `MemTransport(me, net)` per node. It runs the same `Inbound` actors, frames and errors the real transport does, in one process, on both backends, with identical output.
+
+### The wire format, and `noremote`
+
+What crosses the wire is bytes in one **canonical encoding** the compiler owns — stated in one place, produced and read identically by both backends, so a Kotlin node and a Rust node are members of one group. Every type has a wire form **by default**: scalars, strings, `Bytes`, lists, tuples, optionals, unions (one tag byte holding the arm's declared index) and structs (fields in declaration order). The opt-out is a word on the declaration:
+
+```
+noremote struct Canvas { surface: GpuSurface }    // process-local: no wire form
+struct Frame { title: Str, canvas: Canvas }       // therefore none either — transitively
+```
+
+`encode(value)` answers the bytes and `decode<Point>(data)` reads them back (`None` when the bytes are not a well-formed `Point`), and both are refused at the call for a type with no wire form, naming the field or declaration that stops it. std's process-local handles — `Pool`, the file streams — are `noremote` by declaration; a function value and a `proj` view are, by construction. Keyed containers (`Set`, `Map`) are the one recorded gap: their identity capabilities do not travel yet, so send a `List` of the entries.
+
+Every actor protocol whose payloads all have a wire form also gets a **canonical hash** — over its members' shape, with structs expanded to their fields, so a renamed struct is the same protocol and a reordered field is not. Two nodes may talk on a protocol exactly when their hashes agree, and that is settled at the handshake, never at decode: an exhaustive `when` has no arm for a message it has never heard of, so the language cannot decode leniently and refuses early instead.
+
+### Addresses across machines
+
+An `Addr<E>` that crosses the wire arrives as a **proxy**: the same type, the same `send`, and a mailbox on another node behind it. Nothing in the code that holds it changes — locality is a fact the runtime reads at the send. A `Reply<T>` crosses the same way, and the answer comes back over the wire into whatever was waiting: `main`'s `waitfor`, an actor's parked continuation, a task.
+
+What keeps it honest across a machine is what keeps it honest across a thread. The mailbox's `capacity` is enforced by **credits**: a proxy sends only when the far mailbox has granted room, blocks at zero exactly as a local send blocks on a full queue, and is granted a credit back as each message is dequeued. And an address carries **unguessable bits** minted at the spawn, checked on delivery, so an addr is a capability on the wire as it is in memory — the administrative face of a two-face handler cannot be reached by whoever holds only the public one.
+
+A process is one node; it may also **host virtual nodes** (`new_node()`, `pool_at(node, n)`), which is how a test runs two nodes in one process over `MemTransport` and exercises every remote path — proxies, credits, frames, remote replies — with no socket, on both backends, printing the same thing.
+
+### Node groups
+
+Which nodes exist is a **membership** question, and the answer is an actor effect, `NodeGroup`, whose handlers are the mechanisms. A node joins by spawning one on its own pool — `StaticNodeGroup("demo", me, all)` when the fleet is fixed, `GossipNodeGroup("mesh", me, seeds)` when it is not — and asks it `members(out)` or `subscribe(w)` to hear `NodeChanges.joined` and `left`. The handshake underneath is the runtime's and common to every mechanism: the group's name (so two deployments on one network refuse each other by name), the node's endpoint, and its protocol table, which is what lets a node refuse to talk to a peer whose version of a protocol differs before a single message is decoded.
+
+```
+let group = start_group(spawn GossipNodeGroup("mesh", copy(me), seeds) on p)
+group.subscribe(spawn Announcing() on p)                    // "+ b:1", "- b:1 (left)"
+let peers = waitfor out: Reply<List<Node>> { group.members(out) }
+```
+
+### Actor groups
+
+Nodes are where actors live; the set of actors a program spreads across them is an **actor group**, `ActorGroup<E>` — a std actor effect over the protocol `E`. `attach(protocol<Ping>(), nodes)` starts one on the current node and publishes it by name, so the node that attaches the same protocol to the same node group gets a replica of the same group: the two exchange their members as nodes meet, admit each remote member once, and withdraw every member hosted on a node that leaves. `join(group, addr)` adds a member, `members(out)` answers the union as seen from here, and `subscribe(w)` delivers `ActorChanges<Ping>.joined` and `left` as ordinary messages, each carrying an `Addr<Ping>` that works wherever it arrives.
+
+```
+let pings = attach(protocol<Ping>(), nodes)             // one replica per node
+join(pings, spawn Pinging("a") on p)
+pings.subscribe(spawn Noticing("a") on p)               // "a: + a Ping (local: false)"
+```
+
+`protocol<E>()` is where a protocol that cannot cross a node boundary is refused: if any `send fn` of `E` carries a `noremote` payload, a group of `E` cannot span nodes, and the compiler says so at that call rather than at the first remote send. The type parameter of `ActorGroup<E>` is only ever an effect, so it costs nothing at runtime — `Addr<E>` is one handle whatever `E` is, and every such generic is erased in the generated code.
+
+`pending(addr)` answers how much a member has in front of it — its mailbox depth if it is local, the in-flight count if it is a proxy — which is what a load-aware picker reads; `node_of(addr)` names the host; and two `Addr<E>` compare with `eq`.
+
+### Routing: `use route(group)` and `Pick<E>`
+
+A program that wants *a* member rather than the set binds the group as the effect itself. `use route(stock)` binds `any Inventory` — each send goes to whichever member a **policy** picks — and the policy is an ordinary handler bound just before it:
+
+```
+actor effect Inventory {
+    send fn reserve(sku: Key Str, qty: Int, out: Reply<Str>) => !sku, !qty, !out
+}
+
+fn checkout(skus: List<Str>) [any Inventory, Console] -> None { … }   // `any`: shards are unordered
+
+let stock = attach(protocol<Inventory>(), nodes)
+join(stock, spawn Stocking("s1") on p)
+use Sharded<Inventory>()          // the policy: the member that owns the key…
+use route(stock)                  // …and the stub, binding `any Inventory`
+checkout(["apple", "pear", "apple"])   // "apple" lands on the same shard both times
+```
+
+`route` is a handler the compiler writes for you: one `of any Inventory` whose every member asks `Pick<Inventory>` which member takes this send and forwards to it. `Pick<E>` is a plain effect — `fn choose(view: ActorGroupView<E>) -> Addr<E>?` — over a **view** of the group: every member the local replica knows, with `pending` and `local` beside each, and the hash of the send's `Key` argument when the protocol marks one. `None` parks the send until the answer changes, so an empty group, a full group and a group without a leader all wait rather than fail. The view is a mirror the replica keeps in the runtime, read on the sender's thread: no hop to the replica, and the replica is never in the send path.
+
+std ships three policies. **`LeastLoaded<E>(prefer_local)`** takes the lightest queue, local members first when asked. **`Sharded<E>()`** takes the member that owns the key — `Key` on a parameter says which argument decides, and is erased from the type, so callers pass a plain value — and two sends for the same key land on the same member in order, a stronger guarantee than `any` claims. **`Elected<E>()`** takes the member on the leader's node, where the leader is whatever `Leader.leader()` answers: a Salvo election, a platform handler over a lease store, or `StaticLeader(node)` for a test. A policy of your own is a handler of `Pick<E>`; a policy that must read the message — scatter, hedge, retry — is a handler `of any E` you write, as in the previous section.
