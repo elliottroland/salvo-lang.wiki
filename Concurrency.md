@@ -127,8 +127,8 @@ import net
 
 handler Receiving() [Console] of Inbound {           // frames arrive as messages
     mailbox { capacity: 16 }
-    send fn frame(from: NodeEndpoint, data: Bytes) => !from, !data {
-        println("${to_str(from)}: ${str_of_bytes(data) ?: "?"}")
+    send fn receive_frame(from: NodeEndpoint, frame: Bytes) => !from, !frame {
+        println("${to_str(from)}: ${str_of_bytes(frame) ?: "?"}")
     }
 }
 
@@ -170,27 +170,31 @@ A process is one node; it may also **host virtual nodes** (`new_node()`, `pool_a
 
 ### Node groups
 
-Which nodes exist is a **membership** question, and the answer is an actor effect, `NodeGroup`, whose handlers are the mechanisms. A node joins by spawning one on its own pool — `StaticNodeGroup("demo", me, all)` when the fleet is fixed, `GossipNodeGroup("mesh", me, seeds)` when it is not — and asks it `members(out)`, or `subscribe(w)` to hear `NodeChanges.joined` and `left` as messages.
+Which nodes exist is a **membership** question, and the answer is an actor effect, `NodeGroup`, whose handlers are the mechanisms. A node first **connects** — `connect(me)` binds the scheduler to the transport in scope: the actor that puts the runtime's frames on the wire, the actor that hands arriving frames back, and the route to the node's own endpoint — then spawns a mechanism on its own pool — `StaticNodeGroup("demo", all)` when the fleet is fixed, `GossipNodeGroup("mesh", seeds)` when it is not — and asks it `members(out)`, or `subscribe(w)` to hear `NodeChanges.joined` and `left` as messages.
 
 ```
-let group = start_group(spawn GossipNodeGroup("mesh", copy(me), seeds) on p)
+use HostTcpTransport(copy(me))
+connect(copy(me))                                           // once per node; `false` if already connected
+let group = spawn GossipNodeGroup("mesh", seeds) on p       // the mechanism starts itself in its `init`
 group.subscribe(spawn Announcing() on p)                    // "+ b:1", "- b:1 (left)"
 let peers = waitfor out: Reply<List<Node>> { group.members(out) }
 ```
 
-The handshake underneath is the runtime's, common to every mechanism: the group's name (so two deployments on one network refuse each other by name), the node's endpoint, and its protocol table — which is what lets a node refuse to talk to a peer whose version of a protocol differs before a single message is decoded.
+`connect` is idempotent — `connected()` says whether the node is on the wire, and a second `connect` answers `false` and binds nothing — and a mechanism refuses to start on a node that is not connected, so the order cannot be got wrong silently. The handshake underneath is the runtime's, common to every mechanism: the group's name (so two deployments on one network refuse each other by name), the node's endpoint, and its protocol table — which is what lets a node refuse to talk to a peer whose version of a protocol differs before a single message is decoded. Its events arrive at the mechanism as messages to private members of its own, registered in its `init` with `watch_peers(self@NodeGroup)`.
 
 ### Actor groups
 
-Nodes are where actors live; the set of actors a program spreads across them is an **actor group**, `ActorGroup<E>` — an actor effect over the protocol `E`. `attach(protocol<Ping>(), nodes)` starts one on the current node and publishes it by name, so a node that attaches the same protocol to the same node group gets a replica of the same group: replicas exchange their members as nodes meet, admit each remote member once, and withdraw every member hosted on a node that leaves. `join(group, addr)` adds a member, `members(out)` answers the union as seen from here, and `subscribe(w)` delivers `ActorChanges<Ping>.joined` and `left` as ordinary messages, each carrying an `Addr<Ping>` that works wherever it arrives.
+Nodes are where actors live; the set of actors a program spreads across them is an **actor group**, `ActorGroup<E>` — an actor effect over the protocol `E`. `actor_group<Ping>(nodes)` starts one on the current node and publishes it by name, so a node that opens the same protocol to the same node group gets a replica of the same group: replicas exchange their members as nodes meet, admit each remote member once, and withdraw every member hosted on a node that leaves. `join(group, addr)` adds a member, `members(out)` answers the union as seen from here, and `subscribe(w)` delivers `ActorChanges<Ping>.joined` and `left` as ordinary messages, each carrying an `Addr<Ping>` that works wherever it arrives.
 
 ```
-let pings = attach(protocol<Ping>(), nodes)             // one replica per node
-join(pings, spawn Pinging("a") on p)
+let pings = actor_group<Ping>(nodes)             // one replica per node
+spawn Pinging("a") on p in pings
 pings.subscribe(spawn Noticing("a") on p)               // "a: + a Ping (local: false)"
 ```
 
-`protocol<E>()` is where a protocol that cannot cross a node boundary is refused: if any `send fn` of `E` carries a `noremote` payload, a group of `E` cannot span nodes, and the compiler says so at that call rather than at the first remote send. The type parameter of `ActorGroup<E>` is only ever an effect, so it costs nothing at runtime — `Addr<E>` is one handle whatever `E` is, and a generic that is only ever an effect is erased from the generated code.
+`spawn Pinging("a") on p in pings` is a local spawn with one more message: `join(pings, addr)`. The actor runs here, on `p` — there is no remote spawn — and `in` says where it can be found; with a handler of several faces, the face the group is of is the one that joins. `join(group, addr)` is the same thing written after the fact.
+
+`actor_group<E>(…)` is where a protocol that cannot cross a node boundary is refused: if any `send fn` of `E` carries a `noremote` payload, a group of `E` cannot span nodes, and the compiler says so at that call rather than at the first remote send. The type parameter of `ActorGroup<E>` is only ever an effect, so it costs nothing at runtime — `Addr<E>` is one handle whatever `E` is, and a generic that is only ever an effect is erased from the generated code.
 
 Three small readers go with a group: `pending(addr)` answers how much a member has in front of it — its mailbox depth if it is local, the in-flight count if it is a proxy; `node_of(addr)` names the host; and two `Addr<E>` compare with `eq`.
 
@@ -205,7 +209,7 @@ fn tally(items: List<Int>) [Resizer] -> Int { … }         // needs ONE Resizer
 handler RoundRobin(members: List<Addr<Resizer>>) of any Resizer { … }   // forwards; promises no order
 ```
 
-Bare `[E]` keeps the strong meaning, so binding a group where `[Resizer]` is required is an error at the call, and a program written before groups existed cannot be broken by binding one under it. `[any E]` accepts every binding — a single instance is a group of one — and is viral downward like `local`. The full rule is in [Effects and handlers](Effects-and-Handlers.md#many-instances-any-e-and-of-any-e).
+Bare `[E]` keeps the strong meaning, so binding a group where `[Resizer]` is required is an error at the call, and a program written before groups existed cannot be broken by binding one under it. `[any E]` accepts every binding — a single instance is a group of one — and is viral downward. The full rule is in [Effects and handlers](Effects-and-Handlers.md#many-instances-any-e-and-of-any-e).
 
 ### Routing: `use route(group)` and `Pick<E>`
 
@@ -218,8 +222,8 @@ actor effect Inventory {
 
 fn checkout(skus: List<Str>) [any Inventory, Console] -> None { … }   // `any`: shards are unordered
 
-let stock = attach(protocol<Inventory>(), nodes)
-join(stock, spawn Stocking("s1") on p)
+let stock = actor_group<Inventory>(nodes)
+spawn Stocking("s1") on p in stock
 use Sharded<Inventory>()          // the policy: the member that owns the key…
 use route(stock)                  // …and the stub, binding `any Inventory`
 checkout(["apple", "pear", "apple"])   // "apple" lands on the same shard both times

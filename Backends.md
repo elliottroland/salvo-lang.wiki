@@ -143,7 +143,7 @@ Three restrictions, each following from the implementation not being Salvo's:
 
 ### The thread-safety contract: `threadsafe`
 
-A `use` of a platform handler binds shareable like any handler's, and the instance may be reached from every thread of the program. Whether that is safe is a fact about the *host class*, which the compiler cannot see — so the declaration states it:
+A `use` of a platform handler is a handle like any handler's, and a handle locks a *stateful* handler's members and runs a *stateless* handler's on the shared instance. Which a host is, is a fact about the *host class*, which the compiler cannot see — so the declaration states it:
 
 ```
 threadsafe platform handler HostTcpTransport(port: Int) of Transport
@@ -162,7 +162,7 @@ The two forms answer different questions. Use a `platform effect` when the *capa
 
 * When `None` is the only return type of a function, it should be translated to `Unit`.
 * The backend should define generic union type wrappers using a sealed interface. If the larger union type is of size N, then the backend should define union types for each number from 1 to N. The qualifier checks then reduce down to checking which of the sealed types a value results in.
-* Effects and handlers can map to interfaces and implementations of those interfaces. The effects are passed to a function as the first arguments of that function, and all uses of those effects is mapped to the relevant parameter name.
+* Effects and handlers map to interfaces and implementations of those interfaces. The effects a function declares are its first parameters, typed by the interfaces, and every use of an effect in the body is a call on the relevant parameter. A `use` of a stateful handler wraps it in the effect's `synchronized` monitor (`__Mon_E`), so it is safe to hand to a spawn; a stateless one binds raw. A dependent handler takes its dependencies as trailing constructor parameters.
 * `Mut Str` maps to `StringBuilder`, which — unlike `MutableList<T>` — is *not* a subtype of the immutable form, so dropping the `Mut` emits `.toString()`. `copy` of a `Mut Str` is `StringBuilder(sb)`, not the identity.
 * `Byte` maps to `UByte`, not to Kotlin's signed `Byte`: an octet has to print and compare the same on both backends, and a signed byte would render 255 as `-1` where Rust's `u8` renders `255`.
 * `Bytes` and `Mut Bytes` both map to one **shipped runtime class** (`salvo.SalvoBytes`, emitted per program that names the type): a growable byte array with structural `equals`/`hashCode` and an `iterator()`. Neither stdlib shape would do — `List<UByte>` boxes every element, and `UByteArray` is fixed-size *and* is not a `List<T>`, so generic code could not take one. Rust needs no such class: `Bytes` is a `Vec<u8>`.
@@ -172,6 +172,6 @@ The two forms answer different questions. Use a `platform effect` when the *capa
 * When `None` is the only return type of a function, the return type is omitted (`()`).
 * `T?` maps to a physical `Option<T>`; union types map to generated enums (`Union2<T1, T2>` with one variant per non-`None` arm).
 * Deductions determine ownership: a parameter that appears in a function's deductions is passed by reference (`&T`, or `&mut T` when its declared type carries `Mut`), while a parameter omitted from the deductions is moved (passed by value) — the calling code no longer has access to it in Salvo, so the move is always legal. Copy scalar types are always passed by value.
-* Effects map to traits with `&mut self` methods; effect dependencies become leading `&mut dyn` parameters, and `use` instantiates a handler into a local that is threaded as `&mut local`.
+* Every effect `E` is a **handle** struct of that name, with `&self` members dispatching either to an `Arc<dyn __Stateless_E>` (a stateless handler, no lock) or an `Arc<Mutex<dyn __Stateful_E>>` (a stateful one); handlers implement one of the two traits by their statefulness. Every binding is a handle: `use` makes `let e = E::shared(H::new(…))` or `E::locked(…)`, a fn declaring `[A, B]` takes `a: &A, b: &B`, a dependent handler holds `__dep_E: E` fields, and a spawn or a task clones the handles it inherits.
 * `Str` and `Mut Str` are both `String`, so dropping a `Mut` emits nothing. String indexes are *characters*, not bytes, on both backends, so the lowerings convert where Rust counts bytes.
 * See BACKEND_SPEC.rust.md for the full rules.
