@@ -13,6 +13,7 @@
 * [[Iteration]]
 * [[Iterators]]
 * [[Comparison and Hashing]]
+* [[Compile Time Functions]]
 * [[Deductions and Ownership]]
 * [[Mutable Handles]]
 * [[Linear Types]]
