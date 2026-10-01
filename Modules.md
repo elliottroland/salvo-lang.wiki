@@ -62,9 +62,9 @@ field a struct does not have), `[]` on something that is not an array, and
 tells you exactly what you can do with it.
 
 This is what makes interop itself a matter of *declaration*: a Salvo
-program reaches its target language through a `platform effect` — or a
-`platform handler`, a host implementation of an ordinary Salvo effect —
-whose member functions you declare and the compiler turns into an interface
+program reaches its target language through a `platform handler`, a host
+implementation of an ordinary Salvo effect whose member functions you
+declare and the compiler turns into an interface
 for the host to implement (see [Backends](Backends)) — there is no way to
 name a Kotlin method or a Rust function that some declaration in scope does
 not already stand for. Dot-notation still reads like a method call
@@ -93,6 +93,7 @@ version = "0.1.0"
 src = "salvo"          # the source root, relative to this file (default: here)
 main = "salvo/main.sv" # the entry point, when several files declare one (optional)
 backend = "*"          # rust, kotlin, or * for every backend
+platform = "salvo/platform"  # host implementation files (required if there are any)
 
 [rust]
 target = "rust"        # where `salvo compile` writes each backend's output
@@ -142,8 +143,9 @@ author owns its namespace by how the tree is laid out, and two projects
 declaring one path collide as two files of your own would. What a dependency
 does not export stays private to it. Its `main` is not your program's entry
 point; its actor protocols are locked in its own `salvo.lock`, not yours; its
-test annexes are never loaded; and its `platform/` host files are loaded with
-it, since its platform effects need them as much as yours do.
+test annexes are never loaded; and its platform files — under the platform root
+its own manifest names — are loaded with it, since its platform declarations
+need them as much as yours do.
 
 A dependency **may not declare a standard-library module** — a library must
 not be able to redefine `core.list` on the programs that use it — unless its
@@ -166,17 +168,25 @@ a JSON parser. The manifest says which, per backend:
 crates = { aws-sdk-s3 = "1.0", mylib = { path = "vendor/mylib" } }   # as Cargo writes them
 
 [kotlin]
-artifacts = ["aws.sdk.kotlin:s3:1.0.0"]   # Maven coordinates, recorded and checked
+artifacts = ["aws.sdk.kotlin:s3:1.0.0"]   # Maven coordinates, resolved by Gradle
 libs = "lib/kotlin"                        # a directory of jars, put on the classpath
 ```
 
 With crates declared the Rust backend writes a `Cargo.toml` beside the emitted
 sources and builds with `cargo`; with none, it calls `rustc` on the crate root
 as it always has, so a program that needs no host library pays nothing. The
-Kotlin backend puts every jar under `libs` on the classpath of the compile and
-the run. It does not fetch `artifacts` yet: the coordinates are recorded so a
-resolver can consume them later, and until then the project's own tooling fills
-`libs`. A dependency's declarations join the build with it. The same crate, or
+Kotlin backend does the same with Gradle: with artifacts declared it writes a
+`build.gradle.kts` beside the sources and has Gradle resolve them, then compiles
+with `kotlinc` against the jars — Gradle's rules, so a Kotlin Multiplatform
+coordinate like `aws.sdk.kotlin:s3` finds its JVM jar. Every jar under `libs`
+joins the classpath too, for libraries no repository has. A dependency's
+declarations join the build with it.
+
+Both tools are the ones on PATH unless the manifest names another —
+`[rust] cargo = "…"`, `[kotlin] gradle = "…"`, a path relative to the manifest
+or a command name. A project's `gradlew` wrapper works as `gradle`, since the
+two take the same command line. Only the project being built chooses; a
+dependency's setting is ignored. The same crate, or
 the same artifact, declared at two versions anywhere in the build is an error
 naming both — one version per library, and the build will not choose.
 

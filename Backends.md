@@ -1,12 +1,12 @@
 <!-- Generated from docs/language/Backends.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-One of the aims of Salvo is to make it easy to integrate Salvo code with the backend code. To achieve this, the Salvo compiler builds an internal representation (in Rust), and passes this on to the configured backend implementation to write out the relevant target source code. In order to support this, we distinguish between two layers: the `intrinsic` layer, which is the compiler's, and the `platform` layer, which is yours. The core library is entirely intrinsic; everything an application needs from its target language is a platform effect.
+One of the aims of Salvo is to make it easy to integrate Salvo code with the backend code. To achieve this, the Salvo compiler builds an internal representation (in Rust), and passes this on to the configured backend implementation to write out the relevant target source code. In order to support this, we distinguish between two layers: the `intrinsic` layer, which is the compiler's, and the `platform` layer, which is yours. The core library is entirely intrinsic; everything an application needs from its target language goes through a `platform` declaration.
 
 ## Intrinsic
 
 The `intrinsic` layer sits in a backend specific module inside the compiler. This handles complex language-specific logic, and core functionality: how to encode union types, what the `None` type transpiles to in different cases, how to pass parameters to functions, how function naming works, how imports are handled, and more. These can only be changed by making changes to the compiler itself. Anything involving syntax will appear here, and all `intrinsic` backend definitions are declared as part of the standard library (defined in `std`).
 
-`intrinsic` is the standard library's alone. Customer code cannot declare one, because there would be no lowering in any backend to give it meaning — an `intrinsic` with no compiler support behind it is a promise nothing keeps. Application code reaches the target language the other way, through the `platform` declarations — a `platform effect`, or a `platform handler` implementing an ordinary effect; that is the single interop path. This is also the one exception to a plain structural rule: a top-level `fn` must have a body and a `type` must have a definition (`= ...`). The bodyless declaration forms customer code does have are the `platform` ones, whose contract the *build* fulfils; `intrinsic` (and the bodyless `intrinsic handler`) is what lets the standard library state a contract the compiler fulfils in place of one.
+`intrinsic` is the standard library's alone. Customer code cannot declare one, because there would be no lowering in any backend to give it meaning — an `intrinsic` with no compiler support behind it is a promise nothing keeps. Application code reaches the target language the other way, through the `platform` declarations — a `platform handler` implementing an ordinary effect; that is the single interop path. This is also the one exception to a plain structural rule: a top-level `fn` must have a body and a `type` must have a definition (`= ...`). The bodyless declaration forms customer code does have are the `platform` ones — `platform handler` and `platform fn` — whose contract the *build* fulfils; `intrinsic` (and the bodyless `intrinsic handler`) is what lets the standard library state a contract the compiler fulfils in place of one.
 
 For example, the basic types (`Int`, `Str`, `List<T>`, ...) are declared as `intrinsic type`s, and each backend maps them natively:
 
@@ -34,75 +34,37 @@ The `Mut` auto-qualifier is also handled at this level: a type declaration can o
 
 The `platform` layer is where an application reaches its target language. Where `intrinsic` is the compiler's, `platform` is yours: you declare what you need from the host, and the compiler generates an interface for the host to implement.
 
-A platform declaration is an *effect*:
-
-```
-platform effect Telemetry {
-    fn record(name: Str, value: Int) [] -> None => name, value
-}
-```
-
-That is an ordinary effect in every respect except where its implementation comes from. A function that records telemetry declares `[Telemetry]`, its callers declare it too, and the value threads through exactly as any handler would:
-
-```
-fn work(n: Int) [Telemetry] -> Int {
-    record("work", n)
-    return n + 1
-}
-```
-
-Grouping the functions under an effect, rather than declaring them one at a time, is what makes the interop boundary something you choose: one effect for telemetry, another for storage, each generating its own interface. It also gives the implementation somewhere to keep state and dependencies, because the host constructs it.
-
-The compiler generates the interface next to the rest of the emitted code — `interface Telemetry` in Kotlin, `pub trait Telemetry` in Rust — and nothing else. There is no handler to write in Salvo, and writing one is an error: the host's implementation *is* the handler.
-
-Because the instance is constructed outside the Salvo program, it cannot be registered with `use`. It arrives as a parameter instead, and that changes who owns the entry point: a `main` that declares a platform effect is emitted as `salvoMain` (Kotlin) or `salvo_main` (Rust), taking one parameter per platform effect it declares, and the *host's* `main` constructs the implementations and calls it.
-
-You do not write that file from scratch. `salvo platform generate` writes it for you:
+You declare an ordinary effect for what you need, and a **`platform handler`** of it whose implementation is host code. The compiler generates an interface for the host to implement — `interface ClockPlatform` in Kotlin, a trait `ClockPlatform` in Rust (`ClockPlatformSync` for a `threadsafe` handler, whose members take `&self`) — and an adapter between it and the program, which is where values the host returns are checked. Write `salvo platform generate` to get the skeleton:
 
 ```bash
 salvo platform generate --backend kotlin --src ./my_project
 ```
 
-The host code lives in a `platform/` directory at the root of your sources, mirroring the source layout: `platform/main.kt` implements the platform effects declared in `main.sv`, `platform/app/entry.rs` those of `app/entry.sv`. Both languages can sit side by side in the same tree — a build only ever picks up the extension of the backend it is compiling for — so one source tree stays buildable for both targets.
+The host code lives in a **platform root** the project's `salvo.toml` names — there is no default, so a project with platform code says where it is:
 
-The generated file is a skeleton: one class per platform effect, implementing the generated interface, with every member stubbed, plus the `main` the toolchain will run:
+```toml
+[build]
+platform = "salvo/platform"    # every backend's platform files
 
-```kotlin
-// platform/main.kt, as generated
-package salvo.platform.main
-
-import salvo.main.*
-
-class TelemetryHost : Telemetry {
-    override fun record(name: String, value: Int) {
-        TODO("implement Telemetry.record")
-    }
-}
-
-fun main() {
-    salvoMain(TelemetryHost())
-}
+[kotlin]
+platform = "kotlin"            # or one root per backend, over the shared one
 ```
 
-Fill in the bodies and `salvo run` works. The file is generated **once**: run the command again and it reports that the file exists and leaves it alone, because from that point on it is yours. Forgetting to run it at all is an ordinary compile error that names the command — a program whose `main` needs a platform effect has no entry point without a host.
+Inside a root the files mirror the source layout: `main.kt` implements the platform declarations of `main.sv`, `app/entry.rs` those of `app/entry.sv`. Both languages can sit side by side in one root — a build only ever picks up the extensions of the backend it is compiling for — so one source tree stays buildable for both targets; or each backend can have a root of its own. A program with platform declarations and no root for a backend it builds is refused, naming the key to add. The examples below assume `platform = "platform"`.
 
-This is the point of the design: because the interface is generated and the implementation is real target-language code, the target's own compiler checks the two against each other. Add a member and the implementation fails to compile until you write it; remove one and the leftover override fails; change a signature and the mismatch is a type error. Nothing needs to be validated by Salvo, and nothing can drift silently — which is also why the generator never has to touch the file twice.
+The skeleton is generated **once**: run the command again and it reports that the file exists and leaves it alone, because from that point on it is yours. Forgetting to run it at all is an ordinary compile error that names the command.
 
-A Salvo handler may *depend* on a platform effect, which is how a handler written in Salvo reaches the host:
+The adapter, and the wrapper the program calls for a `platform fn`, **check what the host hands back** wherever the Salvo type promises more than the host type can say: a result declared `"gold" | "silver"` must be one of the two, a `NonEmpty List<Str>` must pass `NonEmpty`'s `qualifies`, and so on inside lists, maps, structs and union arms — including a value the host sends later on a `Reply<T>`. A failure panics (Rust) or throws (Kotlin) where the value crosses, naming the declaration, the way Kotlin meets a Java `null` it was promised would not come. `Ok`, `Err` and `Other` say where a value came from rather than what it holds, so they are taken on trust; a qualifier with no `qualifies` is trusted only from its own module. A check that has to walk a collection is a warning on the declaration, since its cost grows with what the host returns. Sets and maps keep Salvo's order across the boundary: on Kotlin a returned `HashSet` or a `TreeSet` under natural ordering (which sorts by UTF-16 code unit, not by code point) is copied into Salvo's shape — build sorted ones with `salvo.salvoSortedSetOf(…)` to avoid the copy — and on Rust `collect()` builds them. A collection keyed by an identity your program defines (`SortedSet<Str>(by_len)`) cannot be built by host code at all, so a platform declaration may not return one.
 
-```
-handler AuditLogger [Telemetry] of Logger {
-    fn log(message: Str) -> None => message {
-        record(message)
-    }
-}
-```
+Unions keep their positional representation (`Union2.U1(x)` in Kotlin, `Union2::U1(x)` in Rust), and the compiler adds **factories** so host code need not count arms. A named union gets one per arm — `FsErrors.notFound(NotFound(path))` in Kotlin, `FsError::not_found(…)` in Rust — and the union a platform fn or member returns or replies with gets an object named after it: `ReadToStr.err(FsErrors.notFound(NotFound(path)))`. A struct arm is named after the struct, a qualified arm after its qualifier (`ok`, `err`), a base type after the base (`str`); the literals of one base share a single `str(value)` that checks its argument, and two arms that would share a name get no factory.
 
-Two restrictions follow from the host implementing one concrete interface: neither a platform effect nor its members may be generic. Member names may be shared with other effects like any effect's, and overloaded within the effect like any effect's (see "Two effects, one member name").
+Every build also writes a **host project** into the root, so the root opens in an IDE as an ordinary Kotlin or Rust project and the implementation files compile there with nothing else present: a `build.gradle.kts` and `settings.gradle.kts` for Kotlin, a `Cargo.toml` and a crate root `lib.sv.rs` for Rust, both naming the host libraries the manifest declares. Beside them are the **declarations** the implementation files use — every struct, type alias and effect the platform declarations reach, emitted as the build emits them, one `<module>.sv.kt` / `.sv.rs` per declaring module, and the runtime they need under `salvo/`. These files start with a `GENERATED` header and are rewritten by `compile`, `run`, `test` and `platform generate` (never by `analyze` or the language server); the build itself never reads them, since it emits its own copies. Check them in, so a fresh checkout opens before its first build. A library others depend on must: each generated file's header carries a stamp (`salvo-abi 1 <hash>`, the compiler's ABI revision and a hash of the library's platform signatures), and a project building the library's platform code compares it first, so a library whose host project is missing, was generated by a compiler with another ABI, or no longer matches its own signatures is reported by name, with the command that fixes it.
+
+(Platform effects — an effect implemented wholly by the host and handed to `main` — were removed on 2026-10-01; a platform handler covers the same ground.)
 
 ## A host implementation of an ordinary effect
 
-A `platform effect` says *the whole effect is the host's*. Sometimes the effect is Salvo's own — declared here, handled here, with several handlers — and only one of those handlers is host code: the one that actually touches the outside world. That handler is a `platform handler`:
+The effect is Salvo's own — declared here, handled here, possibly by several handlers — and only one of those handlers is host code: the one that actually touches the outside world. That handler is a `platform handler`:
 
 ```
 effect RawClock {
@@ -122,24 +84,24 @@ fn main() [use] {
 }
 ```
 
-The implementation goes in the same `platform/` tree as a platform effect's, as a class named after the *handler* — the `use` site constructs that name, so it is not the host's to choose — and `salvo platform generate` writes the skeleton for it too:
+The implementation goes in the platform root, as a class named after the *handler* — the `use` site constructs that name, so it is not the host's to choose — and `salvo platform generate` writes the skeleton for it:
 
 ```kotlin
 // platform/main.kt, as generated
-class HostRawClock : RawClock {
-    override fun raw_now(): Int {
+class HostRawClock : RawClockPlatform {
+    override fun rawNow(): Int {
         TODO("implement RawClock.raw_now")
     }
 }
 ```
 
-Nothing else moves: `main` stays the program's entry point, because the instance is constructed *inside* the program rather than handed to it. Constructor parameters are how a host implementation is configured — `platform handler HostS3(bucket: Str) of Store`, registered as `use HostS3("my-bucket")`, becomes a class with a `bucket` parameter.
+`main` stays the program's entry point, because the instance is constructed *inside* the program. Constructor parameters are how a host implementation is configured — `platform handler HostS3(bucket: Str) of Store`, registered as `use HostS3("my-bucket")`, becomes a class with a `bucket` parameter.
 
 Three restrictions, each following from the implementation not being Salvo's:
 
 * **No body in Salvo** — no members, no state. The host class holds both.
 * **No effect dependencies.** A handler's dependencies are supplied to its *members*, and these members are host code, which performs no Salvo effect: the host reaches the outside world directly. Write an ordinary Salvo handler that depends on this one's effect when something has to sit in between — `handler DefaultClock [RawClock] of Clock` is exactly that.
-* **Not generic**, for the reason a platform effect is not: the host writes one concrete class.
+* **Not generic**: the host writes one concrete class.
 
 ### The thread-safety contract: `threadsafe`
 
@@ -157,9 +119,11 @@ platform handler HostRawFs of RawFs
 A member may take a `Reply<T>` — a continuation — and **return at once**, answering later from host code. The host calls `hosted()` on the token, which tells the scheduler the answer is coming from outside (so a `waitfor` on it is not reported as a deadlock), and completes it with `send(value)` from any thread, exactly once. This is how an asynchronous host API — a Kotlin coroutine, a Rust future — becomes a Salvo call that blocks no worker:
 
 ```
-platform effect Slow {
+effect Slow {
     fn later(n: Int, done: Reply<Int>) [] -> None => !n, !done
 }
+
+threadsafe platform handler HostSlow of Slow
 ```
 ```kotlin
 override fun later(n: Int, done: salvo.SalvoReply) {
@@ -172,12 +136,37 @@ On Rust a host reply dropped without being sent is reported to the pool's fault 
 
 A host file may use any library of its language, provided the manifest declares it — `[rust] crates`, `[kotlin] libs` and `artifacts`; see [Modules](Modules) "Host libraries". Rust then builds with `cargo` instead of bare `rustc`, and Kotlin puts the declared jars on the classpath.
 
-The two forms answer different questions. Use a `platform effect` when the *capability* is the host's and the program is a guest in the host's process — the host constructs everything and owns `main`. Use a `platform handler` when the capability is the language's, several implementations exist, and one of them is host code: a real filesystem beside an in-memory one, a host clock beside a fake, an S3-backed store beside a local directory. The standard library uses the second form itself, and ships its host classes the same way — under `std`'s own `platform/` tree, one file per backend.
+A platform handler fits wherever several implementations of a capability exist and one of them is host code: a real filesystem beside an in-memory one, a host clock beside a fake, an S3-backed store beside a local directory. The standard library uses it itself, and ships its host classes the same way — under `std`'s own platform root, one file per backend.
 
 # Specific backend details
 
+## Platform functions
+
+A single function can be implemented by the host too: a **`platform fn`**, a signature with no body.
+
+```
+// counter.sv
+platform fn shout(g: Greeting) [] -> Str => g
+```
+
+The implementation is a function of the same name in the module's implementation file under the platform root, which `salvo platform generate` writes alongside the module's handlers:
+
+```kotlin
+// platform/counter.kt
+fun shout(g: Greeting): String = if (g.loud) g.text.uppercase() else g.text
+```
+```rust
+// platform/counter.rs
+pub fn shout(g: &Greeting) -> String {
+    if g.loud { g.text.to_uppercase() } else { g.text.clone() }
+}
+```
+
+The program calls a generated wrapper (`shoutPlatform` / `shout_platform`), which calls the implementation; the wrapper is where the boundary checks the planned ABI adds will go. A platform fn is not generic, takes no implicit parameters and declares no effects, and two platform fns may not overload each other.
+
 ## Kotlin
 
+* Generated Kotlin uses Kotlin's naming: every function, member, parameter, field and local is written in camel case (`read_to_str` becomes `readToStr`, a field `data_type` becomes `dataType`). Rust keeps Salvo's snake case. So that a program means the same on both, two names that differ only in this way — `foo_bar` and `fooBar` in one scope — are an error on every backend.
 * When `None` is the only return type of a function, it should be translated to `Unit`.
 * The backend should define generic union type wrappers using a sealed interface. If the larger union type is of size N, then the backend should define union types for each number from 1 to N. The qualifier checks then reduce down to checking which of the sealed types a value results in.
 * Effects and handlers map to interfaces and implementations of those interfaces. The effects a function declares are its first parameters, typed by the interfaces, and every use of an effect in the body is a call on the relevant parameter. A `use` of a stateful handler wraps it in the effect's `synchronized` monitor (`__Mon_E`), so it is safe to hand to a spawn; a stateless one binds raw. A dependent handler takes its dependencies as trailing constructor parameters.
