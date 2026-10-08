@@ -33,6 +33,10 @@ A map literal's keys are expressions, which is why `{x: 1}` is *not* a map: a br
 
 Taking something back **out** of a collection is a move, not a copy: `remove_first(list)` and `remove_at(list, i)` answer `T?` — the element, or `None` when there is nothing at that position — and `remove(map, key)` does the same for a map's value. `replace(map, key, value)` is the write that hands back what it displaced. None of them leaves a hole or duplicates anything, which is what lets a collection hold values that must be used exactly once (see "Linear types"); for ordinary data they are simply the operations you would expect. `drain(list, each)` consumes a collection and hands every element to a function, in order.
 
+The same holds for taking several at once: `remove_front(list, n)` and `remove_back(list, n)` take `n` elements off either end, and `remove_front_while(list, keep)` and `remove_back_while(list, keep)` take them for as long as `keep` accepts them. Each answers the removed elements as a list of their own, in order, and the list keeps the rest. `insert_at(list, i, x)` puts `x` at `i`, shifting the rest up, and hands `x` back when `i` is out of range. `replace(list, i, x)` writes `x` at an index proven in range (`i is Idx(list)`, or an index from `indices(list)`) and answers the element it displaced.
+
+A list also has the searches you would expect: `find_first(list, pick)` and `find_last(list, pick)` answer the index of the first or last element `pick` accepts, `index_of`, `last_index_of` and `contains` compare by `==`, and `any`, `all` and `count` ask a predicate about the elements. `partition(list, pick)` splits a list in two, `sub_list(list, from, to)` copies a range, and `reverse(list)` reverses a `Mut List` in place. All of these are ordinary Salvo in `std`, written over a handful of primitives.
+
 A list has no positional *write*, on purpose: when the index misses, the value written has nowhere to go. What it has instead is `swap(list, i, j)`, which exchanges two elements — nothing enters, nothing leaves, so nothing can be dropped. Every operation that takes an index **answers rather than failing**, and identically on both targets: a read is an optional, and a *write* — `swap`, or `set` on a `Mut Str` or `Mut Bytes` — is a `Bool` that is `false` when the index is out of range, in which case nothing was written. Ignore the answer where the index is known good. A negative index is out of range rather than counted from the back, on every surface.
 
 For a collection kept in order rather than in insertion order, there are `SortedSet<T>` and `SortedMap<K, V>`:
@@ -46,7 +50,7 @@ let smallest = min(names)          // and max, first_key, last_key on a map
 
 They are separate types rather than a qualifier on `Set`/`Map`, because sortedness changes how a collection behaves and a qualifier could be dropped on the way into a function that relied on it. Their keys have to be **orderable** rather than hashable, which is a slightly different bar: a union can be hashed but not ordered, since comparing values of different types has no obvious meaning. Strings order by code point, the same reading Salvo takes everywhere else. **What counts as one member** is named per container, and the two answers differ. A `Set` and a `Map` are **`eq`-distinct**: they bucket by `hash` and confirm the bucket hit by `eq`, which is why those two travel together. A `SortedSet` and a `SortedMap` are **`cmp`-distinct** — two keys are one member when `cmp(a, b) == 0`, and equality plays no part. That is not a shortcut: it is what both target platforms do, and it is the only rule a sorted container can implement. So a set sorted by age keeps one person per age, by definition; if you want "same rank" and "same person" in one program, hold both containers.
 
-The four keyed containers name the ordering or the hash they keep their keys by — `SortedSet<T>(?cmp)`, `Set<T>(?hash, ?eq)` — and a slot nobody writes is resolved by its own name, the way an implicit parameter already is, so `Set<Str>` means what it always did. Naming a *different* one is accepted by the language and not yet by either runtime: a keyed container has to carry the function at run time, and neither host's container has a slot for one, so that is refused with a message saying so rather than compiled into something that ignores it.
+The four keyed containers name the ordering or the hash they keep their keys by — `SortedSet<T>(?cmp)`, `Set<T>(?hash, ?eq)` — and a slot nobody writes is resolved by its own name, the way an implicit parameter already is, so `Set<Str>` means what it always did. Naming a *different* one keys the container by it: the identity travels in the type, and every operation is handed the function it names (see [Comparison, equality and hashing](Comparison-and-Hashing)).
 
 Sets and maps **iterate in insertion order**, on every backend. A `Map` iterates its *keys*, and a value is reached with `get`:
 
@@ -142,6 +146,40 @@ let unique = to_list({3, 1, 3})    // a Distinct List<Int>
 ```
 
 Elements have to be orderable for a `Sorted List` claim, on the same terms a `SortedSet` key does — so `Sorted List<Double>` is refused where it is written.
+
+## Deques
+
+A `Deque<T>` is a queue with two ends: adding or removing at either end costs the same small amount however long it is, where a `List`'s `remove_first` shifts every element after it. It is the collection for a mailbox, a work queue or requests waiting to be answered.
+
+```
+let jobs: Mut Deque<Str> = mut_deque_of("b")
+add_last(jobs, "c")
+add_first(jobs, "a")
+let next = remove_first(jobs)      // "a", as a Str?
+let back = remove_last(jobs)       // "c"
+println("${jobs}")                 // [b]
+```
+
+`get(d, i)` and `remove_at(d, i)` count from the front and answer `None` out of range, as a list's do; with `i is Idx(d)` proven, `get(d, i)` answers the element itself and `replace(d, i, x)` writes in place, and `for x in d` and `reversed(d)` walk it front to back and back to front. `to_list` and `to_deque` convert. Like a list it may hold linear values — a `Mut Deque<Reply<Str>>` owes, and `drain` is how it ends.
+
+A deque has no literal (`[…]` is a list) and no `==`, hash or ordering: it is a queue to work through, not a value to compare or use as a key. It also has no wire form yet, so a message that would carry one to another node is refused.
+
+## Buffers
+
+`core.buffer` has two fixed-length runs of numbers, `IntBuffer` and `LongBuffer`: the index tables a hash structure probes, where a `List<Int>` would box every slot on the JVM. A buffer is made full and never changes length — there is no `add` or `remove`, and growing one means building a bigger one.
+
+```
+let table = int_buffer(8, -1)      // eight slots, every one -1
+let slot = 3
+if slot is Idx(table) {
+    let was = replace(table, slot, 42)   // -1: writes in place, answers what it held
+    let now = get(table, slot)           // 42, an Int: the index is proven
+}
+clear(table, -1)                   // every slot back to -1
+println("${size(table)} ${table}") // 8 [-1, -1, …]
+```
+
+`get(buf, i)` without a proof answers an `Int?`. Since the length is fixed, every `Idx` claim on a buffer survives `replace` and `clear`. `for x in buf` walks the slots, `copy` copies the array, and a buffer has no `==` and no wire form: it stays on its node.
 
 ## Arrays
 

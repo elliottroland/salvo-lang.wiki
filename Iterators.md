@@ -235,6 +235,28 @@ std's `range` is the pattern in one file: an `iter fn range(start, end, step)`
 and two overloads, `fn range(start: Int, end: Int) -> iter Int` and `fn
 range(end: Int) -> iter Int`, each delegating to it.
 
+## Iterators over iterators: `mapping`, `taking`, …
+
+A function whose name is a present participle answers an iterator over another one: `mapping(it, f)`, `filtering(it, keep)`, `taking(it, n)`, `taking_while(it, keep)`, `skipping(it, n)` and `skipping_while(it, skip)`. Nothing runs until the result is driven, and each step pulls one element from the source, so they work on a source that never ends. `map` and `filter` are their eager counterparts: they drive the source at once and answer a list.
+
+```
+iter fn naturals(n: Int) -> Emitted Int | Finished {
+    state {
+        at: Int = n
+    }
+    let v = at.copy()
+    at = at + 1
+    return emitted(v)
+}
+
+let odd_squares = filtering(mapping(naturals(1), (x: Int) -> x * x), (x: Int) -> x % 2 == 1)
+for x in taking(odd_squares, 3) {   // 1, 9, 25
+    println("${x}")
+}
+```
+
+`to_list(it)` drives an iterator to its end and answers its elements as a list. Each adaptor is an ordinary iterator struct holding its source and the source's `next`, the same thing you would write by hand.
+
 ## There is no iterator *type*
 
 Every iterator struct is its own type, so two producers have unrelated types,

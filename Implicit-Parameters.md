@@ -40,6 +40,22 @@ the parameter's own name, and the value can be either:
 sort(names, cmp = (a: Str, b: Str) -> size(a) - size(b))
 ```
 
+Inside the body an implicit is one more function of its name, chosen by the
+caller, and a call is resolved by its arguments: where they fit the implicit
+the call goes through it, and otherwise to the functions of that name in
+scope. So a generic body can compare its `T`s with `cmp` and an `Int` it
+holds with the ordinary `cmp` in the same breath:
+
+```
+fn rank<T>(a: T, b: T, ties: Int, ?cmp: (T, T) -> Int) -> Int => a, b {
+    let c = cmp(a, b)          // the implicit: the arguments are `T`s
+    if c != 0 {
+        return c
+    }
+    return cmp(ties, 0)        // `cmp(Int, Int)`: they are not
+}
+```
+
 ### Bundling them: `params`
 
 A set of related functions is declared once and spread with `?`:
@@ -125,6 +141,17 @@ function — there is nothing to register.
   type prints, so a function that *consumes* an argument where the position
   keeps it is reported in words: which argument, which direction, and the two
   ways to fix it.
+- **One name may stand for two implicits at different types.** A function
+  printing a map needs a `to_str` for the keys and another for the values:
+
+  ```
+  fn show<K, V>(m: Map<K, V>(?hash, ?eq), ?to_str: (k: K) -> Str, ?to_str: (v: V) -> Str) -> Str
+  ```
+
+  Each is filled on its own at the call. Inside the body, `to_str(k)` goes
+  through the one its argument fits — and so does `${k}` — so the two never
+  need names of their own. Arguments that fit both are an error, and so is a
+  bare override `to_str = f` at the call, which cannot say which one it means.
 - **What the implicit resolves to can determine the call's type arguments.**
   Resolution runs *between* the arguments, not after them, so a variable that
   appears only in the implicit's type is still inferred. A `?Yield<It, T>`
@@ -191,6 +218,21 @@ Three consequences, and they are the point:
 Dropping the claim is safe rather than silently wrong: the operations demand
 it, and a plain value never gets it back by subtyping — you lose access,
 never correctness.
+
+A **struct** can declare slots the same way, when the structure is a type of
+its own rather than a claim on a list:
+
+```
+struct Ranked<T>(?cmp: (T, T) -> Int) canbe Mut {
+    items: canbe Mut List<T>
+}
+
+fn push<T>(r: Mut Ranked<T>(?cmp), x: T) -> None => r: Mut, !x { … }
+```
+
+No `Ranked` value stores the function: the type carries it, a function over the
+struct captures it through `?cmp`, and `Ranked<Int>(backwards)` and
+`Ranked<Int>(cmp)` refuse to mix exactly as two heaps do.
 
 ## Worked example: `std`'s heap
 
