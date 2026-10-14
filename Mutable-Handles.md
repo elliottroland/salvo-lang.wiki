@@ -162,11 +162,14 @@ fn main() [use] {
 }
 ```
 
-The body returns `e`, which the loop produced as a projection of `es`. The
-declared `ref(es)` return is what turns it into a handle: a function
-declared `-> ref(c) Mut T` that returns a projection of `c` is **minting**
-one. That is all std's own `at` is — `return get(list, index)` under a
-`-> ref(list) Mut T?` signature.
+The body returns `e`, the element the loop produced from `es`: a *position*
+in `es`. A function declared `-> ref(c) Mut T` that returns a position in `c`
+is **minting** a handle. A position comes from a place (a field path, a search
+loop's element, a handle you were given) or from another mint: std's `at` for a
+list, deque and map are the primitives. A `ref` is never made from a reader's
+result. `get` answers a borrow that has forgotten where the element is, so
+`return get(list, index)` under a `-> ref(list) Mut T?` signature is an error;
+declare the reader `-> ref(…)` or return a place.
 
 The handle may be used where it is minted, bound across statements, or —
 as here — **found by a loop**, where the position is never written down.
@@ -467,14 +470,14 @@ it again.
 
 ```
 // Salvo                              // Rust
-let boss = at(squad, i)!              let __h1: usize = at__List_Int(&squad, i).expect(…);
+let boss = at(squad, i)!              let __h1: usize = at_platform(&squad, i).expect(…);
 boss.hp = boss.hp + 5                 squad[__h1].hp = squad[__h1].hp + 5;
 let n = size(squad)                   let n = squad.len();          // legal: no live borrow
 boss.hp = boss.hp + n                 squad[__h1].hp = squad[__h1].hp + n;
 ```
 
 A mint renders as its path function under its own name, and nothing else:
-std's `at` overloads become `at__List_Int` and `at__List_IdxInt`, which
+std's `at` overloads become `at_platform` (the optional form, a platform primitive) and `at`, which
 answer a position, and there is no `&mut`-returning version beside them.
 Since the path is read off the types and the mint's body, it exists for any
 container's `at`, and what you can do with a handle never depends on how
