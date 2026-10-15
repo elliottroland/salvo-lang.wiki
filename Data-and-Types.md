@@ -80,7 +80,7 @@ fn to_str(p: Point) -> Str => p {
 println("at ${point}")     // uses the `to_str` above
 ```
 
-Without one, the compiler says so rather than letting the backend fail. The standard library renders a list this way — `"${list_of(1, 2, 3)}"` gives `[1, 2, 3]` — and a `Mut Str` needs nothing special, since it drops its `Mut` first.
+Without one, the compiler says so rather than letting the backend fail. The standard library renders a list this way — `"${List(1, 2, 3)}"` gives `[1, 2, 3]` — and a `Mut Str` needs nothing special, since it drops its `Mut` first.
 
 **A struct interpolates by opting in.** `: ToStr<self> by auto` stamps a
 `to_str` that renders the struct in the shape its literal has, identical on
@@ -423,9 +423,11 @@ joins into the result, so `n ?: "none"` on an `Int?` is an `Int | Str`.
 
 The operator works on any union: `??:` on `Str | Int | None` keeps the first two
 arms, `Str | Int`. Its precedence is Kotlin's — tighter than `is` and comparison,
-looser than arithmetic, and right-associative — so `count ?: 0 > 3` reads as
-`(count ?: 0) > 3` and `a ?: b ?: 0` tries each in turn. A `?:` may also start a
-continuation line, so a long chain can wrap:
+looser than arithmetic — and it is **left-associative**, so `count ?: 0 > 3`
+reads as `(count ?: 0) > 3` and `a ?: b ?: 0` is `(a ?: b) ?: 0`, each pick
+handling the arms the last left behind. Either form may start a continuation
+line, so a long chain can wrap (the newline brackets everything before it on the
+left):
 
 ```
 let value = read_value()
