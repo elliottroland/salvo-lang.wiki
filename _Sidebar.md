@@ -21,6 +21,7 @@
 * [[Effects and Handlers]]
 * [[Concurrency]]
 * [[Modules]]
+* [[Manifest]]
 * [[Testing]]
 * [[Files]]
 * [[Time]]

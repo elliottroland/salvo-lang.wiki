@@ -115,6 +115,26 @@ fn random_numbers() [Random<Int>, Random<Double>] -> None {
 }
 ```
 
+## Reading the command line: the `Args` effect
+
+A standard capability for writing command-line tools. Reading the process's arguments is a dependency like reading a clock — the answer depends on how the program was launched — so it is an effect, not a global. It lives in its own module, brought in with `import args`:
+
+```
+import args
+
+fn main() [use] -> None {
+    use StdOutConsole()
+    use HostArgs()                      // the host's argv
+    for arg in args() {
+        println(arg)
+    }
+}
+```
+
+`args()` answers the arguments *after* the program name, as a `List<Str>`, in order. `import args` brings the effect `Args`, the function `args()`, and its host handler `HostArgs`. The program name is not an argument; a tool that wants it does not read it here.
+
+`args()` gives the same list on every backend, which is the point of routing it through an effect: the Rust and JVM argv conventions differ (Rust's includes the program name, the JVM's array does not), and the `HostArgs` handler reconciles them so your program does not have to. During development, `salvo run -- alpha "beta gamma"` forwards everything after `--` to the program as its arguments.
+
 ## Handlers with dependencies, and interception
 
 A handler may need an effect of its own to do its job. It declares that the way a function does — an effect list before the `of` clause — and the compiler supplies it where the handler is registered. Callers never mention it:
@@ -182,12 +202,51 @@ A prerequisite is not inheritance. A handler of `Fs` does not implement `Streams
 
 The rules at the declaration: a prerequisite names a plain effect (not `use`, `spawn`, or `any E`); an exported effect's prerequisites are exported too, since every module naming the effect needs them; the prerequisites may not form a cycle; and actor effects neither have nor are prerequisites, for now.
 
+## Handing a handler on: `eff[E]`
+
+A bound handler is a value. `use H()` is an expression: it registers the handler for the rest of the scope **and** yields a handle to it, typed `eff[E]` — a first-class value you can bind, return, and pass.
+
+```
+fn clock() [use] -> eff[Clock] {
+    return use TickingClock()   // registered here, and handed back
+}
+
+fn report(c: eff[Clock]) [use] -> Int => c {
+    use c                        // bind the handed-in handle
+    return now()
+}
+```
+
+`eff[E]` is the type of a handle to the effect `E`; `eff[A, B]` is a handle carrying several (the set is flat, so `eff[A, B]` and `eff[B, A]` are one type, and an alias expands into it — `eff[IO]` is `eff[Console, Fs, Streams]`). A handle is freely shareable, which is what makes handing one to another thread safe: a stateful handler's handle carries a lock, exactly as a `use` of it does — binding a handle and constructing one register the *same* monitor, so `use c` over a handed-in handle behaves identically to `use TickingClock()` in place.
+
+A wider handle satisfies a narrower requirement: pass an `eff[Clock, Beep]` where `eff[Clock]` is wanted and it fits, carrying more than the callee asked for — the same direction the rest of the effect system runs, where a scope with more effects calls a function needing fewer.
+
+The one thing a handle cannot bridge is an effect it does not carry: `use c` makes exactly `E`'s members callable, and nothing else. A multi-effect handle `eff[A, B]` is a tuple of single handles — `use H()` of a multi-face handler yields `(eff[A], eff[B])`, which you destructure or bind whole (`use e` binds every effect in it). To pull one handle back out of a multi-effect one — an actor's address, say — **project** it by name: `e[A]` copies the `A` handle, `e[IO]` the handles an alias names. And to go the other way — assemble a unified handle from several you hold — **merge** them: `eff[clock, logger]` is one `eff[Clock, Log]`, and `eff[*]` bundles every handle currently in scope, which is how a composition root hands its whole capability set to the code it starts.
+
+## Naming a group: effect aliases
+
+A signature that keeps repeating the same handful of effects can name them once:
+
+```
+effects IO = [Console, Fs, Streams]
+
+fn serve(request: Str) [IO, Throw<Str>] -> Str => request {
+    // may use Console, Fs, Streams, and throw — and nothing else
+}
+```
+
+`effects IO = [...]` declares an **alias**: shorthand for its member list anywhere an effect list appears — a function's effects, a function type's, a handler's dependency list, an effect's prerequisites. `[IO, Throw<Str>]` means `[Console, Fs, Streams, Throw<Str>]`; the alias adds nothing a signature could not have written out by hand, and a function with `[IO]` can perform exactly the effects `IO` lists and no others.
+
+An alias is a *set of effects*, so its members are plain named effects — or other aliases, which expand in turn (`effects All = [IO, Clock]`), with cycles refused. What an alias cannot contain is `use`, `spawn`, or `any`: those are a function's capability to register handlers and a qualifier on one instance of one effect, not effects a group stands for. For the same reason `any IO` is not a thing you can write at a call site — write `any` on the individual effect.
+
+An alias is exported like anything else (`export effects IO = [...]`) and imported by name (`import caps.IO`); using it pulls in whatever its members need, so a consumer writes `[IO]` without importing each effect separately.
+
 ## Starting up: `init` and `self@Face`
 
 A handler's state fields have initialisers, but an initialiser is an expression that sees only the constructor parameters. Anything a handler must *do* as it starts — register itself somewhere, compute state from a dependency — goes in its **`init` block**, which runs once, first:
 
 ```
-handler Working(registry: Addr<Registry>, who: Str) of Worker {
+handler Working(registry: eff[Registry], who: Str) of Worker {
     mailbox { capacity: 8 }
     state {
         started: Int = 0
@@ -202,7 +261,7 @@ handler Working(registry: Addr<Registry>, who: Str) of Worker {
 
 For a spawned handler, `init` is the actor's **first activation**: the spawn enqueues it before it hands the address back, so nothing anyone sends can overtake it, and it runs on the actor's pool like every member. For a `use`-bound handler it runs inline, right after construction — a constructor body. It sees constructor parameters, state and the handler's dependencies, declares no effects, and is checked as a member; it is in fact a private send member named `init` that only the runtime sends.
 
-`self@Face` is the handler's own address as one of its actor faces, an `Addr<Face>`, legal in `init` and in send members. It is how an actor hands itself to something else — a registry, a group, the runtime's peer events — without the spawner having to pass the address back in a first message. A handler that names its own address is spawn-only, because a `use`-bound instance has none; the `use` says so, as it does for a handler that parks with `replyto`.
+`self@Face` is the handler's own address as one of its actor faces, an `eff[Face]`, legal in `init` and in send members. It is how an actor hands itself to something else — a registry, a group, the runtime's peer events — without the spawner having to pass the address back in a first message. A handler that names its own address is spawn-only, because a `use`-bound instance has none; the `use` says so, as it does for a handler that parks with `replyto`.
 
 ## One handler, several effects
 
@@ -232,14 +291,14 @@ One `use` binds every face, so a function declaring `[Tally]` and one declaring 
 
 ```
 let (timer, ctl) = spawn ManualTime() on pool(1)
-//   ^Addr<Timer>  ^Addr<TimerCtl> — code holding `timer` cannot name `advance`
+//   ^eff[Timer]  ^eff[TimerCtl] — code holding `timer` cannot name `advance`
 ```
 
-A single face answers a bare `Addr<E>` as it always did; several answer a tuple. The rules the list brings with it are the ones you would guess: every member of every effect must be implemented, each effect may be named once, and the effects must be of one kind — all `actor effect`s or none, because a handler is bound one way or the other. Where two of the effects declare the same member *name*, one handler method may implement both when their signatures are identical, or two methods may implement them when the parameters differ (ordinary overloading); what is refused is the case overloading cannot see — same parameters, a different return type — since no single method could answer for both. Callers still pick the face with `@` where two effects in scope declare the name, exactly as below.
+A single face answers a bare `eff[E]` as it always did; several answer a tuple. The rules the list brings with it are the ones you would guess: every member of every effect must be implemented, each effect may be named once, and the effects must be of one kind — all `actor effect`s or none, because a handler is bound one way or the other. Where two of the effects declare the same member *name*, one handler method may implement both when their signatures are identical, or two methods may implement them when the parameters differ (ordinary overloading); what is refused is the case overloading cannot see — same parameters, a different return type — since no single method could answer for both. Callers still pick the face with `@` where two effects in scope declare the name, exactly as below.
 
 ## Monitors — sharing a plain-effect handler
 
-A handler of a *plain* effect can also be spawned. That does not make it an actor — there is no mailbox and no messages — it makes it a **monitor**: one shared instance behind a lock, whose members run on the callers' threads under mutual exclusion. The spawn answers the same `Addr<E>` an actor spawn answers, the handle is freely copyable and sendable, and `use` binds it like any handle — so a caller of `next()` never learns whether the `Random` in scope is a scope-local handler or a monitor three threads share.
+A handler of a *plain* effect can also be spawned. That does not make it an actor — there is no mailbox and no messages — it makes it a **monitor**: one shared instance behind a lock, whose members run on the callers' threads under mutual exclusion. The spawn answers the same `eff[E]` an actor spawn answers, the handle is freely copyable and sendable, and `use` binds it like any handle — so a caller of `next()` never learns whether the `Random` in scope is a scope-local handler or a monitor three threads share.
 
 ```
 effect Random {
@@ -280,7 +339,7 @@ fn tally(n: Int) [Tally] -> None {
 
 A `use` makes one value — the **handle** of the instance — and everything downstream is that value or a copy of it: a function's `[E]` parameter, a dependent handler's captured dependency, a spawn's or task's inherited effect, a fn value's effect (user decision 2026-09-28: *one shape*, after a round that had distinguished shareable from scope-local bindings). A `use` of an addr or of a spawn expression is already a handle.
 
-The one thing a handle asks of a handler is whether it is **stateful**. A stateless handler — no `state` fields, no `replyto` mint, no stored function value — runs its members on the shared instance with nothing held: `StdOutConsole`, a pure forwarder, the send stub behind a bound `Addr<E>`, a mixed handler's façade. A stateful one runs them under a lock through its handle — a **monitor**, `let h = spawn H(args); use h` in effect — so two spawns capturing the same stateful binding share its state, exactly as they would through an addr. The distinction is read off the declaration and is the same on both backends; a `platform handler` states it with `threadsafe` ([Backends](Backends)), since the compiler cannot see a host's fields.
+The one thing a handle asks of a handler is whether it is **stateful**. A stateless handler — no `state` fields, no `replyto` mint, no stored function value — runs its members on the shared instance with nothing held: `StdOutConsole`, a pure forwarder, the send stub behind a bound `eff[E]`, a mixed handler's façade. A stateful one runs them under a lock through its handle — a **monitor**, `let h = spawn H(args); use h` in effect — so two spawns capturing the same stateful binding share its state, exactly as they would through an addr. The distinction is read off the declaration and is the same on both backends; a `platform handler` states it with `threadsafe` ([Backends](Backends)), since the compiler cannot see a host's fields.
 
 The motivating goal is *spawn-inheritance*: for `spawn H on pool(2)` to pick up the scope's effects without re-declaration, a bare `[E]` in a signature has to be something that may cross a seam — and a handle is. Since every binding is one, nothing has to be annotated to be inherited, captured, or handed to a scheduled body, and a function called from inside a lambda declares `[E]` like any other.
 
@@ -293,7 +352,7 @@ In the generated code the handle carries the effect's name: `fn work(console: &C
 A bare `[E]` claims **identity**: that `E` is *one* instance, so two sends to it arrive in order and see the same state. A function written `bump(2); bump(3); total(out)` relies on that, and nothing in its body says so. A binding spread over many instances — a router in front of a fleet — cannot give it, so the weakening is spelled where the requirement is:
 
 ```
-handler RoundRobin(members: List<Addr<Resizer>>) of any Resizer {   // forwards; promises no order
+handler RoundRobin(members: List<eff[Resizer]>) of any Resizer {   // forwards; promises no order
     mailbox { capacity: 16 }
     next: Int = 0
     send fn resize(name: Str, w: Int, out: Reply<Str>) => !name, !out {
@@ -319,7 +378,7 @@ tally(["dog.png"])       // error: `tally` declares `[Resizer]` — one instance
 - **`[any E]`** in an effect list says "each send may go to a different instance; I assume no order and no shared state between them." It accepts every binding, a single instance being a group of one, and it is viral downward: a body holding `[any E]` may call `E` directly and callees declaring `[any E]`, never a callee that assumes one instance. Bare `[E]` keeps the strong meaning, so a program written before groups existed cannot be broken by binding one under it.
 - A fn type carries no strength (no `any`): the function that takes the value writes `[any E]` itself if any instance will do, which weakens the requirement it inherits.
 
-`any` is a claim about the guarantee the effect gives, not about where the instances are: a local group of a hundred on `pool(4)` is `any`; a single actor on another machine, reached through its `Addr`, is not.
+`any` is a claim about the guarantee the effect gives, not about where the instances are: a local group of a hundred on `pool(4)` is `any`; a single actor on another machine, reached through its `eff[E]` handle, is not.
 
 ## Inheriting the scope, and overriding it with `with`
 

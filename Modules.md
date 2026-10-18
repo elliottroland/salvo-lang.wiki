@@ -95,122 +95,22 @@ complaints.
 
 ## Projects and the manifest
 
-A **project** is a directory holding a `salvo.toml`. It says what the sources
-are, where the program starts, and what to build for, so the command line and
-the editor agree on what a project is:
-
-```toml
-[project]
-name = "collections"
-version = "0.1.0"
-
-[build]
-src = "salvo"          # the source root, relative to this file (default: here)
-main = "salvo/main.sv" # the entry point, when several files declare one (optional)
-backend = "*"          # rust, kotlin, or * for every backend
-platform = "salvo/platform"  # host implementation files (required if there are any)
-
-[rust]
-target = "rust"        # where `salvo compile` writes each backend's output
-
-[kotlin]
-target = "kotlin"
-```
-
-Every command reads it — `salvo run`, `compile`, `test`, `analyze`, `platform
-generate`, the language server — and a flag on the command line wins over what
-the manifest states. Under `backend = "*"` a command runs once per backend:
-`salvo compile` in an example directory regenerates both checked-in trees.
+A **project** is a directory holding a `salvo.toml` — the manifest that says
+what the sources are, where the program starts, what to build for, what other
+projects it depends on, and what host libraries its platform code needs. Every
+command (`salvo run`, `compile`, `build`, `test`, `analyze`, `platform
+generate`) and the language server read it, so the command line and the editor
+agree on what a project is.
 
 A file **belongs to the nearest manifest above it**, and a nested manifest is
 a boundary: a directory holding several projects (this repository, with `std/`
 and every `examples/*/`) is several programs, and the editor analyses each
-document under its own. A file with no manifest above it is analysed under the
-editor's workspace root, and told so when that workspace does hold projects.
+document under its own.
 
-`[project] std = true` marks the standard library's own tree, so its files are
-std to the checker and replace the copy built into the compiler.
-
-### Dependencies
-
-A project can use the modules of **other projects**. It names them under
-`[dependencies]`, and says where they are found with `[build] modules`:
-
-```toml
-[build]
-modules = "salvo_modules"   # the directory dependencies live under, relative to this file
-
-[dependencies]
-aws = "0.1.0"               # `salvo_modules/aws/salvo.toml`, at that version
-```
-
-Each entry is a directory `<modules>/<name>/` holding a `salvo.toml` of its
-own — a dependency is a project, and its own manifest says where its sources
-are. The version is checked against the one that manifest states, so the line
-is a claim about what is on disk; a mismatch, a directory that is not there, or
-a `[dependencies]` table with no `modules` setting is an error naming the file.
-A directory under `modules` that no entry names is not loaded.
-
-A dependency's modules are ordinary modules. Their paths come from the
-dependency's own layout with no prefix — `salvo_modules/aws/salvo/aws.sv` is
-module `aws`, and `salvo/aws/s3.sv` would be `aws.s3` — so the dependency's
-author owns its namespace by how the tree is laid out, and two projects
-declaring one path collide as two files of your own would. What a dependency
-does not export stays private to it. Its `main` is not your program's entry
-point; its actor protocols are locked in its own `salvo.lock`, not yours; its
-test annexes are never loaded; and its platform files — under the platform root
-its own manifest names — are loaded with it, since its platform declarations
-need them as much as yours do.
-
-A dependency **may not declare a standard-library module** — a library must
-not be able to redefine `core.list` on the programs that use it — unless its
-own manifest says `[project] std = true`, in which case it *is* a standard
-library and replaces the embedded modules it declares, exactly as a source
-tree may. Nothing is transitive yet: a dependency's own `[dependencies]` are
-not followed.
-
-In the editor a file inside a dependency belongs to the dependency's own
-manifest and is analysed as its own project; from the using project's side,
-hovering a name that came from a dependency says which one.
-
-### Host libraries
-
-A `platform` companion may need a library of its target language — an AWS SDK,
-a JSON parser. The manifest says which, per backend:
-
-```toml
-[rust]
-crates = { aws-sdk-s3 = "1.0", mylib = { path = "vendor/mylib" } }   # as Cargo writes them
-
-[kotlin]
-artifacts = ["aws.sdk.kotlin:s3:1.0.0"]   # Maven coordinates, resolved by Gradle
-libs = "lib/kotlin"                        # a directory of jars, put on the classpath
-```
-
-With crates declared the Rust backend writes a `Cargo.toml` beside the emitted
-sources and builds with `cargo`; with none, it calls `rustc` on the crate root
-as it always has, so a program that needs no host library pays nothing. The
-Kotlin backend does the same with Gradle: with artifacts declared it writes a
-`build.gradle.kts` beside the sources and has Gradle resolve them, then compiles
-with `kotlinc` against the jars — Gradle's rules, so a Kotlin Multiplatform
-coordinate like `aws.sdk.kotlin:s3` finds its JVM jar. Every jar under `libs`
-joins the classpath too, for libraries no repository has. A dependency's
-declarations join the build with it.
-
-Both tools are the ones on PATH unless the manifest names another —
-`[rust] cargo = "…"`, `[kotlin] gradle = "…"`, a path relative to the manifest
-or a command name. A project's `gradlew` wrapper works as `gradle`, since the
-two take the same command line. Only the project being built chooses; a
-dependency's setting is ignored. The same crate, or
-the same artifact, declared at two versions anywhere in the build is an error
-naming both — one version per library, and the build will not choose.
-
-Beside the manifest the compiler keeps **`salvo.lock`**: the protocol hash of
-every `actor effect` the project declares, at the project's version. A build
-whose protocol changed without a version bump is refused naming the effect —
-so two versions of one protocol never meet in a rolling fleet under one name —
-and bumping `version` relocks. See [Concurrency](Concurrency) for what a
-protocol hash is.
+The manifest has its own page: see [The Manifest](Manifest) for every
+section and option — `[project]`, `[build]`, the per-backend `[rust]`/`[kotlin]`
+sections, `[dependencies]`, host libraries, the `salvo.lock` file, and how the
+settings interact.
 
 ## Naming rules
 
@@ -240,61 +140,129 @@ let _ignored = compute() // no warning
 
 Parameters are exempt: a signature often dictates them, and a handler member implementing an effect cannot drop one.
 
-## Namespaced names
+## Namespaces and namespaced names
 
-Structs and qualifiers can be declared with a *dot-name* `Ns.Name`, where `Ns` is a struct in the same file. This gives you the wrapper-type pattern — distinct types for the strings and ids hanging off a struct, so that an incomplete refactor is a type error instead of a silently mis-wired value — without nesting declarations:
+A **`namespace X { … }`** groups declarations under a capitalized name. Any
+top-level declaration can live in one — functions, types, structs, qualifiers,
+effects, handlers, and further namespaces — and they nest to any depth. A
+member `Thing` of `namespace X` is referred to as `X.Thing`:
 
 ```
-struct Environment {
-    id: Environment.Id,
-    name: Environment.Name
+namespace Environment {
+    struct Id { value: Str }
+    struct Name { value: Str }
+    qualifier Tag of Str
+
+    fn tag(v: Str) -> +Tag Str => !v {
+        return v
+    }
 }
 
-struct Environment.Id {
-    value: Str
+let id = Environment.Id { value: "prod" }
+let t = Environment.tag("x")   // a namespaced function, called by its path
+```
+
+`namespace` is a *contextual* keyword: it opens a grouping only before a
+capitalized name, so you can still name a variable `namespace` or call a
+function by that name everywhere else.
+
+This gives you the wrapper-type pattern — distinct types for the strings and
+ids hanging off a value, so an incomplete refactor is a type error instead of a
+silently mis-wired value — and keeps a family of related names out of the
+module's top level.
+
+A namespace may **share its name with a type**, which is how a tagged union
+keeps its arms under its own name:
+
+```
+namespace AttributeValue {
+    struct S { value: Str }
+    struct N { value: Str }
+    struct Null { value: Bool }
 }
 
-struct Environment.Name {
-    value: Str
+type AttributeValue = AttributeValue.S | AttributeValue.N | AttributeValue.Null
+```
+
+Inside a `when` (or any place the expected type is known) you don't have to
+write the namespace — the **leading-dot shorthand** names an arm by a *suffix*
+of its path, `.Thing` being the shortest:
+
+```
+fn describe(v: AttributeValue) -> Str {
+    when v {
+        is .S { return "string ${v.value}" }
+        is .N { return "number ${v.value}" }
+        is .Null { return "null" }
+    }
 }
-
-// Qualifiers can be namespaced too
-qualifier Environment.Tag of Str
 ```
 
-Dot-names work in every type position (annotations, `of` types, `is` checks, `as` constructors, deduction clauses) and in struct literals:
+`.S` resolves because exactly one arm's type ends in `S`. A type `A.B.C.Thing`
+can be written `.Thing`, `.C.Thing`, `.B.C.Thing` or in full; you write just
+enough of the tail to be unambiguous. The shorthand works wherever an expected
+type is in view — an `is` arm, a typed value, a call argument, and a value
+returned from a function whose return type names the namespace (`fn s(v: Str)
+-> AttributeValue { return .S { value: v } }`).
+
+**Exporting.** `export namespace X { … }` exports every member at once; or put
+`export` on individual members. A namespace is not itself a value you export —
+its members are.
+
+**The terminal form** `namespace X ...` (with a literal `...` where the `{`
+would go) puts the rest of the file in `X`, the same shorthand body-less
+constructs like `if` and `for` use:
 
 ```
-let env = Environment {
-    id: Environment.Id {value: "prod"},
-    name: Environment.Name {value: "Production"}
-}
+namespace Wire ...
+
+struct Header { len: Int }   // Wire.Header
+struct Body { bytes: Bytes } // Wire.Body
 ```
 
-A `type` declaration can be a namespace too, which is how an enumeration keeps its cases under its own name:
+### Dot-names: the inline form
+
+A struct, qualifier or `type` can also be written with a *dot-name* `Ns.Name`
+directly, without a `namespace` block, where `Ns` is a struct or defined
+`type` in the same file. This is the older spelling of the same idea, handy for
+a one-off wrapper or an enum's cases:
 
 ```
-type StorageClass = StorageClass.Standard | StorageClass.Glacier | StorageClass.Unknown
+struct Environment { id: Environment.Id }
+struct Environment.Id { value: Str }
 
+type StorageClass = StorageClass.Standard | StorageClass.Glacier
 struct StorageClass.Standard {}
 struct StorageClass.Glacier {}
-struct StorageClass.Unknown { value: Str }
 ```
 
-Three rules apply:
+A few rules apply to both forms:
 
-* `Ns` must be a struct or a `type` with a definition **in the same file**, and it must not be generic. (An `intrinsic type` has no body, so it cannot be one.)
-* A dot-name has exactly two segments: `A.B.C` is an error, and a dot-named struct cannot itself be a namespace.
-* Nothing else visible in the file may be called `NsName` — the concatenation. The Rust backend renders `Environment.Id` as `EnvironmentId`, so that spelling has to stay free.
+* The namespace must be a `namespace` block, or (for the inline form) a struct
+  or defined `type` **in the same file** that is not generic. (An `intrinsic
+  type` has no body, so it cannot be one.)
+* Nothing else visible in the file may be called `NsName` — the concatenation.
+  The Rust backend renders `Environment.Id` as `EnvironmentId`, so that
+  spelling has to stay free.
 
-Importing works either way: import the member directly, or import the namespace struct and get its members with it.
+**Importing.** Import a single member, the whole namespace, or alias it:
 
 ```
-import env.types.Environment.Id     // just the member
-import env.types.Environment        // the struct *and* Environment.Id
+import env.types.Environment.Id   // just the member
+import env.types.Environment      // the whole namespace: Environment.Id, .Name, .tag …
+import env.types.Environment as Env   // aliased: Env.Id, Env.Name …
 ```
 
-Backends differ, deliberately. Kotlin emits a nested class, so `Environment.Id` is the same name in the generated code; a `type`'s members nest in an `object` named for the type, since Kotlin expands the type itself structurally and leaves the name free. Rust concatenates, because Rust modules and structs share one namespace and a `mod Environment` next to a `struct Environment` would not compile.
+A whole-namespace import brings the members under the namespace's prefix (or
+the alias's) — it does *not* flood your scope with their bare names the way a
+whole-*module* import does.
+
+Backends differ, deliberately. Kotlin nests *types* as `object`/`class` trees,
+so `Outer.Inner.Thing` is the same path in the generated code, and flattens a
+namespaced *function* to `Outer_Inner_make`. Rust flattens every dotted name
+(`EnvironmentId`, `OuterInnerThing`), because Rust modules and structs share
+one namespace and a `mod Environment` next to a `struct Environment` would not
+compile.
 
 ## Documentation comments
 
