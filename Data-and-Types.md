@@ -58,7 +58,7 @@ There is no equivalent to Rust's string literal type `str`.
 A string being immutable does not mean building one has to be quadratic: `Str` opts into the `Mut` auto-qualifier ([Qualifiers](Qualifiers)), so `Mut Str` is *a string under construction*. It is asked for explicitly — a literal is never a `Mut Str` — and it is the only place the string functions come in a mutating flavour:
 
 ```
-let text: Mut Str = mut_str("hello")
+let text: Mut Str = Mut Str("hello")
 append(text, ", world")
 set(text, 0, 'H')          // answers whether it wrote; ignorable
 println(text)              // Hello, world
@@ -98,6 +98,24 @@ leaving it to each target would print different text on the JVM than in Rust.
 How `by auto` works is [Compile-time functions](Compile-Time-Functions).
 
 **Declaring the obligation is optional.** A type may say `: ToStr<self>`, which does not change how interpolation works — it checks at the declaration that a matching `to_str` exists, so the mistake surfaces where the type is defined rather than where it is printed.
+
+**Reading a value back out of text** is `from_str`, the dual of `to_str`. It
+returns `None` for text that does not spell a value, and it is overloaded by
+its return type ([Functions](Functions.md#overloading-by-return-type)), so the
+type the result goes to chooses the reader:
+
+```
+let port: Int? = from_str("8080")       // 8080
+let ratio: Double? = from_str("2.5e-1") // 0.25
+let on: Bool? = from_str("yes")         // None: only `true` and `false`
+```
+
+`core.string` has it for `Str`, `Int`, `Long`, `Double` and `Bool`, under the
+named functions `parse_int`, `parse_long`, `parse_double` and `parse_bool`.
+They accept the same text on every backend: an optional sign, digits, and for
+a `Double` a fraction and an exponent. Whitespace, `NaN`, `inf`, hex and type
+suffixes are refused everywhere, rather than accepted by whichever host
+happens to. A generic function that needs a reader asks for `?FromStr<T>`.
 
 The behavior of Strings are governed by the module `core.string`.
 
@@ -178,7 +196,18 @@ type Retries = 0 | 1 | 3
 
 Strings, integers (negative ones too), `Long`s (`3L`) and `Bool`s can be literal types. A float cannot: equality on floats does not name a value.
 
-A literal takes its literal type from where it is used and nowhere else. `let d: Direction = "north"` is a `Direction`, a `"north"` passed to a `Direction` parameter is one, and `let s = "north"` is a plain `Str`. A literal the union does not list is an error that names the listed values, so a typo is caught where it is written. A plain `Str` is not a `Direction` either, since it could hold anything: narrow it first.
+A literal takes its literal type from where it is used and nowhere else. `let d: Direction = "north"` is a `Direction`, a `"north"` passed to a `Direction` parameter is one, and `let s = "north"` is a plain `Str`. A literal the union does not list is an error that names the listed values, so a typo is caught where it is written. A plain `Str` is not a `Direction` either, since it could hold anything: narrow it first. `is` with several literals does that in one test, comparing the value:
+
+```
+fn direction(s: Str) [] -> Direction? => s {
+    if s is "north" | "south" | "east" | "west" {
+        return s                         // a `Direction` here
+    }
+    return None
+}
+```
+
+The same form tests several arms of any union: on an `Int | Str | Bool`, `x is Int | Str` narrows `x` to `Int | Str`. It means the tests joined with `||`, which narrows the same way, so it is written over a variable or a field (bind a call's result first), and binds nothing.
 
 `is` tests a literal, and `when` over a union of literals is exhaustive, as over any union:
 
@@ -206,6 +235,8 @@ if code is Kms { … }
 
 **At run time a literal is its base.** A union of one base type's literals is that base type on both backends — `Direction` is a `String` — and the `Other` arm, being a `Str` too, collapses with them. In a union that mixes bases, each base's literals share one arm: `"name" | 3 | "other" | Person` is a `Str | Int | Person` at run time, its arms in the order they first appear. Since two literals of one base are the same host type, two overloads that differ only in literal types (`fn pick(x: "A")` and `fn pick(x: "B")`) are refused; take the union in one function and `when` over it. `"a" | Str` is a warning — every `Str` is already an arm — pointing at `Other Str`.
 
+**Qualified literals.** A literal can carry a qualifier like any other type: `Short "port" | Short "verbose" | "host"`. The qualifier erases, so at run time this is still one `Str`, and `is Short` is the test "the value is `"port"` or `"verbose"`". Because the value alone decides, a union may not list one literal twice under different qualifiers (`Short "port" | "port"`); that is an error naming both arms.
+
 ## Structs
 
 Data types can be combined into structs which are like Kotlin class objects where all the fields are public and there are no methods:
@@ -232,6 +263,11 @@ struct Person {
     age: Int
 }
 ```
+
+Function parameters can give a default the same way — see
+[Default parameter values](Functions.md#default-parameter-values).
+
+A default must have the field's type. The one thing it may lack is a predicate qualifier with constant arguments, such as `InRange(1, 65535)` ([Qualifiers](Qualifiers)): `port: InRange(1, 65535) Int = 8080` is accepted, and the claim is tested each time the default is used, so a default that does not satisfy it stops the program at that literal with a message naming the field. Parameter defaults and a handler's state initialisers follow the same rule.
 
 Structs can be destructured. If the variable we destructure it into is the same as the field name, then we just mention it directly, otherwise we use the syntax `field: variable_name`
 
@@ -462,7 +498,7 @@ Rust's `unwrap`):
 let person: Person = Person {name: "Roland", surname: "Elliott", age: 36}
 
 // Haven't done an explicit check, but we know `surname` is `Str` because we just constructed it
-println("Surname is ${person.surname!}")
+println("Surname is ${person.surname ?: unreachable!()}")
 ```
 
 An optional (or any union) may also be compared with `==`/`!=` against a value

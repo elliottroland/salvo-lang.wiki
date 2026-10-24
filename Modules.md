@@ -205,6 +205,23 @@ type is in view — an `is` arm, a typed value, a call argument, and a value
 returned from a function whose return type names the namespace (`fn s(v: Str)
 -> AttributeValue { return .S { value: v } }`).
 
+**Inside the alias itself**, there is no outer expected type to resolve
+against — the declaration is naming itself — so the shorthand instead resolves
+against the alias's *own* enclosing namespace:
+
+```
+namespace Arg {
+    struct Int {}
+    struct Str {}
+    struct Bool {}
+    type Type = .Int | .Str | .Bool   // Arg.Int | Arg.Str | Arg.Bool
+}
+```
+
+`.Int` is a sibling of `Type` itself — only `Arg` is searched, not an
+ancestor's ancestor, since the alias's own namespace is exact rather than a
+path to walk upward from.
+
 **Exporting.** `export namespace X { … }` exports every member at once; or put
 `export` on individual members. A namespace is not itself a value you export —
 its members are.
@@ -271,6 +288,17 @@ Salvo has no separate doc-comment syntax. A `//` comment block sitting directly 
 Docs are **markdown**. The `//` and one following space come off; everything after that is passed through, so emphasis, inline code, lists and fenced blocks work as written, and a bare `//` line is a paragraph break.
 
 `[symbol]` in a doc comment references a name: a parameter, generic or field of the declaration being documented, or a type, qualifier, effect, handler or function declared in the program. A reference that resolves becomes a link to the declaration; one that does not is left exactly as written, so brackets in prose are safe.
+
+A line that starts with **`@name`** opens a **tag**: `@param name`, `@returns`, `@throws`, `@see`, `@todo`, and `@whynot` (for a predicate qualifier's `qualifies`, [Qualifiers](Qualifiers)). The prose comes first. A tag's text runs over the lines below it until the next tag, a bare `//` line or the end of the block, so it can wrap as far as it needs; pressing Enter in the editor lines the next line up under the text. Hover shows each kind as a section after the prose (**Parameters**, **Returns**, …). A tag the compiler does not know, or an `@param` naming no parameter, is a warning, never an error.
+
+```
+// The words of a command line, split the way a shell splits them.
+//
+// @param line  the command line; quotes group words and a
+//              backslash escapes the next character
+// @returns     the words, quotes removed
+// @see [split]
+```
 
 Structs document their fields individually — the comment above a field belongs to that field, and tooling shows the struct's own docs followed by a list of its fields. The same goes for anything else declared inside a declaration: an effect's or handler's member functions, and a handler's state.
 

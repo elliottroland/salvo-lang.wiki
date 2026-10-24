@@ -13,7 +13,7 @@ struct Point : Ordered<self> by auto, Hashed<self> by auto, ToStr<self> by auto 
 ```
 
 This page is the other side of that line: what `by` does, what a `comptime fn` is,
-and how to write one of your own.
+how to write one of your own, and how to call one from ordinary code.
 
 ## `by`: stamping
 
@@ -65,6 +65,33 @@ The type stamped at is the first parameter's, and the written signature has to
 be the instantiation's; a body beside `by` is an error, since the body is what
 `by` supplies.
 
+A clause names its type itself, so its members need not take one. A decoder
+returns the type and takes something else:
+
+```
+params FromStrs<T> {
+    fn from_strs(args: List<Str>) -> T
+}
+
+struct Serve : FromStrs<self> by decode { port: Int, host: Str }
+struct Stop : FromStrs<self> by decode { force: Bool }
+
+let s: Serve = from_strs(List("80", "web"))
+```
+
+Each struct gets its own `from_strs`, and since they differ only in what they
+return, the type the result goes to chooses ([Functions](Functions.md#overloading-by-return-type)).
+
+### Whose names a stamped body sees
+
+A stamped body lands in your module, so its names mean what they mean there
+first. A name your module cannot resolve is then looked up where the
+`comptime fn` was written, private declarations included, so a derive keeps
+its helpers to itself and you import nothing its body uses. Your names win:
+a type you declare is yours in the stamped code, and a function of yours
+that fits a call is the one called. Write `name@module` to reach the
+template's explicitly.
+
 ### Where the errors land
 
 A stamped body resolves a `cmp` per field, so a field with no `cmp` — a
@@ -85,12 +112,14 @@ corrupts the collection, and that refusal lands at the clause.
 
 ## `comptime fn`: what gets stamped
 
-A `comptime fn` is a function over a **kind** of type rather than a type. Its one
-type parameter is bound with `is` to an arm of `Type` — `<T is Struct>` or
-`<T is Union>`, the same test a `when` arm makes — and inside its body the
-compile-time syntax is legal. It is not callable: it exists to be instantiated
+A `comptime fn` with a bound type parameter is a function over a **kind** of
+type rather than a type. Its one type parameter is bound with `is` to an arm
+of `Kind` — `<T is Struct>` or `<T is Union>`, the same test a `when` arm
+makes — and inside its body the compile-time syntax is legal. A bounded
+comptime fn is **stamped**, and is not callable: it exists to be instantiated
 by `by`, and by the time the program is checked every use of one has been
-stamped and the comptime fn itself is gone.
+stamped and the comptime fn itself is gone. (A comptime fn *without* a bound
+is expanded in place and is callable; see below.)
 
 Here is `core.auto`'s `cmp` for structs, in full:
 
@@ -116,13 +145,14 @@ Three things in it are compile-time:
 - **`a.[field]`** reads the field the enclosing `[for …]` is at. Inside a
   struct literal, `[field]: value` is the same entry.
 - The binder exposes **`field.name`** (a string literal), **`field.type`**
-  (usable wherever a type is written), **`field.index`**, **`field.first`** and
-  **`field.last`**; the bound parameter exposes **`T.name`**. `to_str` uses
-  them:
+  (the type itself), **`field.kind`** (what kind of type it is),
+  **`field.index`**, **`field.first`**, **`field.last`**,
+  **`field.default`** and **`field.docs`** (below); the bound parameter
+  exposes **`T.name`** and **`T.docs`**. `to_str` uses them:
 
 ```
 export comptime fn to_str<T is Struct>(value: T) [] -> Str => value {
-    let out: Mut Str = mut_str("${T.name} {")
+    let out: Mut Str = Mut Str("${T.name} {")
     [for field in T.fields] {
         [if field.first] {
             append(out, " ")
@@ -138,9 +168,129 @@ export comptime fn to_str<T is Struct>(value: T) [] -> Str => value {
 
 `[if …]` keeps or drops a branch per instantiation, and the dropped branch is
 never checked. Its conditions are compile-time facts: `field.first`,
-`field.last`, `field.name == "value"`, `x.index == y.index` (and the other
-orderings), `T.mutable`, `field.type is Str` (a type, up to aliases), and
-`field.type is Struct` (a kind — an arm of `Type`, below).
+`field.last`, `field.name == "value"` or `field.name is "a" | "b"`,
+`x.index == y.index` (and the other orderings), `T.mutable`, `field.type is
+Str` (a type, up to aliases), and `field.kind is Struct` (a kind — an arm of
+`Kind`, below). Each `is` has a `!is`, and conditions combine with `&&`, `||`,
+`!` and parentheses, as ordinary conditions do:
+
+```
+[if field.kind is Struct && !field.last] { … }
+[if field.name !is "id" | "created_at"] { … }
+[if a.name == b.name] { … }               // binders of two walks
+```
+
+`[for …]` and `[if …]` also take a terminal `...` body, as `for` and `if` do:
+the rest of the enclosing block becomes the body, so a filter inside a walk is
+one line:
+
+```
+[for field in T.fields] {
+    [if field.name !is "id" | "created_at"] ...
+    let c = cmp(a.[field], b.[field])
+    if c != 0 { return c }
+}
+```
+
+`[if cond] ... else { … }` keeps the braced `else` when the condition fails, as
+`if cond ... else { … }` does. A `[when …]` takes no `...`: it has several
+arms, and the rest of the block is one body.
+
+Each of these bodies is a scope, as the ordinary body it becomes is: what a
+`[for …]` copy, an `[if …]` branch or a `[when …]` arm declares is gone after
+it, and it may not reuse a name that is visible there.
+
+**Brackets mark a splice.** A bracket is where expansion puts a comptime value
+into the code's structure, as something that is not a value: `a.[field]` and
+`[field]: …` turn a `Field` into a field name, and `[field.type]` turns it
+into a type, wherever a type is written:
+
+```
+[for field in T.fields] {
+    let value: [field.type] = decode<[field.type]>(text)
+    let seen: List<[field.type]>? = None
+}
+```
+
+and as a struct literal's head, `[arm.type] { … }`. After `is`, it tests
+what the type says, its qualifiers and then its base, so a value parsed as an
+`Int` can be checked against the field's own `InRange(1, 65535) Int` and is
+narrowed to it:
+
+```
+[if field.type is Int] {
+    let v = parse_int(text) ?: unreachable!()
+    if v is [field.type] {
+        return v                    // an `InRange(1, 65535) Int`
+    }
+}
+```
+
+A bare `field.type` in a
+type position is an error naming the bracketed form. Declared names need no
+bracket, because they already are types: `T`, and a pattern binder such as
+`<E>` below, read the same in the body as in any generic fn. Values need none
+either: `field.name` and `"${T.name}"` are constants an expression already
+accepts. The heads `[for …]`, `[if …]` and `[when …]` are bracketed for a
+related reason, that the same text without them is a runtime loop or test;
+inside a head, `field.type is Str` and `[when field.type]` stay bare.
+
+**`field.default` is the field's declared default**, `= 8080` in `port: Int =
+8080`, and `None` for a field that declares none. It is evaluated where the
+struct is declared, so a default that calls a private function of its module
+works from a comptime fn anywhere. `[if field.default is None]` tells the two
+cases apart:
+
+```
+[for field in T.fields] {
+    [if field.default is None] {
+        append(out, "${field.name} (required)\n")
+    } else {
+        let d: [field.type]? = field.default
+        …
+    }
+}
+```
+
+A field declared `= None` has a default, which is `None`.
+
+**`field.docs` is the field's doc comment**, the `//` lines above it joined
+as hover shows them — the prose, without its tags — and `None` where there is none; `arm.docs` is the
+comment of the declaration an arm names, and `T.docs` the type's own. Both
+`.default` and `.docs` are one thing or the other in each copy, so test them
+in a head (`[if field.docs !is None]`) rather than with `?:`:
+
+```
+[for field in T.fields] {
+    [if field.docs !is None] {
+        append(out, "  --${field.name}  ${field.docs}\n")
+    }
+}
+```
+
+A type and its kind are kept apart on purpose. `field.type is Union` compares
+the field's type with a type called `Union`; `field.kind is Union` asks
+whether the field's type is a union. A program is free to declare a type
+called `Union`.
+
+`field.name` is not just any string: it is one of the struct's field names, a
+literal of the union `"x" | "y"` for a `Point`. Testing it against a name the
+struct does not have is an error, and `[when field.name]` dispatches on it the
+way an ordinary `when` dispatches on a literal union — **exhaustively**:
+
+```
+[when field.name] {
+    is "sub_commands" | "groups" { }
+    is "bools" | "strs" | "ints" {
+        for arg in args.[field] { … }
+    }
+}
+```
+
+Like any `when` with a subject it takes no `else`: every field has to be
+named by some arm. Add a field to the
+struct and this stops compiling until you decide what the code does with it,
+which is the point: the function stays exhaustive over the struct's fields.
 
 A comptime fn can **refuse** an instantiation, with a message in the caller's terms:
 
@@ -183,6 +333,40 @@ export comptime fn to_str<T is Union>(value: T) [] -> Str => value {
 position, which is how the union `cmp` orders across arms. A union field of a
 struct is reached the same way, through `value.[field]`.
 
+A comptime fn can also **build** an arm. In the copy for each arm, a struct
+arm is a struct literal headed by the arm's type, a qualified arm is a call
+to its claim's constructor, and `None` is `None`:
+
+```
+comptime fn first() [] -> Pick {                 // type Pick = A | Ok Str | None
+    [for arm in Pick.arms] {
+        [if arm.kind is Struct] {
+            return [arm.type] { [for f in arm.type.fields] { [f]: make() } }
+        }
+        [if arm.type is Ok *] {
+            return [arm.type]("text")            // `Ok<Str>("text")`
+        }
+    }
+    return None
+}
+```
+
+A **literal union**'s members are one arm at run time, but comptime can walk
+them: `[for lit in field.type.literals]` makes one copy per member, in
+declaration order, with `lit.value` the member itself:
+
+```
+// output: "json" | "text"
+[for lit in field.type.literals] {
+    if s == lit.value {
+        return lit.value                     // a `"json" | "text"`
+    }
+}
+```
+
+`lit.name` is its text, and `lit.index`, `lit.first` and `lit.last` are as
+for fields. A named alias walks the same way: `[for lit in Level.literals]`.
+
 ### The model: `core.comptime`
 
 Everything a comptime fn may know about a type is declared, as compile-time
@@ -196,25 +380,26 @@ comptime struct FnType  {}
 comptime struct Basic   { name: Str }      // declared `intrinsic type`
 comptime struct Generic { name: Str }      // a type parameter of the struct being stamped
 comptime type Opaque = Basic | Generic
-comptime type Type   = Struct | Union | Tuple | FnType | Opaque
+comptime type Kind   = Struct | Union | Tuple | FnType | Opaque
+comptime struct Type  {}      // a type itself; what kind it is is `.kind`
 
-comptime struct Field { name: Str, type: Type, index: Int, first: Bool, last: Bool }
-comptime struct Arm   { name: Str, type: Type, index: Int, first: Bool, last: Bool }
+comptime struct Field { name: Str, kind: Kind, type: Type, index: Int, first: Bool, last: Bool }
+comptime struct Arm   { name: Str, kind: Kind, type: Type, index: Int, first: Bool, last: Bool }
 ```
 
 The bound `T` is a `Struct` or a `Union`; a `[for …]` binder is a `Field` or
-an `Arm`; `field.type` is a `Type`. These exist at compile time only — the
+an `Arm`; `field.kind` is a `Kind`, and `field.type` the type itself. These exist at compile time only — the
 compiler fills them, nothing constructs one, and naming one in an ordinary
 type position is an error — but they are ordinary declarations to read, and
 the language server shows them: hovering `T`, `field` or `field.index` inside
 a comptime fn body answers `T is Struct`, `field: Field`, `field.index: Int`.
 
-Because `Type` is a union, a comptime fn that treats field types differently
-dispatches on it with an ordinary `when`, exhaustive over the arms unless an
-`else` closes it:
+Because `Kind` is a union, a comptime fn that treats kinds of field
+differently dispatches on it with an ordinary `when`, exhaustive over the arms
+and, like any `when` with a subject, with no `else`:
 
 ```
-[when field.type] {
+[when field.kind] {
     is Struct { … }
     is Union  { … }
     is Tuple  { … }
@@ -229,11 +414,130 @@ when the body does not care which. The exhaustiveness is deliberate: when the
 language gains a kind, every comptime fn that did not consider it stops
 compiling rather than silently skipping it.
 
-### A concrete comptime fn
+### Type patterns
 
-A `comptime fn` with no type parameter is its own single instantiation, declared
-where a function is. It is how one field gets handled by hand while the rest
-stay structural — a `Double` that needs a total order, say:
+The type after `field.type is` is a **pattern**. `*` stands for any type, at
+any depth, so one test can pick out every field of a shape:
+
+```
+[if field.type is List<*>] { … }          // any list
+[if field.type is List<Arg<*>>] { … }     // a list of any `Arg`
+[if field.type is *?] { … }               // any optional
+```
+
+`X?` matches any union with a `None` arm, `X` standing for the others, so
+`*?` is every optional, `("low" | "high")?` included.
+
+When the body needs the part a `*` stood for, name it: declare a **binder**
+before the pattern, the way a function declares its type parameters, and use
+it as a type in the branch:
+
+```
+[if field.type is <E> List<E>] {
+    let first: E? = None
+    [if E is Int] { … }
+}
+```
+
+A binder is the part as written, qualifiers and all; it has a `.kind` like a
+field (`[if E.kind is Union]`), and it is in scope only in
+the branch the test guards — under `||` or `!` the test proves nothing about
+the branch, so a binder there is an error. Writing the same binder twice
+constrains: `<K> Pair<K, K>` matches only a pair of one type. On the right
+of `&&` a binder from its left is in scope: `[if field.type is <S> S? &&
+S.kind is Struct]`. Matching ignores
+the type's qualifiers (a `List<Int> canbe Mut` field is a `List<*>`) unless
+the pattern writes some, and a union matches arm by arm, in order.
+
+A pattern that writes a qualifier requires it, and a lowercase binder reads
+its constant:
+
+```
+[if field.type is <lo, hi> InRange(lo, hi) *] {
+    append(out, " (${lo}..${hi})")      // " (1..65535)" for `InRange(1, 65535) Int`
+}
+```
+
+`[when field.type]` dispatches by pattern, trying the arms in order:
+
+```
+[when field.type] {
+    is <E> List<E> { … }
+    is <K, V> Map<K, V> { … }
+    is Str { … }
+    is * { … }
+}
+```
+
+Like any `when` with a subject, it must cover what its subject can be, and it
+takes no `else`: `is *` is the arm for every type the ones above it did not
+match. No list of patterns covers *every* type, but a walk over a struct's
+fields (or a union's arms) meets only the types that struct has, so each one
+either finds its arm or is reported by name:
+
+```
+// error: no arm of this `[when f.type]` matches `Int?`, which `f.type` is here
+[when f.type] {
+    is List<*> { … }
+    is Str { … }
+}
+```
+
+`[when field.kind]` is the dispatch that is exhaustive over every type at
+once.
+
+That check needs the fields in view, so a **stamped** comptime fn — `<T is
+Struct>`, whose `T` is only known where it is stamped — cannot dispatch on
+`[when f.type]` or `[when f.name]` over `T`'s fields at all: it dispatches on
+`[when f.kind]`, or tests one type at a time with
+`[if f.type is …]`.
+
+### Describing a declaration: comptime qualifiers
+
+A comptime fn sometimes needs a fact about a field that its type does not
+carry: the short flag a parser accepts for it, or that it is positional. A
+**comptime qualifier** says it, written before the field's name:
+
+```
+export comptime qualifier Short(c: Char) of Field
+export comptime qualifier Positional of Field
+export comptime qualifier Named(name: Str) of Struct
+
+Named("srv")
+struct Serve {
+    Short('p') port: InRange(1, 65535) Int = 8080
+    Positional files: List<Str>
+}
+```
+
+Its subject is `core.comptime`'s `Field` (written before a field's name) or
+`Struct` (written before a struct, ahead of `export`, on its line or the line
+above). It has no body and claims nothing about a value: `port` is an
+ordinary `InRange(1, 65535) Int`, and `Short` exists only where it is written
+and for the comptime code that reads it. Its slots hold constants: an `Int`,
+a `Char` or a `Str`.
+
+Comptime code tests for one with `is`, and reads its constants through a
+lowercase binder declared before it:
+
+```
+[for field in T.fields] {
+    [if field is <c> Short(c)] {
+        append(out, "-${c} ")           // "-p "
+    }
+    [if field !is Positional] {
+        append(out, "--${field.name}")
+    }
+}
+[if T is <n> Named(n)] { … }            // a struct's own
+```
+
+### A comptime fn expanded in place
+
+A `comptime fn` with no type parameter is **expanded in place**: it is its own
+single instantiation, expanded once where it is declared, and from then on an
+ordinary function. One use is handling one field by hand while the rest stay
+structural — a `Double` that needs a total order, say:
 
 ```
 struct Reading : Ordered<self> {
@@ -258,6 +562,79 @@ struct Reading : Ordered<self> {
 
 A field name no field has is an error at the declaration.
 
+The other use is ordinary code that has to cover **every field of a struct**.
+Because an expanded-in-place comptime fn is an ordinary function once
+expanded, ordinary code calls it — and because its body is unrolled over the
+fields the struct has *now*, a field added later is covered without anyone
+remembering to add it. When a function must stay exhaustive over a struct's
+fields, writing it as a comptime fn is how to guarantee that:
+
+```
+struct Totals { apples: Int, pears: Int, plums: Int }
+
+comptime fn sum(t: Totals) [] -> Int => t {
+    let n = 0
+    [for field in Totals.fields] {
+        n = n + t.[field]
+    }
+    return n
+}
+
+fn report(t: Totals) [Console] => t {
+    println("${sum(t)} pieces of fruit")
+}
+```
+
+The type a comptime construct names — `Totals` in `Totals.fields` — is a type
+name like any other: it must be declared in the module or imported where it
+is written. A mistake in a comptime construct is reported where it is
+written, once; an error in one unrolled copy is reported there too, on the
+code as written, saying which copy failed: ``when `field` is `groups`
+(`Map<Str, ArgGroup>`): no matching overload for `print_help(Map<Str,
+ArgGroup>)` ``.
+
+An expanded-in-place comptime fn may be **generic**, and stays generic. A
+generic struct's fields are walked at an *instance* — `Arg<T>.fields` with the
+function's own `T`, or `Arg<Int>.fields` — so each field's type comes out with
+the arguments in place (`default: T?`). The body is then checked like any
+generic function's: `T` is opaque, and interpolating a `T` needs a `?to_str`.
+Put together with an exhaustive `[when field.name]`, this is a function every
+field of a generic struct has to be considered by:
+
+```
+struct Arg<T> {
+    short_name: Str? = None
+    description: Str? = None
+    required: Bool = false
+    default: T? = None
+}
+
+comptime fn describe<T>(arg: Arg<T>, ?to_str: (x: T) -> Str) -> Str => arg {
+    let detail = Mut Str("\t")
+    [for field in Arg<T>.fields] {
+        [when field.name] {
+            is "short_name" | "description" {
+                if arg.[field] !is None {
+                    detail.append("${arg.[field]} ")
+                }
+            }
+            is "required" {
+                detail.append(if arg.required { "(Required)" } else { "(Optional)" })
+            }
+            is "default" {
+                if arg.default !is None {
+                    detail.append(" (default: ${arg.default})")
+                }
+            }
+        }
+    }
+    return detail.to_str()
+}
+```
+
+Add a field to `Arg` and `describe` stops compiling until it says what to do
+with it.
+
 ### Your own module
 
 `core.auto` is not special. A module of your own holding `comptime fn cmp<struct
@@ -275,10 +652,10 @@ by auto { value: T, n: Int }` stamps `fn cmp<T>(a: Wrapper<T>, b: Wrapper<T>,
 by but what the caller hands in. Each type parameter a field mentions gets the
 group (`?Eq<T>` for `eq`, `?Hashed<T>` for `hash`, `?ToStr<T>` for `to_str`),
 and the `n: Int` beside it still reaches the ordinary `cmp`. Calls, operators
-and interpolation fill those implicits as they would any function's. What does
-not work yet is passing such a function as a *value*, which a `Set<Wrapper<Str>>`
-needs for its `hash`: a function value cannot carry implicits of its own until
-recursive implicit resolution lands, and the compiler says so.
+and interpolation fill those implicits as they would any function's, and so
+does passing such a function as a *value*: `takes(eq)` with `eq` stamped for
+`Wrapper<T>` is a function of two `Wrapper<Str>`s, its `?Eq<Str>` filled
+where it is passed, as a `Set<Wrapper<Str>>` needs for its `hash`.
 
 Recorded rather than shipped: `eq by auto` at a **call**, supplying an implicit
 by stamping, which is how a tuple would get an identity. It is in ROADMAP.md.

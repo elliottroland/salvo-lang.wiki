@@ -97,7 +97,7 @@ An assertion that does not hold *throws*: assertions declare `[Throw<Failure>]`,
 fn expect_sorted(list: List<Int>) [Throw<Failure>] -> None => list {
     let i = 1
     while i < list.size() {
-        expect(list.get(i - 1)! <= list.get(i)!, "sorted at ${i}")
+        expect((list.get(i - 1) ?: unreachable!()) <= (list.get(i) ?: unreachable!()), "sorted at ${i}")
         i += 1
     }
 }
@@ -115,6 +115,44 @@ salvo test --src . --list                         # enumerate, run nothing
 ```
 
 A test's **id** is the module a program would import, then the name as written: `heap :: an empty heap pops nothing`. The filter is a plain substring of that id, so one word selects a module, a test, or a family of tests. The command's exit code is what a build reads: nonzero when anything failed.
+
+**What a test prints** is shown under it in the report, indented, and the
+verdict line says again which test it was:
+
+```
+test calc :: a loud failure ...
+  fail line
+test calc :: a loud failure ... FAILED
+    expected 5, got 4
+```
+
+Two settings decide what is shown, each a flag or a key of the manifest's
+`[test]` section:
+
+- **Whose output**: `--output failed`, the default, holds a test's output and
+  shows it only when the test fails (or dies); `--output all` shows every
+  test's, as it is printed, so a `println` debug session works.
+- **Which output**: `--streams both`, the default, shows stdout and stderr;
+  `--streams stderr` shows only stderr, marked `[stderr]` — what `printerr`
+  wrote, and anything the host wrote there.
+
+A test runs with standard input closed: `readln()` in a test answers `None`.
+
+A test prints only with a console of its own — `use StdConsole()` in the
+test, as in any function that prints.
+
+The manifest's `[test]` section sets these for a project, and which backends
+the tests run on, over `[build] backend`:
+
+```toml
+[test]
+backend = "rust"     # "rust", "kotlin", or "*"
+output = "all"       # "all" or "failed"
+streams = "both"     # "stderr" or "both"
+```
+
+A flag overrides each key. `salvo build`'s test step reads `output` and
+`streams` too, and always tests the backend it builds.
 
 **A test that fails an assertion is a failed test, not a dead run.** An assertion traps, and a trap would ordinarily end the program — so the generated harness catches it and reports it like any other failure, with the trap's own message:
 
@@ -146,7 +184,7 @@ test "the message is available" {
 }
 ```
 
-The body is a plain fn value, so it does not inherit the test's effects — a body that needs one registers it itself (`() -> { use StdOutConsole(); … }`).
+The body is a plain fn value, so it does not inherit the test's effects — a body that needs one registers it itself (`() -> { use StdConsole(); … }`).
 
 An actor test's own frame is not inside that catch, because its body spawns and a fn value cannot. A trap there ends the program, and the runner reports the test as having died and re-runs the rest in a fresh process. A fault inside an actor is that actor's death, as anywhere.
 
@@ -173,15 +211,17 @@ Three forms, each carrying a `!` because a bang in Salvo marks a place that can
 fail:
 
 ```
-let head = first(xs)!                    // asserts presence
+let head = first(xs) ?: unreachable!()                    // asserts presence
 assert!(n > 0, "n must be positive, was ${n}")
 unreachable!("an Int is negative, zero or positive")
 ```
 
-**`expr!` asserts presence** and answers the value without its `None` arms. It
-needs an operand that *can* be absent: `3!` is an error, because it states
-something false. Where a value can legitimately be missing, `?:` and `is None`
-are the answers — the diagnostic says so.
+**Asserting presence is spelled out.** There is no postfix `!`: a value you
+know is there is `e ?: unreachable!("why")` — the first arm, or a trap — and a
+variable is narrowed for good by `assert!(x !is None)`. Where a value can
+legitimately be missing, `?:` with a real fallback and `is None` are the
+answers. (On a union with several value arms, `?:` keeps only the first; the
+`assert!` keeps them all.)
 
 **`assert!(cond)` asserts a condition**, with an optional message, and it also
 **narrows**:
@@ -196,7 +236,10 @@ fn describe(value: Int | Str) [Console] -> None {
 That is what makes it more than a check: the same `is` test that would narrow
 inside an `if` narrows for the rest of the scope, so an assertion buys a fact the
 type system then carries. `assert!(xs is NonEmpty)` makes `first(xs)` answer an
-element.
+element. Testing a predicate qualifier with no message of your own,
+`assert!(port is InRange(1, 65535))`, fails with the qualifier's own reason,
+"70000 is not in 1..65535"; `whynot?(port is InRange(1, 65535))` gives you that
+reason as a `Str?` without stopping ([Qualifiers](Qualifiers)).
 
 **`unreachable!()` asserts that a path is not taken.** Its type is `Never`, so it
 stands wherever a value is expected and ends the path, exactly as `throw` and

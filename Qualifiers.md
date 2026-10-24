@@ -22,7 +22,7 @@ fn full_name(person: Person) -> Str => person {
 
 // Elsewhere we define that `Surname Person` means that the surname is non-null, so we know we can safely extract the non-null value here.
 fn full_name(person: Surname Person) -> Str => person {
-    return "${person.name} ${person.surname!}"
+    return "${person.name} ${person.surname ?: unreachable!()}"
 }
 ```
 
@@ -97,7 +97,7 @@ A field holding something that can itself be `Mut` — a list, say — can follo
 ```
 struct Inventory canbe Mut {
     owner: Str,
-    items: canbe Mut List<Str>
+    items: List<Str> canbe Mut
 }
 
 let shop = Mut Inventory {owner: "Ada", items: Mut List<Str>()}
@@ -151,6 +151,19 @@ qualifier Negative of Int {
     }
 }
 ```
+
+A predicate qualifier can also say **why** a value fails, in a `@whynot` tag in the doc comment of its `qualifies` ([doc tags](Modules.md#documentation-comments)). The message is plain language around `[name]`s, which are `qualifies`' parameters: the value tested, and any slot of a scalar type (`Int`, `Long`, `Double`, `Bool`, `Char`, `Str`). Nothing else can be named, so the message can only say what the test had in hand.
+
+```
+qualifier InRange(lo: Int, hi: Int) of Int {
+    // @whynot [n] is not in [lo]..[hi]
+    fn qualifies(n: Int, lo: Int, hi: Int) -> Bool { return n >= lo && n <= hi }
+}
+```
+
+`whynot?(port is InRange(1, 65535))` asks for it: a `Str?` that is `None` when `port` qualifies and "70000 is not in 1..65535" when it does not. With several qualifiers it answers for the first one that fails, in the order they are written, and for a qualifier with no `@whynot` it says "70000 is not Small(10)". It is a compiler form, like `assert!`, written in place at each use; the `?` says it answers an optional, where `!` would mean it can stop the program.
+
+`assert!(port is InRange(1, 65535))` with no message of its own fails with the same text. `InRange.qualifies(port, 1, 65535)` is the test as a plain call.
 
 A claim is tested with the same `is` syntax that narrows a union ([Control flow](Control-Flow)). When applied to a non-union type of the relevant kind (in this case `Int`), then it calls the `qualifies` function and allows casting:
 

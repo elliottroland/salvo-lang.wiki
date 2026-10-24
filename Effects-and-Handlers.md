@@ -55,9 +55,9 @@ thing that produces one, and you reach it by calling the effect's members
 rather than by holding the handler:
 
 ```
-let c: Console = StdOutConsole()   // error: `Console` is an effect, not a data type
-let h = StdOutConsole()            // error: `StdOutConsole` is a handler, not a value
-use StdOutConsole()                // this is how you register it
+let c: Console = StdConsole()   // error: `Console` is an effect, not a data type
+let h = StdConsole()            // error: `StdConsole` is a handler, not a value
+use StdConsole()                // this is how you register it
 println("...")                     // and this is how you use it
 ```
 
@@ -123,7 +123,7 @@ A standard capability for writing command-line tools. Reading the process's argu
 import args
 
 fn main() [use] -> None {
-    use StdOutConsole()
+    use StdConsole()
     use HostArgs()                      // the host's argv
     for arg in args() {
         println(arg)
@@ -134,6 +134,31 @@ fn main() [use] -> None {
 `args()` answers the arguments *after* the program name, as a `List<Str>`, in order. `import args` brings the effect `Args`, the function `args()`, and its host handler `HostArgs`. The program name is not an argument; a tool that wants it does not read it here.
 
 `args()` gives the same list on every backend, which is the point of routing it through an effect: the Rust and JVM argv conventions differ (Rust's includes the program name, the JVM's array does not), and the `HostArgs` handler reconciles them so your program does not have to. During development, `salvo run -- alpha "beta gamma"` forwards everything after `--` to the program as its arguments.
+
+## Exit status and environment: `Process` and `Env`
+
+Two more capabilities for tools, each in its own module. `Process` ends the program with an exit status, and `Env` reads environment variables:
+
+```
+import process
+import env
+
+fn main() [use] -> None {
+    use StdConsole()
+    use HostProcess()
+    use HostEnv()
+    let home = env("HOME") ?: "/"       // `None` when the variable is unset
+    if home == "/" {
+        printerr("no home directory\n")
+        exit(2)                          // a status the shell sees
+    }
+    println(home)
+}
+```
+
+`exit(code)` does not return: its type is `Never`, so it can stand where a value is expected (`let port: Int = if ok { 8080 } else { exit(2) }`), and the code after it is unreachable. Before the process ends, standard output and standard error are flushed, so text printed without a newline is not lost. Like a trap, `exit` ends the process without discharging linear values still live at the call: nothing runs afterwards, so there is nothing for them to leak into.
+
+Both are effects for the reason `Args` is: a function that can end the process, or whose answer depends on the environment, says so in its signature, and a test can bind a handler of its own instead of the host's.
 
 ## Handlers with dependencies, and interception
 
@@ -147,7 +172,7 @@ handler ConsoleLogger [Console] of Logger {
 }
 
 fn main() [use] -> None {
-    use StdOutConsole
+    use StdConsole
     use ConsoleLogger                   // the Console is not written here
     log("hello")
 }
@@ -167,7 +192,7 @@ handler Loud [Greeter] of Greeter {
 }
 
 fn main() [use] -> None {
-    use StdOutConsole
+    use StdConsole
     use Plain                           // greet -> "hello world"
     use Loud                            // greet -> "hello world!"
     println(greet("world"))
@@ -268,7 +293,7 @@ For a spawned handler, `init` is the actor's **first activation**: the spawn enq
 A handler may implement more than one effect, and the effects are simply listed: `handler H() of Public, Admin`. It stays one handler with one piece of state — what it gains is a *face* per effect, which is how a public protocol and an administrative one share an implementation without a second handler forwarding into the first.
 
 ```
-effect Tally { fn bump(n: Int) -> None => !n }
+effect Tally { fn bump(n: Int) -> None }
 effect Stats { fn total() -> Int }
 
 handler Counting() of Tally, Stats {
@@ -339,7 +364,7 @@ fn tally(n: Int) [Tally] -> None {
 
 A `use` makes one value — the **handle** of the instance — and everything downstream is that value or a copy of it: a function's `[E]` parameter, a dependent handler's captured dependency, a spawn's or task's inherited effect, a fn value's effect (user decision 2026-09-28: *one shape*, after a round that had distinguished shareable from scope-local bindings). A `use` of an addr or of a spawn expression is already a handle.
 
-The one thing a handle asks of a handler is whether it is **stateful**. A stateless handler — no `state` fields, no `replyto` mint, no stored function value — runs its members on the shared instance with nothing held: `StdOutConsole`, a pure forwarder, the send stub behind a bound `eff[E]`, a mixed handler's façade. A stateful one runs them under a lock through its handle — a **monitor**, `let h = spawn H(args); use h` in effect — so two spawns capturing the same stateful binding share its state, exactly as they would through an addr. The distinction is read off the declaration and is the same on both backends; a `platform handler` states it with `threadsafe` ([Backends](Backends)), since the compiler cannot see a host's fields.
+The one thing a handle asks of a handler is whether it is **stateful**. A stateless handler — no `state` fields, no `replyto` mint, no stored function value — runs its members on the shared instance with nothing held: `StdConsole`, a pure forwarder, the send stub behind a bound `eff[E]`, a mixed handler's façade. A stateful one runs them under a lock through its handle — a **monitor**, `let h = spawn H(args); use h` in effect — so two spawns capturing the same stateful binding share its state, exactly as they would through an addr. The distinction is read off the declaration and is the same on both backends; a `platform handler` states it with `threadsafe` ([Backends](Backends)), since the compiler cannot see a host's fields.
 
 The motivating goal is *spawn-inheritance*: for `spawn H on pool(2)` to pick up the scope's effects without re-declaration, a bare `[E]` in a signature has to be something that may cross a seam — and a handle is. Since every binding is one, nothing has to be annotated to be inherited, captured, or handed to a scheduled body, and a function called from inside a lambda declares `[E]` like any other.
 
@@ -356,7 +381,7 @@ handler RoundRobin(members: List<eff[Resizer]>) of any Resizer {   // forwards; 
     mailbox { capacity: 16 }
     next: Int = 0
     send fn resize(name: Str, w: Int, out: Reply<Str>) => !name, !out {
-        let target = copy(get(members, next % size(members))!)
+        let target = copy(get(members, next % size(members)) ?: unreachable!())
         next = next + 1
         target.resize(name, w, out)
     }

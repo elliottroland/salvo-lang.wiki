@@ -40,6 +40,11 @@ the parameter's own name, and the value can be either:
 sort(names, cmp = (a: Str, b: Str) -> size(a) - size(b))
 ```
 
+A resolved implicit is exactly the function value you would get by passing
+that function by name: the same type (a constructor's gained claim, `->
++Valid Range`, included), the same check of its contract, and its own
+implicits filled in turn. Only the choice differs, made for you here.
+
 Inside the body an implicit is one more function of its name, chosen by the
 caller, and a call is resolved by its arguments: where they fit the implicit
 the call goes through it, and otherwise to the functions of that name in
@@ -224,7 +229,7 @@ its own rather than a claim on a list:
 
 ```
 struct Ranked<T>(?cmp: (T, T) -> Int) canbe Mut {
-    items: canbe Mut List<T>
+    items: List<T> canbe Mut
 }
 
 fn push<T>(r: Mut Ranked<T>(?cmp), x: T) -> None => r: Mut, !x { … }
@@ -291,7 +296,7 @@ Using it:
 import heap
 
 fn main() [use] {
-    use StdOutConsole()
+    use StdConsole()
     let h = heap_of(5, 1, 4)           // Heap<Int>(cmp) NonEmpty Mut List<Int>
     push(h, 0)
     println("${peek(h)}")              // 0 — under the ordering it was built with

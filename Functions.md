@@ -84,9 +84,9 @@ A local variable is different: it is not an overload but a value, so it hides ev
 
 Specificity can never exceed what the caller knows: a value whose type is `Int | Str` does not fit `f(Int)` at all, and once narrowed with `is`, it does.
 
-The comparison is per argument, and a candidate wins only by being at least as specific in *every* argument and more specific in at least one. Nothing else takes part: not the return type, not effects, not deductions, not implicit parameters.
+The comparison is per argument, and a candidate wins only by being at least as specific in *every* argument and more specific in at least one. Nothing else takes part — not effects, not deductions, not implicit parameters — except the return type, among overloads whose parameters are identical (below).
 
-**3. No single winner is an error.** Two candidates that each win one argument — `mix<T>(a: T, b: Int)` against `mix<T>(a: Int, b: T)`, called as `mix(1, 2)` — rank neither way, and so do two that differ only in *which* qualifier they demand. The call is an error naming both candidates, never a coin flip. Two declarations with the same parameter *types* are a duplicate rather than an overload set, reported where the second one is written.
+**3. No single winner is an error.** Two candidates that each win one argument — `mix<T>(a: T, b: Int)` against `mix<T>(a: Int, b: T)`, called as `mix(1, 2)` — rank neither way, and so do two that differ only in *which* qualifier they demand. The call is an error naming both candidates, never a coin flip. Two declarations with the same parameter *types* and the same return type are a duplicate rather than an overload set, reported where the second one is written.
 
 ### Saying which one you meant
 
@@ -118,7 +118,7 @@ label(n)         // the `Even` overload — the only one still called `label`
 label_small(n)   // the other one
 ```
 
-A rename is not an alias: from that point on the renamed overload answers *only* to the new name. The parameter list repeats one overload's parameters exactly — same names, same types, type parameters positional — and may not mention effects, deductions or a return type, since none of them takes part in choosing an overload. A rename at module level applies to the whole module; written inside a function or a block it applies from that line to the end of that scope, loops and lambdas included. It is not importable: taking an overload out of a shared name is the consumer's decision to make.
+A rename is not an alias: from that point on the renamed overload answers *only* to the new name. The parameter list repeats one overload's parameters exactly — same names, same types, type parameters positional — and may not mention effects, deductions or a return type. So a rename cannot single out one of a set of overloads that differ only in their return type. A rename at module level applies to the whole module; written inside a function or a block it applies from that line to the end of that scope, loops and lambdas included. It is not importable: taking an overload out of a shared name is the consumer's decision to make.
 
 ### Two places the same rule applies
 
@@ -162,3 +162,71 @@ sort(names, cmp = descending)  // or supplied by name
 They are how a type's capabilities travel without a trait system, and they
 reach into type declarations and qualifiers too:
 [Implicit parameters](Implicit-Parameters) is the whole story.
+
+### Overloading by return type
+
+Two overloads may also take the same parameters and differ only in what they return. The call is then chosen by where its result goes:
+
+```
+fn from_str(s: Str) -> Int? { … }
+fn from_str(s: Str) -> Bool? { … }
+
+let port: Int? = from_str("8080")       // the annotation chooses
+let on: Bool = from_str(text) ?: false  // so does the type the `?:` must produce
+```
+
+Only overloads with identical parameters are chosen this way: a call its arguments already decide is never moved to another overload by its annotation. Where nothing says which result is wanted (`let x = from_str(text)`), the call is an error asking for an annotation. Two such overloads may not return types one of which contains the other, such as `Int` and `Int?`.
+
+## Default parameter values
+
+An ordinary parameter can give a default — the same `= expr` struct fields
+already use:
+
+```
+fn greet(name: Str, greeting: Str = "Hello", punct: Str = "!") -> Str {
+    return "${greeting}, ${name}${punct}"
+}
+
+greet("Ada")                    // "Hello, Ada!"
+greet("Ada", "Hi")               // "Hi, Ada!"      — trailing default omitted
+greet("Ada", punct = "?")        // "Hello, Ada?"   — the middle one reached by name
+```
+
+A call may omit a **trailing run** of defaulted parameters positionally; to
+reach a defaulted parameter that is not last, name it with `name = value` —
+the same form that overrides an implicit parameter. Naming a parameter that
+has no default is an error: a name is for reaching past a default, not a
+second way to write an ordinary call.
+
+A default is checked once, where it is written, against the parameter's
+type — with only the *earlier* parameters in scope (so order matters, same
+as the parameter list reads) and no effects available, so a default cannot
+quietly make every caller that omits the argument perform one:
+
+```
+fn span(lo: Int, hi: Int = lo + 10) -> Int {
+    return hi - lo
+}
+
+span(5)        // 10 — hi defaults to lo + 10
+span(5, 20)    // 15
+```
+
+A default may read an earlier parameter of any type — a `List`, a struct,
+anything. Behind the scenes, reading it twice (its own argument, and the
+default) does not mean evaluating your expression twice: the compiler binds
+the earlier parameter's value once and reads it from both places.
+
+```
+fn describe(xs: List<Int>, count: Int = size(xs)) -> Str {
+    return "size is ${count}"
+}
+
+describe(List(1, 2, 3))   // "size is 3" — xs is read once, shared by both uses
+```
+
+A variadic parameter (`...xs`) and an implicit parameter (`?cmp`) each already have
+their own way
+of filling themselves when the caller says nothing, so neither takes a
+default.
+

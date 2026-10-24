@@ -27,6 +27,7 @@ Salvo is an experimental high-level language which compiles to both Rust and Kot
 * [[Linear Types]]
 * [[Throwing]]
 * [[Effects and Handlers]]
+* [[Command Line]]
 * [[Concurrency]]
 * [[Modules]]
 * [[Manifest]]
