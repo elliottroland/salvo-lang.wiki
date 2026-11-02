@@ -20,9 +20,9 @@ A map's entries are written as `key: value` *arguments* — the same `k: v` pair
 Besides the constructors, each collection can be **generated** from a size and a rule, or **converted** from another:
 
 ```
-let squares = list_by(4, i -> i * i)        // [0, 1, 4, 9]
+let squares = list_by(4, (i) -> i * i)        // [0, 1, 4, 9]
 let unique = to_set(xs)                     // duplicates collapse
-let lengths = to_map(names, n -> (n, size(n)))
+let lengths = to_map(names, (n) -> (n, size(n)))
 ```
 
 There are two `to_map` forms — from a list of pairs, and from a list of anything plus a rule saying what key and value each element becomes. Duplicate keys are last-wins everywhere.
@@ -86,7 +86,7 @@ let b = Point { x: 1, y: 2 }
 let same = a == b        // true
 ```
 
-Both sides must be the same type — comparing two different struct types is an error rather than a quiet `false` — and qualifiers are ignored, because equality is about the data at the moment of the check, not about what is claimed of the handle. A struct holding a *function* cannot have the generated `eq` (no two backends agree on what equal functions are), which is exactly the case for writing one by hand that ignores the field. Floating-point values compare with semantics Salvo defines itself so that both backends agree (`NaN` equals nothing, including itself).
+`a == b` is the call `eq(a, b)`, so comparing two different struct types is an error rather than a quiet `false` unless an `eq` taking the pair is declared, and a qualified value compares through its plain type's `eq` unless one is declared for the qualifier ([What an operator calls](Comparison-and-Hashing.md#what-an-operator-calls)). A struct holding a *function* cannot have the generated `eq` (no two backends agree on what equal functions are), which is exactly the case for writing one by hand that ignores the field. Floating-point values compare with semantics Salvo defines itself so that both backends agree (`NaN` equals nothing, including itself).
 
 ### Claims a list can carry
 
@@ -170,7 +170,7 @@ A deque has no constructor shorthand of its own and no `==`, hash or ordering: i
 
 ## Buffers
 
-`core.buffer` has two fixed-length runs of numbers, `IntBuffer` and `LongBuffer`: the index tables a hash structure probes, where a `List<Int>` would box every slot on the JVM. A buffer is made full and never changes length — there is no `add` or `remove`, and growing one means building a bigger one.
+`std.core.buffer` has two fixed-length runs of numbers, `IntBuffer` and `LongBuffer`: the index tables a hash structure probes, where a `List<Int>` would box every slot on the JVM. A buffer is made full and never changes length — there is no `add` or `remove`, and growing one means building a bigger one.
 
 ```
 let table = int_buffer(8, -1)      // eight slots, every one -1
@@ -194,7 +194,7 @@ An array (`T[]`) is a fixed-size sequence, and it exists mostly for the *variadi
 let numbers: Int[] = array_of(1, 2, 3)
 
 // Generate one, size given first
-let zeros: Int[] = array_by(5, i -> 0)
+let zeros: Int[] = array_by(5, (i) -> 0)
 ```
 
 The array's size can be fetched from `numbers.size()` (see [dot-notation](Functions) for calling a function that way) and the array can be 0-indexed using `numbers[index]`. Indexing is an array's alone: a list exposes element access as `get(xs, i)`.

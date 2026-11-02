@@ -184,12 +184,12 @@ element rather than a reference — see
 [What the backends do](#what-the-backends-do).
 
 A generic function can lend too, if the caller supplies the accessor. That
-is what `params Ref` is for [col-locate] — the bundle pattern, applied to
+is what `fns Ref` is for [col-locate] — the bundle pattern, applied to
 positions:
 
 ```
-// core.list
-params Ref<C, L, T> {
+// std.core.list
+fns Ref<C, L, T> {
     fn at(c: C, l: L) -> ref(c) Mut T?
 }
 
@@ -251,7 +251,7 @@ duel(at(squad, i) ?: unreachable!(), at(squad, j) ?: unreachable!())     // erro
 
 ## Proving two handles apart: `NotSame`
 
-`core.ref` declares a qualifier for exactly this. It is a claim about the
+`std.core.ref` declares a qualifier for exactly this. It is a claim about the
 **handles**, not about how they were found: `d is NotSame(a)` says that `d`
 names a different element from `a` [ref-notsame].
 
@@ -287,7 +287,7 @@ if d is NotSame(a) {
 ```
 
 The test runs at run time, and the claim it leaves is about the two
-handles' identity [elem-distinct]:
+handles' identity [fate-elem-distinct]:
 
 * a write **through** either handle keeps it, since the element changed but
   is still the same element;
@@ -303,7 +303,7 @@ For the one-handle shape std wraps the handle up, so a caller writes
 neither the handle nor the claim:
 
 ```
-update(squad, i, hero -> { hero.hp = hero.hp - 3 })
+update(squad, i, (hero) -> { hero.hp = hero.hp - 3 })
 ```
 
 `update` takes an `i: Idx(squad)` and **preserves `Idx`**, so a sequence of
@@ -311,8 +311,8 @@ them stays total. An in-place write moves no boundary, so the indices you
 proved remain valid:
 
 ```
-update(squad, i, hero -> { hero.hp = hero.hp - 3 })
-update(squad, j, hero -> { hero.hp = hero.hp + 1 })
+update(squad, i, (hero) -> { hero.hp = hero.hp - 3 })
+update(squad, j, (hero) -> { hero.hp = hero.hp + 1 })
 println("${get(squad, i).hp}")     // still the *total* read: `Idx` survived
 ```
 
@@ -441,10 +441,8 @@ because an element may be gone.
 
 Written entries are checked against the body: a function claiming
 `=> e.hp: Mut` that also assigns `e.rings` is an error naming the widening
-remedy. Where a function writes no clause, the field set is **inferred**
-from its body, so ordinary code gets the precision without saying anything
-— conservatively, so a body that replaces a field, or hands the whole value
-to another mutator, narrows nothing.
+remedy. Where a function writes no field entry, the parameter is mutated
+*anywhere*: the precision is the callee's to state, never read off its body.
 
 This is also what makes a **qualifier about a field** useful:
 
@@ -542,7 +540,7 @@ a live `&mut` could not survive:
 * **A search that lends what it found** returns a path, so there is no
   borrow to keep alive past the loop, and the caller may go on reading the
   container it searched.
-* **A handle across a closure or trait boundary** (`params Ref`'s `at`, an
+* **A handle across a closure or trait boundary** (`fns Ref`'s `at`, an
   effect member that lends) travels as data, so the borrow is created on
   the far side of the boundary instead of crossing it.
 * **Handles that share a container** (`ref(c)` parameters) render as the

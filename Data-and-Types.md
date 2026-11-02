@@ -14,13 +14,32 @@ Salvo has the following basic data types, similar to the JVM:
 * `Char`: a character, equivalent to `Char` in Kotlin and `char` in Rust.
 * `None`: a singleton type, used to represent expressions with no response.
 
-Of these, `Byte`, `Int`, `Long`, `Float`, `Double`, `Bool` and `Char` are the **basic types**: scalars whose operators are the host language's own. `Bytes`, `None` and `Str` (below) are not, so every operation on them is a function call.
+Of these, `Byte`, `Int`, `Long`, `Float`, `Double`, `Bool` and `Char` are the **basic types**: scalars whose operators are the host language's own (an operator is the call it names — `eq(a, b)`, `cmp(a, b)`, `plus(a, b)` — and std's are the host's operators; see [Comparison, equality and hashing](Comparison-and-Hashing.md#what-an-operator-calls)). `Bytes`, `None` and `Str` (below) are not, so every operation on them is a function call.
 
-All numbers include the usual arithmetic operations, on **numeric operands only**: `+`, `-`, `*`, `/` and `%` work on `Int`, `Long`, `Float` and `Double` (and unary `-` on the same). `/` between integers is integer division on every backend. `+` does not concatenate strings — `${}` interpolation is how text is built — and `&&`, `||` and `!` take `Bool` operands only: Salvo has no truthiness in value position any more than in conditions. Ordering (`<`, `<=`, `>`, `>=`) and equality (`==`, `!=`) are **capabilities**, not built-in operations: `a < b` means `cmp(a, b) < 0` and `a == b` means `eq(a, b)`, so they work wherever those functions exist. Numbers, and the other intrinsic types, come with theirs (see [Comparison, equality and hashing](Comparison-and-Hashing)).
+### Arithmetic
 
-`x += e` and its three siblings (`-=`, `*=`, `/=`) are shorthand for `x = x + e`, so they follow the same operand rules — `+=` on a `Str` is refused like `+` is — and they are statements rather than expressions, so they do not chain. `x++` and `x--` remain for a step of one, where the value of the expression matters. An assignment's left side must be a *place*: a variable, a field path, or a subscript.
+All numbers include the usual arithmetic operations: `+`, `-`, `*`, `/`, `%` and `**` work on `Int`, `Long`, `Float` and `Double` (and unary `-` on the same; `**` as below). `/` between integers is integer division on every backend. `+` does not concatenate strings — `${}` interpolation is how text is built — and `&&`, `||` and `!` take `Bool` operands only: Salvo has no truthiness in value position any more than in conditions.
 
-Mixed widths widen implicitly **within** a class: `Int + Long` computes at `Long`, `Float < Double` compares at `Double` — the compiler records the promotion and each backend renders it its own way. Mixing the integer and float classes never happens implicitly: `1 + 2.5` is a type error naming the explicit conversions — `to_int`, `to_long`, `to_float` and `to_double`, declared in `core.basic` for every source width, truncating toward zero and saturating at the target's bounds identically on both backends (`to_int(Long)` keeps the low 32 bits).
+Like ordering and equality, the arithmetic operators are **the calls they name**: `a + b` is `plus(a, b)`, `a - b` is `minus(a, b)`, `a * b` is `times(a, b)`, `a / b` is `divide(a, b)` and `a ** b` is `pow(a, b)`, chosen exactly as the written call would be. The numbers' functions are std's, declared beside the types, and the backends write the host's own operator for them. A type of your own gets an operator by declaring the function **in its own file** — any right operand, any result:
+
+```
+struct V { x: Int, y: Int }
+
+fn plus(a: V, b: V) -> V { return V { x: a.x + b.x, y: a.y + b.y } }
+fn times(a: V, k: Int) -> V { return V { x: a.x * k, y: a.y * k } }
+
+let w = (a + b) * 3
+```
+
+An implicit of the function you are in comes first, as for every call: inside `fn total<T>(a: T, b: T, ?plus: (a: T, b: T) -> T)`, `a + b` is that `?plus` — the only way generic code can add, and the error at a `T` without one says to ask for it. An available effect's member `plus` is a candidate like a function. Ordering (`<`, `<=`, `>`, `>=`) and equality (`==`, `!=`) work the same way: `a < b` means `cmp(a, b) < 0` and `a == b` means `eq(a, b)` (see [Comparison, equality and hashing](Comparison-and-Hashing)).
+
+`%`, unary `-` and `++`/`--` name no function: they work on the numbers alone.
+
+**`**` is the power operator.** It binds tighter than `*` and than a `-` on its left, and it is right-associative: `-2 ** 2` is `-4`, `2 ** 3 ** 2` is `2 ** 9`, and the exponent may be negative (`2.0 ** -1`). Nothing is widened, since an exponent is not a base: std has `Int ** Int`, `Long ** Int`, `Double ** Int` and `Double ** Double`. An integer power wraps like the rest of integer arithmetic, and a negative integer exponent is an error at run time, as a division by zero is; `Double ** Int` is computed by repeated multiplication, identically on every backend, and `Double ** Double` is the host's `pow`.
+
+`x += e` and its three siblings (`-=`, `*=`, `/=`) are shorthand for `x = x + e`, so they follow the same operand rules — `+=` on a `Str` is refused like `+` is, and `v += w` on a type with a `plus` calls it — and they are statements rather than expressions, so they do not chain. `x++` and `x--` remain for a step of one, where the value of the expression matters. An assignment's left side must be a *place*: a variable, a field path, or a subscript.
+
+Mixed widths widen implicitly **within** a class: `Int + Long` computes at `Long`, `Float < Double` compares at `Double` — the compiler records the promotion and each backend renders it its own way. An operator widens before it calls its function, so `i + l` is `plus` at `Long` and `i < l` compares at `Long`. Mixing the integer and float classes never happens implicitly: `1 + 2.5` is a type error naming the explicit conversions — `to_int`, `to_long`, `to_float` and `to_double`, declared in `std.core.basic` for every source width, truncating toward zero and saturating at the target's bounds identically on both backends (`to_int(Long)` keeps the low 32 bits).
 
 ```
 let count = 42          // Int, the default for a whole number
@@ -41,7 +60,7 @@ is `1234567.0` and `${12345678.0}` is `1.2345678E7`, with `NaN`, `Infinity` and
 `-Infinity` for the specials. That holds wherever a float becomes text: on its
 own, inside a list or a map value, and as a struct field.
 
-Integer arithmetic **wraps** on overflow: `Int` and `Long` `+`, `-`, `*`, unary `-` and `++`/`--` keep the low 32 or 64 bits, the same on both backends, so `2147483647 + 1` is `-2147483648`. Bitwise operations are functions rather than operators, since `&`, `|`, `^` and `>>` already mean other things in the grammar: `bit_and`, `bit_or`, `bit_xor`, `bit_not`, `bit_shl`, `bit_shr` (keeps the sign) and `bit_ushr` (fills with zeros), each for `Int` and `Long`. A shift count is taken modulo the width, so `bit_shl(1, 33)` is `2`.
+Integer arithmetic **wraps** on overflow: `Int` and `Long` `+`, `-`, `*`, `**`, unary `-` and `++`/`--` keep the low 32 or 64 bits, the same on both backends, so `2147483647 + 1` is `-2147483648`. Bitwise operations are functions rather than operators, since `&`, `|`, `^` and `>>` already mean other things in the grammar: `bit_and`, `bit_or`, `bit_xor`, `bit_not`, `bit_shl`, `bit_shr` (keeps the sign) and `bit_ushr` (fills with zeros), each for `Int` and `Long`. A shift count is taken modulo the width, so `bit_shl(1, 33)` is `2`.
 
 Numeric literals default to `Int` and `Double`: `1` is an `Int` and `1.2` is a `Double`. Suffixes select the other widths: `1L` is a `Long`, and `1.2f` is a `Float` (the `f` suffix requires a decimal point — write `1.0f`, not `1f`). Underscores may separate digits (`1_000_000L`). An **unsuffixed** literal also *adopts* the numeric type its position expects — `let x: Long = 1`, `let d: Double = 3` and passing `1` to a `Long` parameter all work, and `x + 1` needs no `1L` because the operator widening covers it. Adoption is for literals only: an `Int` *variable* never becomes a `Long` implicitly — write `to_long(n)`.
 
@@ -64,11 +83,11 @@ set(text, 0, 'H')          // answers whether it wrote; ignorable
 println(text)              // Hello, world
 ```
 
-Everything else in `core.string` takes a plain `Str`, and a `Mut Str` reaches all of it by *dropping* its `Mut` like any other qualifier — `size(text)`, `trim(text)`, `text == other` all work. The difference from every other qualifier is invisible in Salvo and matters to the backends: `Mut` is the one qualifier a target may render as a different type (a `StringBuilder` on the JVM), so dropping it there is a real conversion rather than a widening. The compiler records the drop and each backend renders what it needs, which is what keeps `text == other` a comparison of *characters* on both targets.
+Everything else in `std.core.string` takes a plain `Str`, and a `Mut Str` reaches all of it by *dropping* its `Mut` like any other qualifier — `size(text)`, `trim(text)`, `text == other` all work. The difference from every other qualifier is invisible in Salvo and matters to the backends: `Mut` is the one qualifier a target may render as a different type (a `StringBuilder` on the JVM), so dropping it there is a real conversion rather than a widening. The compiler records the drop and each backend renders what it needs, which is what keeps `text == other` a comparison of *characters* on both targets.
 
 **An interpolation may hold a string literal**, and that literal may interpolate in turn: `"${name ?: "unknown"}"` is an ordinary thing to write, and the inner quotes belong to the inner literal. Escapes work inside it as anywhere else.
 
-**Interpolation needs a text form.** `"${value}"` works directly for the scalars and `Str`, and a union is the text of the arm it holds: it interpolates when every arm has a text form of its own (a scalar, `Str`, or a type with a `to_str`), and a `to_str` that takes the union itself takes precedence. Anything else needs a `to_str` — a function taking the value and returning `Str` — which the compiler looks for *at the interpolation site*, exactly as it fills an implicit parameter:
+**Interpolation needs a text form.** Each `${value}` is the call `to_str(value)`, and it resolves exactly as that call would if you wrote it there: the standard library has a `to_str` for every scalar and for `Str`, a type may declare its own, an effect in scope may provide one, and a function's own `?to_str` parameter takes it first. A union is the text of the arm it holds: it interpolates when every arm has a text form of its own (a scalar, `Str`, or a type with a `to_str`), and a `to_str` that takes the union itself takes precedence:
 
 ```
 struct Point { x: Int, y: Int }
@@ -81,6 +100,8 @@ println("at ${point}")     // uses the `to_str` above
 ```
 
 Without one, the compiler says so rather than letting the backend fail. The standard library renders a list this way — `"${List(1, 2, 3)}"` gives `[1, 2, 3]` — and a `Mut Str` needs nothing special, since it drops its `Mut` first.
+
+**A type's `to_str` lives in the type's own file.** `to_str` is what interpolation calls, so a `to_str(p: Point)` may be declared only in the file that declares `Point` — anywhere else it is an error where it is written, used or not, and the same goes for a catch-all `to_str<T>(x: T)`, which would be every type's at once. Another rendering is a function of another name, passed where it is wanted (`to_str = as_hex`). The rule is the same for every operator; [Comparison, equality and hashing](Comparison-and-Hashing.md#one-per-type-where-an-operator-is-declared) has it whole.
 
 **A struct interpolates by opting in.** `: ToStr<self> by auto` stamps a
 `to_str` that renders the struct in the shape its literal has, identical on
@@ -110,14 +131,14 @@ let ratio: Double? = from_str("2.5e-1") // 0.25
 let on: Bool? = from_str("yes")         // None: only `true` and `false`
 ```
 
-`core.string` has it for `Str`, `Int`, `Long`, `Double` and `Bool`, under the
+`std.core.string` has it for `Str`, `Int`, `Long`, `Double` and `Bool`, under the
 named functions `parse_int`, `parse_long`, `parse_double` and `parse_bool`.
 They accept the same text on every backend: an optional sign, digits, and for
 a `Double` a fraction and an exponent. Whitespace, `NaN`, `inf`, hex and type
 suffixes are refused everywhere, rather than accepted by whichever host
 happens to. A generic function that needs a reader asks for `?FromStr<T>`.
 
-The behavior of Strings are governed by the module `core.string`.
+The behavior of Strings are governed by the module `std.core.string`.
 
 ## Tuples and Unions
 
@@ -231,7 +252,7 @@ type Code = Kms | "QueueDoesNotExist" | Other Str
 if code is Kms { … }
 ```
 
-**Open sets.** Many sets of values are open: a service may add a code this program has never heard of. `Other`, a qualifier in `core`, is the open arm: `"A" | "B" | Other Str` is the listed values and any other string. A value reaches the `Other` arm only by being built with `other("…")`, so everything else still has to be one of the listed literals; `is Other` narrows to the rest.
+**Open sets.** Many sets of values are open: a service may add a code this program has never heard of. `Other`, a qualifier in `std.core`, is the open arm: `"A" | "B" | Other Str` is the listed values and any other string. A value reaches the `Other` arm only by being built with `other("…")`, so everything else still has to be one of the listed literals; `is Other` narrows to the rest.
 
 **At run time a literal is its base.** A union of one base type's literals is that base type on both backends — `Direction` is a `String` — and the `Other` arm, being a `Str` too, collapses with them. In a union that mixes bases, each base's literals share one arm: `"name" | 3 | "other" | Person` is a `Str | Int | Person` at run time, its arms in the order they first appear. Since two literals of one base are the same host type, two overloads that differ only in literal types (`fn pick(x: "A")` and `fn pick(x: "B")`) are refused; take the union in one function and `when` over it. `"a" | Str` is a warning — every `Str` is already an arm — pointing at `Other Str`.
 
@@ -367,7 +388,7 @@ block — `return`, `break`, `continue`, or a call that never comes back — wha
 follows is on the else-path, so it reads with the remaining arms.
 
 ```
-fn next(p: Mut ListYield<T>) -> Emitted T | Finished => p: Mut {
+fn next(p: Mut ListNext<T>) -> Emitted T | Finished => p: Mut {
     let element = get(p.items, p.at)
     if element is None {
         return finished()       // the only way out for the empty case
@@ -378,8 +399,23 @@ fn next(p: Mut ListYield<T>) -> Emitted T | Finished => p: Mut {
 ```
 
 An `elif` chain accumulates the same way, so two exiting branches leave the
-third arm. One branch exiting is not enough: if any branch can fall through,
-either path may have been taken and nothing is narrowed.
+third arm. More generally, what follows an `if` or a `when` is on one of the
+paths that fall through, so a place every one of them narrows reads below as
+the union of what they narrow it to. When only the first branch falls
+through, that is its test:
+
+```
+if x is Point {
+    log("a point")
+} else {
+    return
+}
+draw(x)                         // `x` is a `Point` here
+```
+
+After a `when`, the subject is one of the arms whose branches fall through.
+A place some path does not narrow is not narrowed below, and when no branch
+leaves, the paths cover every case and nothing changes.
 
 A guard usually wants the *negative* test, and that is `!is`:
 
@@ -397,10 +433,9 @@ fn describe(s: Str?) -> Str {
 binds nothing and takes no `^`: a failed test tells you nothing about the value
 on the branch it guards, so there is nothing to name or to lift.
 
-`?:` is `!` with a path instead of a panic. It is the **positional pick**: a run
-of `?`s names how many arms of the subject's union it keeps, counted from the
-front, and the picked value is the subject when it holds one of them — otherwise
-the right side runs. On an optional, `?:` keeps the one value arm:
+`?:` is `!` with a path instead of a panic. It is the **first-arm pick**: the
+value is the subject when it holds its union's first arm — otherwise the right
+side runs. On an optional, `?:` keeps the one value arm:
 
 ```
 fn greet(p: Person) -> Str {
@@ -423,21 +458,23 @@ A right side that leaves contributes nothing to the type, so `nick` above is a
 plain `Str`.
 
 The pick selects by **position** over the subject's declared arm order, not by
-name. `?:` keeps the first arm; `:?` keeps the last; a run of `?`s keeps that
-many. On `Ok Int | Err Str`:
+name: it keeps the first arm. On `Ok Int | Err Str`:
 
 ```
-fn tail(text: Str) -> Ok Int | Err Str {
-    let e: Err Str = parse(text) :? return _   // keep the last arm, Err Str
-    return e
+fn twice(text: Str) -> Ok Int | Err Str {
+    let n: Ok Int = parse(text) ?: return _   // keep the first arm, Ok Int
+    return ok(n * 2)
 }
 ```
 
-`_` is **the arms the pick left behind**, tags and all — the sub-union on the
-opposite side from the pick's direction. In `?: return _` on `Ok Int | Err Str`,
-`_` is the `Err Str`, so the right side can hand it to something that expects an
-error. That is the one place the placeholder is needed, and it reads only inside
-a pick's right-hand side.
+`_` is **the arms the pick left behind**, tags and all — every arm but the
+first. In `?: return _` on `Ok Int | Err Str`, `_` is the `Err Str`, so the
+right side can hand it to something that expects an error. That is the one place
+the placeholder is needed, and it reads only inside a pick's right-hand side.
+
+A pick is a `when` underneath: `s ?: rhs` means "when `s` is its first arm,
+`s`; otherwise `rhs`, with `_` as `s`". Everything a `when` does follows —
+narrowing, the checks on what each path moves, and the code a backend writes.
 
 A pick whose right side leaves also **narrows its subject** below, because the
 subject must have been one of the picked arms for the code to be running:
@@ -450,15 +487,15 @@ let r2: Ok Int = r ?: return    // `r` reads as `Ok Int` — the picked arm
 A right side that yields a value narrows nothing, since that is the path where
 the subject was not picked.
 
-The subject is evaluated once, so it can be a call. A pick that keeps **every**
-arm (so the right side is unreachable) is an error — the same dead-scaffolding
-refusal a throw-free `try` gets.
+The subject is evaluated once, so it can be a call. A pick on a subject with
+only **one** arm (so the right side is unreachable) is an error — the same
+dead-scaffolding refusal a throw-free `try` gets.
 
 **Widening is allowed**: a right side whose type is outside the subject's arms
 joins into the result, so `n ?: "none"` on an `Int?` is an `Int | Str`.
 
-The operator works on any union: `??:` on `Str | Int | None` keeps the first two
-arms, `Str | Int`. Its precedence is Kotlin's — tighter than `is` and comparison,
+The operator works on any union: on `Str | Int | None` it keeps the `Str`, and
+`_` is `Int | None`. Its precedence is Kotlin's — tighter than `is` and comparison,
 looser than arithmetic — and it is **left-associative**, so `count ?: 0 > 3`
 reads as `(count ?: 0) > 3` and `a ?: b ?: 0` is `(a ?: b) ?: 0`, each pick
 handling the arms the last left behind. Either form may start a continuation
@@ -476,14 +513,16 @@ The safe-navigation operator `?.` reaches through the **first arm** of a
 union: `a?.b` performs `.b` on that arm and replaces it with the result,
 passing the other arms through. For a `T?` that is the familiar reading —
 `a?.b` is `None` when `a` is, otherwise `a.b` lifted back into an optional —
-and `a?.m(args)` calls `m` the same way (dot-notation, so `m` takes the
-receiver as its first argument). On a general union `(A | B | C)?.field` where
+and `a?.m(args)` is the dot call `a.m(args)` on that arm (a member of the
+arm if it has one, otherwise a function taking it first; see
+[dot calls](Functions)). On a general union `(A | B | C)?.field` where
 `A.field: F` is `F | B | C`. It guards **one** link, so a chain spells every
 hop: `notice.metadata.last_updated?.nanos` is a plain read of a non-optional
 `last_updated`, while `o?.inner?.nanos` guards both. It pairs with `?:` for a
 default — `last_updated?.nanos ?: -1L` — the two staying separate operators.
-A method-call link needs a variable or field as its receiver (it is read
-twice); bind a longer chain to a local first.
+Like a pick, it is a `when` underneath: the receiver is evaluated once, so
+any expression may stand before the `?.`, a call link included
+(`find(id)?.label()`).
 
 To feed the first arm through an arbitrary expression the same way, the
 null-safe pipe `?>` is the pipe analogue of `?.`: `number ?> to_str(_)` runs

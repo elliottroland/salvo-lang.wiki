@@ -61,6 +61,8 @@ fn fetch(id: Int, out: Reply<Str>) [Db] -> None => !out {
 }
 ```
 
+Where several `send fn`s of the name are visible, the mint picks among them as a call picks among overloads: by the captures it is given, and by the answer the position wants. When two fit equally it is an error, and `replyto finish@reports("row", out)` names the module whose `send fn` is meant.
+
 Inside an actor, `replyto` more often targets one of the actor's **own** members — usually a private one. A `send fn` that no face declares is a private member: nothing outside the handler can send to it, and the only ways in are `k@self(…)` from a sibling member and `replyto k(…)`. Its parameters are consumed like any message's, so its clause is written out, and its trailing parameter is the answer the continuation carries:
 
 ```
@@ -136,7 +138,7 @@ The layers, bottom up: a transport that moves bytes; a wire format the compiler 
 At the bottom is module `net`'s transport: bytes between two **endpoints**.
 
 ```
-import net
+import std.net
 
 handler Receiving() [Console] of Inbound {           // frames arrive as messages
     mailbox { capacity: 16 }
@@ -169,7 +171,7 @@ noremote struct Canvas { surface: GpuSurface }    // process-local: no wire form
 struct Frame { title: Str, canvas: Canvas }       // therefore none either — transitively
 ```
 
-`encode(value)` answers the bytes and `decode<Point>(data)` reads them back (both from `import codec`) (`None` when the bytes are not a well-formed `Point`); both are refused at the call for a type with no wire form, naming the field or declaration that stops it. std's process-local handles — `Pool`, the file streams — are `noremote` by declaration; a function value and a `proj` view are, by construction. Keyed containers (`Set`, `Map`) have no wire form yet: send a `List` of the entries.
+`encode(value)` answers the bytes and `decode<Point>(data)` reads them back (both from `import std.codec`) (`None` when the bytes are not a well-formed `Point`); both are refused at the call for a type with no wire form, naming the field or declaration that stops it. std's process-local handles — `Pool`, the file streams — are `noremote` by declaration; a function value and a `proj` view are, by construction. Keyed containers (`Set`, `Map`) have no wire form yet: send a `List` of the entries.
 
 Every actor protocol whose payloads all have a wire form also has a **canonical hash** — over its members' shape, with structs expanded to their fields, so a renamed struct is the same protocol and a reordered field is not. Two nodes may talk on a protocol exactly when their hashes agree, and that is settled when the nodes meet, never at decode: an exhaustive `when` has no arm for a message it has never heard of, so the language cannot decode leniently and refuses early instead.
 
@@ -225,9 +227,9 @@ handler RoundRobin(members: List<eff[Resizer]>) of any Resizer { … }   // forw
 
 Bare `[E]` keeps the strong meaning, so binding a group where `[Resizer]` is required is an error at the call, and a program written before groups existed cannot be broken by binding one under it. `[any E]` accepts every binding — a single instance is a group of one — and is viral downward. The full rule is in [Effects and handlers](Effects-and-Handlers.md#many-instances-any-e-and-of-any-e).
 
-### Routing: `use route_any(group)` and `RouteSelector<E>`
+### Routing: `use any group` and `RouteSelector<E>`
 
-A program that wants *a* member rather than the set binds the group as the effect itself. `use route_any(stock)` binds `any Inventory` — each send goes to whichever member a **selector** chooses — and the selector is an ordinary handler bound just before it:
+A program that wants *a* member rather than the set binds the group as the effect itself. `use any stock` binds `any Inventory` — each send goes to whichever member a **selector** chooses — and the selector is an ordinary handler bound just before it:
 
 ```
 actor effect Inventory {
@@ -239,11 +241,11 @@ fn checkout(skus: List<Str>) [any Inventory, Console] -> None { … }   // `any`
 let stock = actor_group<Inventory>(nodes)
 spawn Stocking("s1") on p in stock
 use Sharded<Inventory>()          // the selector: the member that owns the key…
-use route_any(stock)              // …and the route, binding `any Inventory`
+use any stock                     // …and the route, binding `any Inventory`
 checkout(["apple", "pear", "apple"])   // "apple" lands on the same shard both times
 ```
 
-The route is a handler the compiler writes for you: one `of any Inventory` whose every member asks `RouteSelector<Inventory>` which member takes this send and forwards to it. A selector works in two phases over a **view** of the group — every member the local replica knows, with `local` beside each, in the same order on every node:
+The route is a handler the compiler derives for you, once per protocol: one `of any Inventory` whose every member asks `RouteSelector<Inventory>` which member takes this send and forwards to it. A selector works in two phases over a **view** of the group — every member the local replica knows, with `local` beside each, in the same order on every node:
 
 ```
 effect RouteSelector<E> {
@@ -252,7 +254,7 @@ effect RouteSelector<E> {
 }
 ```
 
-`changed` runs when the view has moved since the selector last saw it — a member joined or left, or the group was **refreshed** — and the selector keeps what it derives in its own state: a probability per member, a leader, a ring. `select` runs per send, with the same view and the hash of the send's `Key` argument when the protocol marks one; a selector that wants load reads it then, with `pending(addr)`, since load changes with every send. `None` makes the send wait, so an empty group and a group without a leader wait rather than fail: it waits 1 ms, doubling up to 5 s, and wakes at once whenever the view moves. `use route_any(group, RouteConfig { first_wait: …, max_wait: … })` sets the two. The view is a mirror the replica keeps in the runtime, read on the sender's thread: no hop to the replica, and the replica is never in the send path.
+`changed` runs when the view has moved since the selector last saw it — a member joined or left, or the group was **refreshed** — and the selector keeps what it derives in its own state: a probability per member, a leader, a ring. `select` runs per send, with the same view and the hash of the send's `Key` argument when the protocol marks one; a selector that wants load reads it then, with `pending(addr)`, since load changes with every send. `None` makes the send wait, so an empty group and a group without a leader wait rather than fail: it waits 1 ms, doubling up to 5 s, and wakes at once whenever the view moves. The waits are the selector's: std's selectors take an optional `config` (`use Sharded<Inventory>(config = RouteConfig { first_wait: …, max_wait: … })`), and a selector of your own answers `config()`. The view is a mirror the replica keeps in the runtime, read on the sender's thread: no hop to the replica, and the replica is never in the send path.
 
 Something a selector reads outside the view — an election's answer — reaches it the same way: whoever decides calls `refresh()` on the group when the answer changes, the view's version moves, and every route over it runs `changed` again. So a membership change and a leader change are one signal.
 

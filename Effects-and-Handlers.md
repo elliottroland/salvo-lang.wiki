@@ -18,7 +18,12 @@ Effects have _handlers_, which define their concrete implementations:
 // Handlers have their own state, declared in a `state { … }` block. Here
 // `values` is a constructor parameter and `i` is a state field, initialised at
 // construction. A field may write its type (`i: Int = 0`) or let it be inferred
-// from the initialiser (`i = 0`) — the same choice a `let` binding has.
+// from the initialiser (`i = 0`) — the same choice a `let` binding has — and
+// an initialiser may read the constructor parameters. The state is named by
+// the handler (`CyclicRandom`); a handler that shares its name with a type
+// names it itself, `state Tally { … }`. The constructor parameters, the state
+// fields and every member's parameters and locals are one set of names: a
+// member reads all of them bare, so none may repeat another.
 handler CyclicRandom<T>(values: T[]) of Random<T> {
     state {
         i = 0
@@ -117,10 +122,10 @@ fn random_numbers() [Random<Int>, Random<Double>] -> None {
 
 ## Reading the command line: the `Args` effect
 
-A standard capability for writing command-line tools. Reading the process's arguments is a dependency like reading a clock — the answer depends on how the program was launched — so it is an effect, not a global. It lives in its own module, brought in with `import args`:
+A standard capability for writing command-line tools. Reading the process's arguments is a dependency like reading a clock — the answer depends on how the program was launched — so it is an effect, not a global. It lives in its own module, brought in with `import std.args`:
 
 ```
-import args
+import std.args
 
 fn main() [use] -> None {
     use StdConsole()
@@ -131,7 +136,7 @@ fn main() [use] -> None {
 }
 ```
 
-`args()` answers the arguments *after* the program name, as a `List<Str>`, in order. `import args` brings the effect `Args`, the function `args()`, and its host handler `HostArgs`. The program name is not an argument; a tool that wants it does not read it here.
+`args()` answers the arguments *after* the program name, as a `List<Str>`, in order. `import std.args` brings the effect `Args`, the function `args()`, and its host handler `HostArgs`. The program name is not an argument; a tool that wants it does not read it here.
 
 `args()` gives the same list on every backend, which is the point of routing it through an effect: the Rust and JVM argv conventions differ (Rust's includes the program name, the JVM's array does not), and the `HostArgs` handler reconciles them so your program does not have to. During development, `salvo run -- alpha "beta gamma"` forwards everything after `--` to the program as its arguments.
 
@@ -140,8 +145,8 @@ fn main() [use] -> None {
 Two more capabilities for tools, each in its own module. `Process` ends the program with an exit status, and `Env` reads environment variables:
 
 ```
-import process
-import env
+import std.process
+import std.env
 
 fn main() [use] -> None {
     use StdConsole()
@@ -219,7 +224,7 @@ export effect Fs [Streams] {
 
 `Streams` is a **prerequisite** of `Fs`. Three things follow:
 
-* **Wherever `Fs` is, `Streams` is.** A function declaring `[Fs]` may call `Streams` members, and so may a function value of type `(Str) [Fs] -> Str`. Prerequisites are transitive, and the implied effect is in scope even in a module that never imports it.
+* **Wherever `Fs` is, `Streams` is.** A function declaring `[Fs]` may call `Streams` members, and so may a function value of type `(Str) [Fs] -> Str`. Prerequisites are transitive, and the implied effect is the one `Fs`'s own module named: it is available even in a module that never imports it, and a module declaring an unrelated `Streams` of its own does not change which one it is.
 * **Every handler of `Fs` reaches `Streams`** as though it had declared the dependency — `handler MemFs of Fs` may call `from_bytes` without writing `[Streams]`.
 * **Binding an `Fs` handler needs a `Streams` already bound**, exactly as a dependent handler does, and the error names the prerequisite: `use HostStreams()` first, then `use DefaultFs()`.
 
@@ -264,7 +269,7 @@ fn serve(request: Str) [IO, Throw<Str>] -> Str => request {
 
 An alias is a *set of effects*, so its members are plain named effects — or other aliases, which expand in turn (`effects All = [IO, Clock]`), with cycles refused. What an alias cannot contain is `use`, `spawn`, or `any`: those are a function's capability to register handlers and a qualifier on one instance of one effect, not effects a group stands for. For the same reason `any IO` is not a thing you can write at a call site — write `any` on the individual effect.
 
-An alias is exported like anything else (`export effects IO = [...]`) and imported by name (`import caps.IO`); using it pulls in whatever its members need, so a consumer writes `[IO]` without importing each effect separately.
+An alias is exported like anything else (`export effects IO = [...]`) and imported by name (`import caps.IO`); using it pulls in whatever its members need, so a consumer writes `[IO]` without importing each effect separately. The members are the effects the alias's own module named, whatever those names mean in the consumer's module.
 
 ## Starting up: `init` and `self@Face`
 
@@ -482,11 +487,13 @@ State is **confined**: only send members touch it, so every access is a serializ
 
 Send members reach their siblings the same way: a bare call naming another of the handler's `send fn` members enqueues on the servant's own mailbox — "finish this activation, then that one" — so a request can travel member to member without leaving the actor. `k@self(…)` is the explicit spelling of the same send, available in either member kind, and it is how the call says what it means where a bare name would be ambiguous with an effect member in scope.
 
+A mixed handler may declare dependencies like any handler (`handler Counted(seed: Int) [Console, Label] of Random`), and they belong to the servant: its send members call them, the spawn supplies them as an actor spawn does — a `with` item, or the spawning scope's own instance — and the façade carries none, so a sync member that calls one is refused with the remedy (send to a member that does). A send member whose sibling shares a name with a dependency's member says which it means: `k@self(…)` or `k@Label(…)`.
+
 A mixed handler is spawn-only (`use` would leave its sends nowhere to arrive). By default its servant answers every request within the activation that received it, which is what makes a façade's wait end after one straight-line activation rather than after an event that may never come. A send member that declares `defer` on a reply parameter opts out of that default: the answer may outlive the activation — forwarded to another actor whose discharge ends the caller's wait, or parked in a continuation on one of the servant's own members with `replyto`, exactly as an actor parks — and the deadlock graph prices the deferral.
 
 ## Two effects, one member name
 
-Different effects may declare the same member name — `close` on a file system and `close` on a network effect is the natural spelling, not a collision. A bare call resolves through whichever effect actually has a handler in scope; when more than one does, the call picks its effect with `@`, the same selector that picks a module's overload:
+Different effects may declare the same member name — `close` on a file system and `close` on a network effect is the natural spelling, not a collision. A bare call sees the members of every effect that has a handler in scope, and the argument types choose among them like any overloads. When two of them take the same arguments, the call picks its effect with `@`, the same selector that picks a module's overload:
 
 ```
 fn shut(h: Int) [Fs] -> Str {
@@ -494,12 +501,13 @@ fn shut(h: Int) [Fs] -> Str {
 }
 
 fn both(h: Int) [Fs, Net] -> None {
+    close(h)                 // ERROR: Fs's and Net's `close(Int)` both fit
     close@Fs(h)              // explicit: the Fs member
     h.close@Net()            // dot form, like any member call
 }
 ```
 
-The name after `@` is capitalized, which is what distinguishes an effect selector from a module path (`size@core.list(xs)`). A generic effect's instance is pinned by the call's type arguments, exactly as without the selector: `next_random@Random<Int>()`. A selected member is a call form, not a value.
+The name after `@` is capitalized, which is what distinguishes an effect selector from a module path (`size@core.list(xs)`). A generic effect's instance is pinned by the call's type arguments, exactly as without the selector: `next_random@Random<Int>()`. A member is also a value wherever a function type is expected, by its bare name or with the selector: `on_point(show, p)` passes the `show` of the effect in scope, as a function bound to that handler, when the position's type picks it over any function named `show`; `show@Fmt` names it outright. Away from such a position (`let v = show`) a member is not a value.
 
 Within a *single* effect a member name may recur too, as an ordinary **overload**: one name, different parameter types, picked by the argument types like any function overload.
 
@@ -520,7 +528,7 @@ fn close(p: Lines) [Fs] -> Ok None | Err Checked<FsError> => !p {         // a f
 }
 ```
 
-The argument types decide, ranked exactly as two function overloads are: the more specific signature wins, so a concrete function beats a generic member. Two rules keep it predictable:
+The argument types decide, ranked exactly as two function overloads are: the more specific signature wins, so a concrete function beats a generic member. A member call is an ordinary call in every other way too: its parameters may have defaults, be named at the call, or end in a variadic tail, as a function's may. Two rules keep it predictable:
 
 * **Availability first.** A member is a candidate only where its effect has a handler in scope. Without one, the name is the function — no `@` needed. That is what lets you write a `close` of your own in a program that never opens a file.
 * **A tie is an error.** If both sides fit and neither is more specific, the call must say which it means: `close@Fs(…)` for the member, `close@my.module(…)` for the function. Nothing is preferred silently.

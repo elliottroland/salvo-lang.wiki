@@ -40,10 +40,19 @@ the parameter's own name, and the value can be either:
 sort(names, cmp = (a: Str, b: Str) -> size(a) - size(b))
 ```
 
+A function you supply fits the position as a function passed by name does
+([Lambdas and variadic arguments](Lambdas-and-Variadics.md#which-functions-fit-a-function-type)):
+it may ask less of its argument by a claim, so a `render_row(xs: List<Int>)`
+fills `?to_str: (x: NonEmpty List<Int>) -> Str`, and an owned parameter it
+keeps may read a borrow, so std's `hash` of a `Str` fills `?hash: (x: proj
+Str) -> Long` for a set of views; but it must take `Mut` where the position passes
+`Mut`.
+
 A resolved implicit is exactly the function value you would get by passing
 that function by name: the same type (a constructor's gained claim, `->
 +Valid Range`, included), the same check of its contract, and its own
-implicits filled in turn. Only the choice differs, made for you here.
+implicits filled in turn. It is chosen the same way too — by the rule a call
+follows, at the position's type — only here without your writing the name.
 
 Inside the body an implicit is one more function of its name, chosen by the
 caller, and a call is resolved by its arguments: where they fit the implicit
@@ -61,12 +70,12 @@ fn rank<T>(a: T, b: T, ties: Int, ?cmp: (T, T) -> Int) -> Int => a, b {
 }
 ```
 
-### Bundling them: `params`
+### Bundling them: `fns`
 
 A set of related functions is declared once and spread with `?`:
 
 ```
-params Field<T> {
+fns Field<T> {
     fn add(a: T, b: T) -> T
     fn zero() -> T
 }
@@ -85,7 +94,7 @@ total(List(2, 3, 4), add = times, zero = one) // 24 — override one or both
 
 The spread has **no name of its own**, deliberately: its members become
 implicit parameters in their own right, so they are called unqualified inside
-the body and overridden by their own names outside it. A `params` group is
+the body and overridden by their own names outside it. A `fns` group is
 never a value — it exists only to keep a signature short.
 
 Overriding "one or both" is the usual freedom: a group is a convenience for the
@@ -93,7 +102,7 @@ declaration, not a contract the caller must fill wholesale. Some members are onl
 meaningful together, though, and a clause says which:
 
 ```
-params Hashed<T> => eq with hash {
+fns Hashed<T> => eq with hash {
     fn hash(value: T) -> Long
     fn eq(a: T, b: T) -> Bool
 }
@@ -111,8 +120,8 @@ makes the three one class. A function may add relations of its own —
 by spreading a group; declaring the members individually (`?hash: …, ?eq: …`) is
 how a signature takes them unrelated.
 
-`core` declares the ones everything else builds on: `Ordered<T>` (`cmp`),
-`Eq<T>` (`eq`), `Hashed<T>` (`hash` and `eq` together), `Yield<It, T>`
+`std.core` declares the ones everything else builds on: `Ordered<T>` (`cmp`),
+`Eq<T>` (`eq`), `Hashed<T>` (`hash` and `eq` together), `Next<It, T>`
 (`next`), `Ref<C, L, T>` (`at`). A type joins any of them by declaring the
 function — there is nothing to register.
 
@@ -130,12 +139,51 @@ function — there is nothing to register.
   error says which to add. This is the same colouring effects have, for the
   same reason.
 - **Resolution is local.** Which default a call gets depends on what is
-  visible where the call is written, exactly as with `use` and handlers. Two
-  matching declarations make the call ambiguous, which is an error naming the
-  override as the remedy.
+  visible where the call is written, exactly as with `use` and handlers.
+- **Resolution is a call's.** Every visible function of the name that fits
+  the implicit's type competes, wherever it was declared, and the most
+  specific signature wins — `cmp(Int, Int)` over a generic `cmp<T>`, as in a
+  call. Two that no rule separates make the call ambiguous, an error naming
+  both and the remedies: pass the one you mean (`cmp = cmp@main`), or
+  `rename` one. Only then are the chosen function's own implicits filled, by
+  the same rule; if they cannot be, that is the error, and no other
+  candidate is tried instead. The error names the position you wrote and the
+  one that failed, with the types in between:
+
+  ```
+  error: `?to_str: (NonEmpty List<NonEmpty List<NonEmpty List<Foo>>>) -> Str` for `to_str`
+  cannot be completed: it needs `?to_str: (Foo) -> Str`, and no `to_str` fits (…);
+  chain: `NonEmpty List<NonEmpty List<NonEmpty List<Foo>>>` → `NonEmpty List<NonEmpty List<Foo>>`
+  → `NonEmpty List<Foo>` → `Foo`; pass `to_str = …` explicitly
+  ```
+
+  A chain longer than four is shortened in the middle (`… 6 more …`), and
+  one that would nest more than 8 levels deep, or that needs itself, is
+  refused the same way.
 - **An implicitly resolved function is effect-free.** A fn type without an
   effect list means "performs nothing", and an effectful function does not
   fit there — so resolution can never quietly add an effect to a caller.
+- **An effect's members are candidates too.** The members of every effect
+  with a handler in scope are functions of the fn that declares the effect,
+  so they compete with the visible functions of the name and are ranked with
+  them. A member chosen for an implicit is passed as a function that carries
+  its handler, so it fits a pure position:
+
+  ```
+  effect Fmt { fn to_str(p: Point) -> Str => p }
+
+  fn render(p: Point, ?to_str: (p: Point) -> Str) -> Str => p { return to_str(p) }
+
+  fn show(p: Point) [Fmt, Console] -> None => p {
+      println(render(p))      // `to_str` is Fmt's member, through the handler in scope
+  }
+  ```
+
+  A member and a function of one signature are ambiguous, and the error names
+  both remedies: `to_str = to_str@Fmt` (the member, written as a value) or
+  `to_str = to_str@main`. Without a handler in scope a member is no
+  candidate. A slot a type carries (below) takes only a top-level function,
+  since a member's handler is not something a type can name.
 - **Effect members have them too.** A member is an ordinary signature, so
   `fn show(v: T, ?fmt: (T) -> Str) -> Str` works: the call site resolves
   `fmt`, and every handler implementing `show` receives it. Handler
@@ -155,11 +203,19 @@ function — there is nothing to register.
 
   Each is filled on its own at the call. Inside the body, `to_str(k)` goes
   through the one its argument fits — and so does `${k}` — so the two never
-  need names of their own. Arguments that fit both are an error, and so is a
-  bare override `to_str = f` at the call, which cannot say which one it means.
+  need names of their own. Where the arguments fit both, the two are ranked
+  like overloads and the more specific one takes the call: in `fn both(n:
+  Int, ?tag: (x: Int) -> Str, ?tag: (x: Int | Str) -> Str)`, `tag(n)` goes
+  through the `Int` one. Two that no rule separates are an error, and so is
+  a bare override `to_str = f` at the call, which cannot say which one it
+  means.
 - **What the implicit resolves to can determine the call's type arguments.**
   Resolution runs *between* the arguments, not after them, so a variable that
-  appears only in the implicit's type is still inferred. A `?Yield<It, T>`
+  appears only in the implicit's type is still inferred. It is read off the
+  function resolution chooses, by the same rule: with `f(x: Int) -> Str` and
+  `f<T>(x: T) -> Str` both visible, `conv<B>(x: Int, ?f: (x: Int) -> B)`
+  called as `conv(1)` infers `B = Str` from the more specific `f`. Where no
+  single function wins, nothing is inferred, and the ambiguity is the error. A `?Next<It, T>`
   spread goes one step further: `T` is read off `It`'s own declaration (see
   [Iterators](Iterators)), so the element type of a combinator is never written.
 
@@ -170,16 +226,16 @@ A struct can state that its type parameter must come with a bundle, using a
 *type's*, not each function's:
 
 ```
-// core.array — the iterator an array is walked by. `: Yield<self, proj T>` is the
+// std.core.array — the iterator an array is walked by. `: Next<self, proj T>` is the
 // obligation: this struct comes with a `next`, and `self` names the struct.
-export struct ArrayYield<T> : Yield<self, proj T> canbe Mut {
+export struct ArrayNext<T> : Next<self, proj T> canbe Mut {
     items: proj (T[]),
     at: Int
 }
 ```
 
 The obligation now travels with the *type*: a combinator taking an
-`ArrayYield` writes no `?Yield` of its own, and `for` over one needs nothing
+`ArrayNext` writes no `?Next` of its own, and `for` over one needs nothing
 either. Without the clause the same struct is just a struct — the `for` loop
 says so, and names the clause as the remedy.
 
@@ -201,7 +257,11 @@ qualifier Heap<T>(?Ordered<T>) of List<T> with NonEmpty
 A use site fills the slot with a **function identity** — a bare name
 (`Heap<Person>(min_by_age)`), a canonical (`Heap<Person>(cmp@Person)`) — or
 with the signature's own binder (`Heap<T>(?cmp)`), which is how a generic
-function says "whatever this value carries".
+function says "whatever this value carries". A bare name means what an
+implicit of that name would resolve to at the slot's type; if two functions
+fit and neither is more specific (this module's `by_len` and an imported
+one), the type is ambiguous and the error says to write `by_len@main` or
+`by_len@lib`.
 
 Three consequences, and they are the point:
 
@@ -241,7 +301,7 @@ struct captures it through `?cmp`, and `Ranked<Int>(backwards)` and
 
 ## Worked example: `std`'s heap
 
-`import heap` brings a binary heap that is **not a container**: it is a claim
+`import std.heap` brings a binary heap that is **not a container**: it is a claim
 on an ordinary `List<T>`, arranged and kept by the ordering it was built
 with. Every piece of this page appears in it.
 
@@ -293,7 +353,7 @@ export fn push<T>(heap: Heap<T>(?cmp) Mut List<T>, elem: T) -> None
 Using it:
 
 ```
-import heap
+import std.heap
 
 fn main() [use] {
     use StdConsole()
@@ -306,3 +366,7 @@ fn main() [use] {
 Two heaps built under different orderings will not mix, a function that needs
 the ordering never asks for it, and none of it costs anything at run time:
 qualifiers are erased, and the carried identity resolves to a direct call.
+
+The carried ordering can still be written at the call, `push(h, 0, cmp =
+cmp@Int)`, but only as itself: a different function, or a lambda, is refused,
+since the heap is arranged by the one it was built with.

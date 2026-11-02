@@ -27,4 +27,5 @@
 * [[Files]]
 * [[Time]]
 * [[Backends]]
+* [[Dumps]]
 * [[The IR]]

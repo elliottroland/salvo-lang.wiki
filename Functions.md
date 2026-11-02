@@ -28,6 +28,26 @@ let size_dot: Int = list.size()
 
 Using dot notation allows us to make method-looking functions without actual support for methods.
 
+A dot call `x.name(args)` means one of two things, and which one depends only on `x`'s type:
+
+* **A member call**, when `x`'s type has a member `name`: a struct's field, or a member of the effect behind an `eff[E]`. The call goes through the member: `b.f(3)` calls the function stored in `b`'s field `f`, and `counter.bump(1)` sends `bump(1)` to the actor. `(b.f)(3)` says the same thing explicitly.
+* **A uniform call** otherwise: `x.name(args)` is exactly `name(x, args)`, so whatever the plain call would reach, the dot call reaches too, including a local or an implicit parameter holding a function.
+
+```
+struct Adder {
+    f: (n: Int) -> Int
+    by: Int
+}
+
+fn twice(a: Adder, n: Int) -> Int => a, n { return n * 2 }
+
+a.f(3)          // member call: the function in `a.f`
+a.twice(3)      // uniform call: twice(a, 3)
+a.by()          // ERROR: `by` is a field of `Adder` and is not a function; write `by(a)`
+```
+
+Any member takes the dot call, even one that is not a function. When a member hides a function the uniform call would have reached, the member is called and the compiler warns, naming both spellings: `(x.name)(…)` for the member and `name(x, …)` for the function. `x?.name(args)` follows the same rule on the value it narrowed to.
+
 If a function return type is not specified, it is assumed to be `None`. When a function's return type is exactly `None`, then you can call `return` without a value to return from the function. Also, returning is not required in this case.
 
 **A generic function's type arguments must be determined at every call.** Usually the arguments settle them (`Mut List(1, 2)` is a `Mut List<Int>`), but when they cannot, the *context* is consulted: the annotation on a `let`, the enclosing function's return type, or the parameter type the result flows into. If nothing determines a type argument that appears in the result type, the call is an error and you name it yourself:
@@ -102,7 +122,7 @@ xs.size@core.list()     // dot-notation, since `@` attaches to the name
 ```
 
 The suffix rule holds for every module *selector* — `@module` and `by` — and a
-suffix that fits two modules (`@list` with a `core.list` and a `shop.list` in
+suffix that fits two modules (`@list` with a `std.core.list` and a `shop.list` in
 play) is refused naming both; write more of the path. An `import` is not a
 selector: it says where a name comes from, and writes the whole path.
 
@@ -122,7 +142,7 @@ A rename is not an alias: from that point on the renamed overload answers *only*
 
 ### Two places the same rule applies
 
-**Passing a function by name** selects an overload from the type the position expects:
+**Passing a function by name** selects an overload from the type the position expects, by the call's rule — every visible overload that fits competes, wherever it came from, and the most specific signature wins:
 
 ```
 fn tag(v: Int) -> Str => v { return "int" }
@@ -134,16 +154,21 @@ apply(tag, "x")      // the `Str` overload: it is what `(Str) -> Str` needs
 let f = tag          // ERROR: nothing here says which `tag` — annotate, or rename
 ```
 
-**Filling an implicit parameter** is the same query against a type rather than an argument list, so it obeys the ladder and the ranking too — and a renamed overload no longer fills an implicit of its old name:
+So an imported `tag(v: Int)` beside a `tag<T>(v: T)` of your own wins by name exactly as `tag(1)` picks it, and a `tag(v: Int)` of your own beside the imported one is ambiguous by name as it is at a call: write `apply(tag@main, 1)` or `apply(tag@lib, 1)`, or rename one.
+
+**Filling an implicit parameter** is the same query against a type rather than an argument list, so it follows the same rule — every visible overload that fits competes, the most specific signature wins, and no single winner is an error — and a renamed overload no longer fills an implicit of its old name:
 
 ```
-params Yield<It, T> {
-    fn next(it: Mut It) -> Emitted T | Finished => it: Mut
-}
+struct Foo { n: Int }
+fn to_str(f: Foo) -> Str => f { return "?" }     // Foo's text form, in Foo's file
 
-// `map(p, f)` fills `next` with whichever `next` fits `p` — yours, if you
-// declared one for an iterator of your own, since this module beats core.
+"${List(1, 2)}"           // [1, 2]: std's `to_str(List<T>)`, then its `to_str(Int)`
+"${List(Foo { n: 1 })}"   // [?]: the list's, then Foo's own for each element
 ```
+
+The chosen function's own implicits are filled after it is chosen; if they cannot be, that is the error, and no other candidate is tried instead.
+
+`to_str` is an operator's function (interpolation calls it), so a second one for a type cannot be declared outside the type's file: a `to_str(List<T>)` of your own, or a catch-all `to_str<T>(x: T)`, is an error where it is written. A rendering of your own takes another name and is passed explicitly — `to_str = as_hex` where the implicit is filled. See [Comparison, equality and hashing](Comparison-and-Hashing.md#one-per-type-where-an-operator-is-declared).
 
 Beyond the declaration itself, two things hang off the arrow: effects and deductions.
 
@@ -229,4 +254,16 @@ A variadic parameter (`...xs`) and an implicit parameter (`?cmp`) each already h
 their own way
 of filling themselves when the caller says nothing, so neither takes a
 default.
+
+A handler's constructor parameters take defaults by the same rules, wherever
+the handler is constructed — `use`, `spawn`, and an item of a `with` clause:
+
+```
+handler Span(lo: Int, hi: Int = lo + 10, step: Int = 1) of Spanned { … }
+
+use Span(5)                          // hi = 15, step = 1
+use Span(5, step = 2)                // hi = 15 — the middle one left to its default
+let s = spawn Span(5, hi = 8)        // hi = 8, step = 1
+use Scaled with Span(1, step = 3)    // a `with` item's constructor, too
+```
 

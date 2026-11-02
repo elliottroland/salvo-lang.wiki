@@ -1,11 +1,11 @@
 <!-- Generated from docs/language/Comparison-and-Hashing.md by tools/sync-wiki.sh. Edit that file, not this page. -->
 
-Three capabilities are declared exactly this way, in `core.compare`:
+Three capabilities are declared exactly this way, in `std.core.compare`:
 
 ```
-params Ordered<T> { fn cmp(a: T, b: T) -> Int }
-params Eq<T>      { fn eq(a: T, b: T) -> Bool }
-params Hashed<T>  { fn hash(value: T) -> Long
+fns Ordered<T> { fn cmp(a: T, b: T) -> Int }
+fns Eq<T>      { fn eq(a: T, b: T) -> Bool }
+fns Hashed<T>  { fn hash(value: T) -> Long
                     fn eq(a: T, b: T) -> Bool }
 ```
 
@@ -40,6 +40,11 @@ let yes = eq(1.5, 1.5)          // true
 there is no total order to promise — the same reason a sorted collection of
 them is refused.
 
+The intrinsic types' `cmp` and `eq` are declared beside the types: the
+scalars' in `std.core.basic`, `Str`'s in `std.core.string`, and `List`'s and
+the tuples' (below) with theirs. The hashes are in `std.core.compare`, with the
+groups.
+
 A type of your own joins in by declaring the function. A function **declared on
 a type** travels with it, and there are two ways to declare one on a struct —
 inside its body, or as your file's answer to an obligation it states:
@@ -68,7 +73,8 @@ Both declare `cmp` *on* `Person`, and either way it is an ordinary function:
 anything else. What attachment adds is that it **travels with the type** — a
 module that imports `Person` gets its `cmp` too, so "orderable" arrives with the
 type instead of depending on which of its file's names you happened to import —
-and that an implicit `?cmp` resolves to it by default.
+and so an implicit `?cmp` for `Person` finds it wherever `Person` is used, where
+it wins as the most specific candidate.
 
 The obligation form is also a check: `: Ordered<self>` says at the declaration
 that a matching `cmp` exists, rather than failing at some distant use.
@@ -84,12 +90,129 @@ and as a value:
 
 ```
 let by_age = cmp@Person(ada, bob)      // the one declared on the type
-let by_name = cmp@main(ada, bob)       // this module's own
 let younger = min_of(ada, bob, cmp = cmp@Person)
 ```
 
-You need the selector exactly when two `cmp`s fit: ambiguity is always refused
-rather than resolved by scope (see [Functions](Functions)).
+### One per type: where an operator is declared
+
+`a < b` is `cmp(a, b) < 0`, `a == b` is `eq(a, b)`, `"${x}"` is `to_str(x)`
+and `for x in c` is `next(iter(c))`: an operator is the call it names. What
+makes that call *the* type's operator is where such a function may be
+declared: **a function with an operator's shape on a type is declared in the
+type's own file**, and nowhere else. A second one in another file is an error
+at its declaration, whether anything uses it or not:
+
+```
+// people.sv
+export struct Person { name: Str, age: Int }
+export fn cmp(a: Person, b: Person) -> Int { return cmp(a.age, b.age) }
+
+// other.sv
+import people.Person
+fn cmp(a: Person, b: Person) -> Int { … }   // ERROR: `cmp` on `Person` is
+                                            // declared only in people.sv
+```
+
+So nothing a module imports, and nothing it declares, can change what `<` or
+`==` means on a type: for a concrete type there is exactly one candidate. A
+second ordering is not a second `cmp`; it is a function named for what it
+does, passed where it is wanted, which is how overriding has always been
+spelled:
+
+```
+fn by_name(a: Person, b: Person) -> Int { return cmp(a.name, b.name) }
+
+let sorted = sort(people, cmp = by_name)
+let byname: Mut SortedSet<Person>(by_name) = Mut SortedSet(cmp = by_name)
+```
+
+The shapes are a name, a count of explicit parameters (implicit ones do not
+count) and, for three of them, a return type:
+
+| name | explicit parameters | returns | used by |
+|---|---|---|---|
+| `eq` | 2 | `Bool` | `==`, `!=` |
+| `cmp` | 2 | `Int` | `<`, `>`, `<=`, `>=` |
+| `plus`, `minus`, `times`, `divide`, `pow` | 2 | anything | `+`, `-`, `*`, `/`, `**` |
+| `to_str` | 1 | anything | interpolation |
+| `iter` | 1 | anything | `for` |
+| `next` | 1 | `Emitted T \| Finished` | `for` |
+
+So a type of your own gets `+` by declaring `plus` in its own file, and `**`
+by declaring `pow` there; the arithmetic operators are calls exactly as the
+comparisons are (see [Data and types](Data-and-Types.md#arithmetic)).
+
+Anything else is an ordinary function, allowed anywhere: a stepping
+`iter(list: List<Str>, step: Int)` takes two parameters, and an effect member
+`next(step: Int) -> Int` does not return a step, so neither is an operator.
+
+The type a shape is *on* is its first explicit parameter's, qualifiers
+stripped: `eq(a: NonEmpty List<T>, b: List<T>)` is on `List`, and
+`pow(p: Person, power: Int)` on `Person`. A few cases follow from that:
+
+* **Several overloads in the type's own file** are fine — the file's author
+  chooses the set, and the usual ranking applies among them.
+* **Effect members count**, as the functions in scope they are; a `fns`
+  group's members do not (they state a shape, they implement nothing), and
+  neither does a `comptime fn` template — what it stamps lands on the type,
+  and a stamp outside the type's file (`fn eq(a: Person, b: Person) -> Bool
+  by auto` in another module) is refused like a written one.
+* **The built-in and structural types** have their home in std: the scalars'
+  and tuples' and fn types' operators are in `std.core.basic`, `Str`'s in
+  `std.core.string`, `List`'s in `std.core.list`, arrays' in
+  `std.core.array`, an anonymous union's (and `T?`'s) in `std.core.basic`,
+  and an `eff[E]` handle's in `std.core.actor`. A program gives none of them
+  new operators; it passes a named function instead.
+* **A type parameter has no home**, so `fn to_str<T>(x: T)` — a catch-all
+  that would be every type's text form — is refused.
+* **A declared union is its own home**: `type Shape = Circle | Square` may
+  declare `to_str(s: Shape)` in its file. Any other alias names the type it
+  stands for, so `type Grid = List<Int>` gives `to_str(g: Grid)` no home of
+  its own: that is `List`'s.
+* **A test annex is a file of its own**: `person.test.sv` may declare shapes
+  for the types it declares, not for `Person`.
+
+`hash`, `default` and `from_str` are not operators: they are filled by name,
+like any implicit, and may be declared anywhere.
+
+### What an operator calls
+
+`a == b` is exactly the call `eq(a, b)` — `a != b` is `!eq(a, b)` — and
+`a < b` is the call `cmp(a, b)` compared with `0`. The call is chosen the way
+the written one would be, with nothing special about the operator:
+
+* **An implicit of the function you are in comes first.** Inside
+  `check(a: Str, b: Str, ?eq: (a: Str, b: Str) -> Bool)`, `a == b` goes
+  through `?eq`, as `eq(a, b)` does there — on a `Str` or an `Int` too, so a
+  caller passing `eq = same_len` gets `same_len`'s answer from the operator.
+  This is how generic code compares: `?Ordered<T>` makes `a < b` legal at a
+  `T`.
+* **Then the declarations in scope, and the members of your effects.** An
+  available effect's member `eq` is a candidate like a function; beside a
+  function of the same signature the operator is ambiguous, and `eq@Same(a, b)`
+  says which.
+* **The operands are the arguments as written.** Their qualifiers take part
+  in the ranking (`xs == ys` on two `Packed Bag<Int>`s picks an
+  `eq(a: Packed Bag<Int>, b: Packed Bag<Int>)` over the generic one), and the
+  two sides need not be one type: with `eq(a: Meters, b: Feet)` declared
+  (with `Meters`, in its file), `m == f` is that call. With no `eq` taking the
+  pair, the operator says so: "no `eq` for `==` on `Meters` and `Feet`".
+
+Two things happen *before* the call. Numbers of one class but different
+widths are widened first — `i < l` with an `Int` and a `Long` compares at
+`Long`, as `cmp(to_long(i), l)` would — while `cmp(i, l)` written out is
+refused, since a call does not widen a variable. And `x == -1L` on a `Long?`
+tests that `x` holds a `Long` before comparing it, so a `None` is simply
+unequal.
+
+`Double` and `Float` have no `cmp`, yet `1.5 < x` works: with nothing to call,
+floats order by the host's IEEE comparison (`NaN` is neither less nor
+greater). An implicit `?cmp` over `Double`s, where one is in reach, is called
+instead.
+
+The backends write the host's own `<` or `==` when the call is std's
+built-in `cmp` or `eq` for a scalar — which is what it means — and the call
+otherwise.
 
 For the everyday case — compare the fields, in order — you do not write the
 bodies at all. `by auto` **stamps** them from the standard library's
@@ -100,8 +223,8 @@ struct Point : Ordered<self> by auto, Hashed<self> by auto { x: Int, y: Int }
 ```
 
 `by X` on an obligation says where the members come from: `X` is a module
-holding a `comptime fn` per member (`auto` is `core.auto`, nameable without an
-import because it is in `core`), and each is instantiated at this type. What
+holding a `comptime fn` per member (`auto` is `std.core.auto`, nameable without an
+import because it is in `std.core`), and each is instantiated at this type. What
 comes out is an ordinary function declared on `Point` — `cmp@Point` names it,
 it travels with the type, and its body is the per-field comparison you would
 have written: lexicographic by field declaration order (so field order is
@@ -145,14 +268,14 @@ and the error lands on the field it is about: a `Double` field has no `cmp`,
 so `: Ordered<self> by auto` on a struct holding one reports
 `in `cmp` from `auto` for `Reading.value: Double`: no matching overload for
 `cmp(Double, Double)`` at that field, not at a distant `SortedSet<Reading>`.
-A `canbe Mut` struct is **refused** by `core.auto`'s `hash` — a value that can
+A `canbe Mut` struct is **refused** by `std.core.auto`'s `hash` — a value that can
 change while a collection holds it corrupts the collection — and the refusal
 lands at the clause.
 
 Writing a member by hand *and* stamping it is a duplicate: keep one.
 
 Nothing is stamped unless you ask. A struct with no `cmp` cannot be compared,
-one with no `to_str` does not interpolate, and being in `core` only means
+one with no `to_str` does not interpolate, and being in `std.core` only means
 `auto` can be named — so a type says `: ToStr<self> by auto` to print in its
 literal's shape. How a `comptime fn` is written, for a convention of your own, is
 [Compile-time functions](Compile-Time-Functions).
@@ -237,7 +360,7 @@ somebody else's hash would quietly do nothing rather than fail. `Hashed` says so
 in its own declaration:
 
 ```
-params Hashed<T> => eq with hash {
+fns Hashed<T> => eq with hash {
     fn hash(value: T) -> Long
     fn eq(a: T, b: T) -> Bool
 }
@@ -293,7 +416,8 @@ fn has<T>(s: Set<T>(?hash, ?eq), e: T) -> Bool => s, e {
 Written as a plain `Set<T>`, the parameter would ask for the `hash` of a bare
 `T`, which nothing can answer.
 
-A keyed container over a **tuple or a list** works the same way:
-`core.compare` declares `hash`, `eq` and `cmp` for them in Salvo, each taking
-its parts' own, so `Mut Set<(Int, Str)>()` is keyed by `(hash, eq)` like any
-other set.
+A keyed container over a **tuple or a list** works the same way: std declares
+`hash`, `eq` and `cmp` for them in Salvo, each taking its parts' own — `eq` and
+`cmp` beside the types (the tuples' in `std.core.basic`, `List`'s in
+`std.core.list`), the hashes in `std.core.compare` — so `Mut Set<(Int, Str)>()`
+is keyed by `(hash, eq)` like any other set.
