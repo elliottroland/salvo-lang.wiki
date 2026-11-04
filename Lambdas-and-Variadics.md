@@ -124,6 +124,45 @@ fn attempt(f: (n: Int) [Throw<Str>] -> Int, n: Int) [] -> Str => f {
 - **A function value carries no capability**, so storing or returning one is fine; what needs the effect is *calling* it. A stored effectful value called where its effects are unavailable is an error at the call.
 - `use` cannot appear in a function type: registering a handler is local to a body, so a lambda may `use` exactly when the function containing it may.
 
+### Effect variables: `[E]`
+
+Naming the effects a function value performs works when the function knows them. A function that only *calls* the value it is given, such as `map` or `drain`, does not care what they are, and naming any set would make it useless for every other. A generic written in brackets, `[E]`, is an **effect variable**: it ranges over a *set* of effects, and a call binds it to whatever the value it is handed performs.
+
+```
+fn each<T, [E]>(xs: List<T>, f: (x: T) [E] -> None) => xs, f {
+    for x in xs {
+        f(x)
+    }
+}
+
+fn main() [use] {
+    use StdConsole()
+    each(List(1, 2), (x) -> println("${x}"))   // E is [Console]
+    each(List(1, 2), (x) -> {})                // E is [], nothing is needed
+}
+```
+
+- **`each` inherits `[E]`** from `f`, as it would inherit a named effect, so its callers supply whatever `E` stands for.
+- **A call binds `E`** to what the value performs beyond the effects the parameter's type names itself: the effects a lambda's body uses, or the list a named function declares. Two parameters sharing `E` bind what either performs, and each value fits by the rule above.
+- **Inside the body `E` is opaque.** The function can pass it on, to `f` or to another function taking a variable, but cannot call a member of it, handle it with `try`, or name it in a written list that leaves it out. `[E, Console]` is a variable beside a named effect: the function performs `Console` itself and hands `E` on.
+- **Its handle is `eff[E]`.** A parameter `fx: eff[E]` is bound like a function value's effects are, and `use fx` makes the effects `E` stands for available in the body, which is how a function can hold a capability it cannot name. `eff[]` is the handle over no effects, as `()` is the tuple of no values.
+- **A variable is a set of effects, not a type of values.** `x: E` is an error, and so is a plain type parameter in an effect list: `[T]` must be declared `<[T]>` to mean one. `any E` is refused too: each effect a variable stands for keeps its own identity strength.
+- **One variable per function type.** `(x: T) [E, F] -> None` is refused, since a call could not tell which of the value's effects belong to which variable.
+- **A throw is not an effect a variable carries.** A function value that may throw cannot bind `E`; a parameter whose type lists `Throw<…>` itself takes one, and the function either catches it with `try` or passes it on in its own list. The message may be generic, `f: () [E, Throw<X>] -> None`: a lambda's throws bind `X`, and one that throws nothing binds it to `Never`.
+- **An actor's address passed as `eff[E]` becomes its instance in `E`'s pack**, so `later(counter, () -> bump(2))` works. What does not work yet is the way back: a function returning `eff[E]`, or a struct's `eff[E]` field read, where `E` holds an actor effect, is refused, since nothing turns the instance back into an address.
+- **A struct may have one too**, for a function it stores: `struct Later<[E]> { run: () [E] -> None }`. Its type names what the variable is bound to as a list, `Later<[Console]>`, `Later<[]>`, or `Later<[E]>` inside a function generic over `E`, and a function that calls the stored value declares `[E]` itself, since it has no fn-typed parameter to inherit it from:
+- **So may a `fns` group**, for what its members perform: `fns Next<It, T, [E]> { fn next(it: Mut It) [E] -> … }`. A spread names the function's own variable, `?Next<It, T, [E]>`, so the members' effects are the caller's, inherited as a fn-typed parameter's are ([Implicit parameters](Implicit-Parameters)).
+- **A trailing effect variable may be left out, and then it is `[]`**, in any list of generics: `Later` is `Later<[]>`, and `?Next<It, T>` asks for an iterator whose `next` performs nothing.
+
+```
+fn fire<[E]>(l: Later<[E]>) [E] => l {
+    let f = l.run
+    f()
+}
+```
+
+std's functions that take callbacks have an effect variable: `map`, `reduce`, `filter` over an iterator, `any`, `all`, `count`, `find_first`, `find_last`, `partition`, `remove_front_while`, `remove_back_while`, `update`, `drain`, `to_map`, `map2`, the `_by` builders written in Salvo (`list_by`, `deque_by`), and the lazy adaptors (`mapping`, `filtering`, `taking_while`, `skipping_while`), whose callbacks run as the adaptor is driven. So a callback passed to them may log, count or print. So do the ones std implements on the platform (`filter` over a list, `set_by`, `map_by`): the host takes the callback pure, and std's wrapper hands it one that passes the pack. `array_by` takes one as well. The iterator combinators share theirs with the iterator's `next` (`?Next<It, T, [E]>`), so the iterator may perform effects too: `to_list(mapping(lines, f))` drives a stream's lines through an `f` that logs.
+
 ## Variadic arguments
 
 Functions support variadic arguments. These get interpreted as an Array of the relevant type:
@@ -139,6 +178,8 @@ fn max(...ints: Int[]) -> Int? {
     return max
 }
 ```
+
+A variadic parameter takes a deduction entry like any other. Kept (the default, or `=> ints`), it lends its arguments to the call: a spread `max(...xs)` leaves `xs` usable. Consumed (`=> !rest`), it moves them in, a spread's array with them, so `List(a, ...xs)` spends `xs` just as it spends `a`. Every standard-library constructor consumes its tail, which is what lets a tail hold linear values (see "Linear types").
 
 Variadic arguments are assigned with the remainder left after the non-variadic arguments are assigned. For example, we might write the following overload for the above function:
 

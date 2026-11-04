@@ -66,12 +66,12 @@ This is how a std surface that is not implicitly visible stays cheap to use: `st
 
 Only the modules which are used in the code are transpiled to the relevant backend equivalent (modules in Rust, packages in Kotlin).
 
-Every name written in a type position must resolve to a declaration in scope — base types (structs, `type` declarations and aliases, `intrinsic type`s, effects) and qualifiers alike. A name that resolves to nothing is an error naming the name, wherever it is written: a signature, a struct field, a `let` annotation, an `of` type, a `canbe` or `with` clause, or an `is` / `when` check. The diagnostic lists the modules that would bring the name into scope, if any.
+Every name written in a type position must resolve to a declaration in scope — base types (structs, `type` declarations and aliases, `intrinsic type`s, effects) and qualifiers alike. A name that resolves to nothing is an error naming the name, wherever it is written: a signature, a struct field, a `let` annotation, an `for` type, a `canbe` or `with` clause, or an `is` / `when` check. The diagnostic lists the modules that would bring the name into scope, if any.
 
 This matters most for qualifiers, because a qualifier and a base type sit next to each other in the same syntax. `Ok Int` with no `Ok` in scope is not a type built from an unknown claim — it is a typo or a missing import, and it would otherwise fail much later and much less obviously, as a check that "can never succeed" against arms tagged with a qualifier the compiler never heard of. A name that *does* exist but in the other namespace says so, since no import can fix it:
 
 ```
-qualifier Tag of Int
+qualifier Tag for Int
 
 fn f(x: Tag) -> Int { ... }  // error: unknown type `Tag` (`Tag` is a qualifier, not a type)
 ```
@@ -160,7 +160,7 @@ member `Thing` of `namespace X` is referred to as `X.Thing`:
 namespace Environment {
     struct Id { value: Str }
     struct Name { value: Str }
-    qualifier Tag of Str
+    qualifier Tag for Str
 
     fn tag(v: Str) -> +Tag Str => !v {
         return v
@@ -298,7 +298,7 @@ Docs are **markdown**. The `//` and one following space come off; everything aft
 
 `[symbol]` in a doc comment references a name: a parameter, generic or field of the declaration being documented, or a type, qualifier, effect, handler or function declared in the program. A reference that resolves becomes a link to the declaration; one that does not is left exactly as written, so brackets in prose are safe.
 
-A line that starts with **`@name`** opens a **tag**: `@param name`, `@returns`, `@throws`, `@see`, `@todo`, `@compilerrules`, and `@whynot` (for a predicate qualifier's `qualifies`, [Qualifiers](Qualifiers)). The prose comes first. A tag's text runs over the lines below it until the next tag, a bare `//` line or the end of the block, so it can wrap as far as it needs; pressing Enter in the editor lines the next line up under the text. Hover shows each kind as a section after the prose (**Parameters**, **Returns**, …). A tag the compiler does not know, or an `@param` naming no parameter, is a warning, never an error. `@compilerrules [rule-a, rule-b]` lists the compiler rules a declaration implements, optionally followed by how they apply there; it is for whoever reads the source, so hover leaves it out.
+A line that starts with **`@name`** opens a **tag**: `@param name`, `@returns`, `@throws`, `@see`, `@todo`, `@compilerrules`, `@compilerknown`, and `@whynot` (for a predicate qualifier's `qualifies`, [Qualifiers](Qualifiers)). The prose comes first. A tag's text runs over the lines below it until the next tag, a bare `//` line or the end of the block, so it can wrap as far as it needs; pressing Enter in the editor lines the next line up under the text. Hover shows each kind as a section after the prose (**Parameters**, **Returns**, …). A tag the compiler does not know, or an `@param` naming no parameter, is a warning, never an error. `@compilerrules [rule-a, rule-b]` lists the compiler rules a declaration implements, optionally followed by how they apply there; it is for whoever reads the source, so hover leaves it out. `@compilerknown` marks a standard-library declaration the compiler refers to by name, so renaming it means changing the compiler too; hover leaves it out as well.
 
 ```
 // The words of a command line, split the way a shell splits them.

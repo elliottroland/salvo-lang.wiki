@@ -5,15 +5,16 @@ that holds a position in a sequence, and it is advanced by a `next` returning
 either an element or the end:
 
 ```
-provenance qualifier Emitted<T> of T
+provenance qualifier Emitted<T> for T
 struct Finished {}
 
-fns Next<It, T> {
-    fn next(it: Mut It) -> Emitted T | Finished => it: Mut
+fns Next<It, T, [E]> {
+    fn next(it: Mut It) [E] -> Emitted T | Finished => it: Mut
 }
 ```
 
-`Emitted` is a qualifier so the element keeps its own type, which is also what
+`E` is what advancing performs, usually nothing: an obligation or a spread
+that leaves it out means `[]`. `Emitted` is a qualifier so the element keeps its own type, which is also what
 keeps the end of a sequence of optionals distinguishable: `Emitted None |
 Finished` has two arms where `None | None` would have one. `Finished` is a
 fieldless struct because it has nothing to qualify.
@@ -29,7 +30,7 @@ own native loop.
 for x in xs { ... }             // a list: walked in place
 for c in "hi" { ... }           // its characters
 for x in iter(xs) { ... }       // the iterator an `iter` hands back
-for x in range(0, 10) { ... }   // one an `iter fn` mints
+for x in range(0, 10) { ... }   // one `range` mints
 for x in bag { ... }            // a source: `iter(bag)`, then driven
 for x in next(p) { ... }        // a step call, re-invoked each turn
 ```
@@ -58,6 +59,21 @@ The `: Next<self, (A, B)>` clause is optional. It promises the `next`, checked
 at the struct, where a misspelled one is caught (declaring the clause without
 a matching `next` is an error naming the missing signature), and it says what
 the iterator yields to a combinator that infers its element type from it.
+
+A `next` that performs effects names them in the clause, as the group's effect
+argument. std's stream lines are one:
+
+```
+linear struct Lines : Next<self, Str, [Streams]> canbe Mut { ... }
+
+fn next(p: Mut Lines) [Streams] -> Emitted Str | Finished => p: Mut { ... }
+```
+
+A `next` performing more than its clause names is an error at the struct. Every
+combinator in std drives such an iterator — `map(lines, f)`, `to_list(mapping(lines,
+f))`, `count(lines)` — and its caller supplies the effects, as it does for a
+callback's. An `iter fn` with an effect list gets that list in its struct's
+clause.
 
 ### Which `next` a `for` calls
 
@@ -191,9 +207,9 @@ having an `iter` that takes it; declaring the `Iter` group as an obligation
 states the pair and checks it at the type:
 
 ```
-fns Iter<C, It, T> => iter with next {
+fns Iter<C, It, T, [E]> => iter with next {
     fn iter(collection: C) -> Mut It
-    fn next(iterator: Mut It) -> Emitted T | Finished => iterator: Mut
+    fn next(iterator: Mut It) [E] -> Emitted T | Finished => iterator: Mut
 }
 
 struct Bag : Iter<self, BagIter, Int> {
@@ -238,16 +254,19 @@ an error, as an operator with two answers is. The loop says which: `for x in
 next(it)` drives it, and `for x in iter(it)` mints an iterator from it.
 
 std's containers are sources through their `iter` (`fn iter<T>(list: List<T>)
--> Mut ListNext<T>`, and the same for arrays, `Str`, `Set`, `Map`); each
+-> Mut ListIter<T>`, and the same for arrays, `Str`, `Set`, `Map`); each
 answers a named struct with an ordinary `next`, so nothing about container
 iteration is special-cased. The backends keep their native loop as a fast path
 for a `for` straight over a list, an array or a string — their spelling of
 `next(iter(xs))` when those are std's own `iter` and `next`. An enclosing
 `?iter` or `?next` that takes the list is called instead.
 
-std's `range` is an `iter fn range(start, end, step)` whose state is `Range`,
-and two overloads, `fn range(start: Int, end: Int) -> Mut Range` and `fn
-range(end: Int) -> Mut Range`, each delegating to it.
+std's `range(start, end, step)` mints a `RangeIter`, a struct with a `next`
+written out by hand, and two overloads, `fn range(start: Int, end: Int) -> Mut
+RangeIter` and `fn range(end: Int) -> Mut RangeIter`, each delegate to it. std
+writes every iterator that way, and names the struct an iterator-minting
+function answers after it, ending in `Iter`: `ListIter` for a list's `iter`,
+`RangeIter`, `ListReversedIter`, `MapEntriesIter`.
 
 ## Iterators over iterators: `mapping`, `taking`, …
 
@@ -270,6 +289,15 @@ for x in taking(odd_squares, 3) {   // 1, 9, 25
 ```
 
 `to_list(it)` drives an iterator to its end and answers its elements as a list. Each adaptor is an ordinary iterator struct holding its source and the source's `next`, the same thing you would write by hand.
+
+An adaptor may wrap an iterator that owes, such as a file's `Lines`, and is then an obligation itself. Drive it where it lives, then `detach` it: that ends the adaptor and hands back the source, at the position it reached, for you to read on or close:
+
+```
+let first = taking(lines, 10)
+for line in first { println(line) }
+let rest = detach(first)          // the same `Lines`, ten lines in
+close(rest)
+```
 
 ## There is no iterator *type*
 
