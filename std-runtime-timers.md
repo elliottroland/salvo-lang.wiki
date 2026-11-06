@@ -12,7 +12,7 @@ cannot import it. Programs set timers through [`std.time`](std-time), whose
 
 ```rust
 // In std.time.
-export handler DefaultTimer() for Timer {
+export handler DefaultTimer() for Ordered Timer {
     mailbox { capacity: 64 }
 
     send fn after(wait: Duration, done: Reply<Fired>) => !wait, !done {

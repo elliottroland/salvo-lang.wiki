@@ -10,7 +10,7 @@ process.
 The network enters at the **actor group**, never at the spawn. Every actor
 is spawned by the node that hosts it, on that node's own pools; what
 crosses the wire is addresses and messages, never construction. A function
-that declares `[any E]` cannot tell whether its sends go to a local actor,
+that declares a bare `[E]` cannot tell whether its sends go to a local actor,
 to an actor on another machine, or to one of a hundred spread over a
 fleet. A program touches four layers, bottom up:
 
@@ -24,10 +24,10 @@ fleet. A program touches four layers, bottom up:
 - **An actor group** ([`ActorGroup`](#effect-actorgroup)) is the set of actors of one protocol
   across those nodes. [`actor_group`](#fn-actor_group) opens it on this node, and
   `spawn H() on p in group` adds a member.
-- **A route** binds a group where a function expects one actor: after
-  `use any group`, each send goes to the member a [`RouteSelector`](#effect-routeselector) picks:
-  [`LeastLoaded`](#handler-leastloaded), [`Sharded`](#handler-sharded) by a [`Key`](#qualifier-key) argument, or [`Elected`](#handler-elected) behind a
-  [`Leader`](#effect-leader).
+- **A router** binds a group where a function expects one actor: a
+  handler of the protocol that sends each message to one member —
+  [`LeastLoaded`](#handler-leastloaded), [`Sharded`](#handler-sharded) by a key (`std.net.shard`), or [`Elected`](#handler-elected)
+  behind a [`Leader`](#effect-leader).
 
 A server and a client, each the `main` of its own process. The protocol
 is an ordinary actor effect, and `hello` is written against it alone:
@@ -39,7 +39,7 @@ actor effect Greeter {
     send fn greet(name: Str, out: Reply<Str>) => !name, !out
 }
 
-handler Greeting(who: Str) for Greeter {
+handler Greeting(who: Str) for Ordered Greeter {
     mailbox { capacity: 16 }
     send fn greet(name: Str, out: Reply<Str>) => !name, !out {
         out.send("hello ${name}, from ${who}")
@@ -47,7 +47,7 @@ handler Greeting(who: Str) for Greeter {
 }
 
 // Any greeter will do: nothing here names a node.
-fn hello(name: Str) [any Greeter] -> Str => !name {
+fn hello(name: Str) [Greeter] -> Str => !name {
     return waitfor out: Reply<Str> { greet(name, out) }
 }
 
@@ -75,8 +75,7 @@ fn client_main() [use, spawn] {
     use HostTcpTransport(NodeEndpoint { host: "10.0.0.2", port: 7000 })
     let nodes = spawn StaticNodeGroup("demo", fleet()) on pool(1)
     let greeters = actor_group<Greeter>(nodes)
-    use LeastLoaded<Greeter>(true)
-    use any greeters
+    use LeastLoaded(greeters, true)
     println(hello("ann"))                   // hello ann, from 10.0.0.1:7000
 }
 ```
@@ -134,10 +133,9 @@ more length.
 | struct | [`NodeId`](#struct-nodeid) | The identity of a node: a process, or a virtual node a process hosts. |
 | struct | [`Node`](#struct-node) | A member of a node group: a node's identity, and the endpoint it answers at. |
 | struct | [`Protocol`](#struct-protocol) | An actor protocol as a value: its name and the hash of its shape, which two nodes compare to tell whether they speak the same version of it. |
-| struct | [`RouteMember`](#struct-routemember) | One member of a group as a [`RouteSelector`](#effect-routeselector) sees it. |
-| struct | [`RouteView`](#struct-routeview) | The members a [`RouteSelector`](#effect-routeselector) chooses from: every member this node's replica of the group knows, in an order that is the same on every node (by node, then by actor). |
-| struct | [`RouteConfig`](#struct-routeconfig) | How long a route waits between asks while its selector finds no member: `first_wait` at first, doubling each time up to `max_wait`. |
-| struct | [`RoutePick`](#struct-routepick) | What [`route_pick`](#fn-route_pick) answers: the member a send goes to, and the version of the group's members the selector has now seen. |
+| struct | [`RouteMember`](#struct-routemember) | One member of a group as a router sees it. |
+| struct | [`RouteView`](#struct-routeview) | The members a router chooses from: every member this node's replica of the group knows, in an order that is the same on every node (by node, then by actor), and the `version` of the group they are at. |
+| struct | [`RouteConfig`](#struct-routeconfig) | How long a router waits between looks while it has no member to send to: `first_wait` at first, doubling each time up to `max_wait`. |
 | effect | [`Inbound`](#effect-inbound) | The receiving side of a transport: an actor that is sent each frame that arrives at an endpoint, with the endpoint it came from. |
 | effect | [`Transport`](#effect-transport) | Moves frames of bytes between endpoints: the bottom layer of the network, which the runtime uses to carry messages between nodes. |
 | effect | [`Outbound`](#effect-outbound) | The runtime's outgoing frames: the protocol of the actor that puts them on the wire. |
@@ -145,7 +143,6 @@ more length.
 | effect | [`NodeGroupWatcher`](#effect-nodegroupwatcher) | What a subscriber to a [`NodeGroup`](#effect-nodegroup) hears: a node joining, and a node leaving. |
 | effect | [`ActorGroup`](#effect-actorgroup) | The set of actors serving protocol `E` across a cluster's nodes: what a program sends to when any one of several actors will do. |
 | effect | [`ActorGroupWatcher`](#effect-actorgroupwatcher) | What a subscriber to an [`ActorGroup`](#effect-actorgroup) hears: a member joining, and a member leaving. |
-| effect | [`RouteSelector`](#effect-routeselector) | The policy that picks which member of a group takes each send, under `use any group`. |
 | effect | [`Leader`](#effect-leader) | Answers which node leads, for [`Elected`](#handler-elected): `None` while there is no leader (an election is under way). |
 | effect | [`MemNet`](#effect-memnet) | An in-memory network that many virtual nodes share, with the faults a test wants to script: the protocol of [`MemNetwork`](#handler-memnetwork). |
 | handler | [`Sending`](#handler-sending) | The runtime's outgoing side: hands each frame to the [`Transport`](#effect-transport) it was spawned with. |
@@ -153,30 +150,46 @@ more length.
 | handler | [`StaticNodeGroup`](#handler-staticnodegroup) | A [`NodeGroup`](#effect-nodegroup) over a fixed list of endpoints: every node of the cluster is known up front. |
 | handler | [`GossipNodeGroup`](#handler-gossipnodegroup) | A [`NodeGroup`](#effect-nodegroup) that starts from a few known nodes and learns the rest: for a cluster whose nodes are not all known in advance. |
 | handler | [`ActorGrouping`](#handler-actorgrouping) | The replica of an actor group that [`actor_group`](#fn-actor_group) spawns: one per node and group. |
-| handler | [`LeastLoaded`](#handler-leastloaded) | The selector that sends each message to the member with the fewest messages waiting ([`pending`](#fn-pending)), read at every send. |
-| handler | [`Sharded`](#handler-sharded) | The selector that sends each message to the member that owns its [`Key`](#qualifier-key): two sends with the same key go to the same member, in order. |
+| handler | [`LeastLoaded`](#handler-leastloaded) | The router that sends each message to the member of `group` with the fewest messages waiting ([`pending`](#fn-pending)), read at every send. |
+| handler | [`Sharded`](#handler-sharded) | The router that sends each message to the member of `group` that owns its key: two sends with the same key go to the same member, in order. |
 | handler | [`StaticLeader`](#handler-staticleader) | A [`Leader`](#effect-leader) that always answers `node`: for a test, or for a deployment whose primary node is fixed by configuration. |
-| handler | [`Elected`](#handler-elected) | The selector that sends every message to the member on the leader's node, as the [`Leader`](#effect-leader) in scope answers it. |
+| handler | [`Elected`](#handler-elected) | The router that sends every message to the member of `group` on the leader's node, as the [`Leader`](#effect-leader) in scope answers it. |
 | handler | [`HostTcpTransport`](#handler-hosttcptransport) | The transport over TCP: what each node of a real cluster uses, one node per process. |
 | handler | [`MemNetwork`](#handler-memnetwork) | The in-memory network: spawn one per test (or per in-process cluster) and give its address to each node's [`MemTransport`](#handler-memtransport). |
 | handler | [`MemTransport`](#handler-memtransport) | One node's [`Transport`](#effect-transport) over a shared [`MemNetwork`](#handler-memnetwork): `me` is the endpoint it stands for, and `net` the network. |
-| qualifier | [`Key`](#qualifier-key) | Marks the parameter of a `send fn` whose value decides which member of a group takes the message, for a selector such as [`Sharded`](#handler-sharded). |
 | fn | [`to_str`](#fn-to_str) | An endpoint as `host:port`. |
+| fn | [`Inbound.receive_frame`](#fn-inboundreceive_frame) |  |
 | fn | [`this_node`](#fn-this_node) | The node this code runs on: the node of the pool the current actor (or `main`) runs on. |
 | fn | [`new_node`](#fn-new_node) | Hosts a fresh **virtual node** in this process, and answers its id. |
 | fn | [`pool_at`](#fn-pool_at) | A pool of `size` worker threads belonging to `node`: what runs that node's actors. |
 | fn | [`credits`](#fn-credits) | How many more messages a proxy may send before it waits for room in the far mailbox; `None` for an actor on this node. |
+| fn | [`Outbound.send_frame`](#fn-outboundsend_frame) |  |
 | fn | [`connected`](#fn-connected) | Whether the current node is on the wire: whether [`connect`](#fn-connect) has run on it, directly or from a node group. |
 | fn | [`connect`](#fn-connect) | Connects the current node to the wire at endpoint `me`, over the [`Transport`](#effect-transport) in scope, and answers whether this call did it. |
+| fn | [`NodeGroup.members`](#fn-nodegroupmembers) | Answers every node this node knows of, itself excluded. |
+| fn | [`NodeGroup.subscribe`](#fn-nodegroupsubscribe) | Subscribes `w`: it first hears `joined` for every node already known, then hears of every arrival and departure. |
+| fn | [`NodeGroup.leave`](#fn-nodegroupleave) | Tells every known peer this node is leaving. |
+| fn | [`NodeGroupWatcher.joined`](#fn-nodegroupwatcherjoined) | `n` has joined, or was already known when the subscriber subscribed. |
+| fn | [`NodeGroupWatcher.left`](#fn-nodegroupwatcherleft) | `n` has gone; `why` is `"left"` when it announced it with `leave`. |
 | fn | [`peer_protocol`](#fn-peer_protocol) | A peer node's hash for the actor protocol named `protocol`; `None` for a node not met, or one that does not speak the protocol. |
 | fn | [`protocol`](#fn-protocol) | The actor protocol `E` as a value: its name, as written, and the hash of its shape. |
 | fn | [`pending`](#fn-pending) | How many messages are waiting for an actor, as seen from this node. |
 | fn | [`actor_group`](#fn-actor_group) | Opens the [`ActorGroup`](#effect-actorgroup) of protocol `E` on this node, over the node group `nodes`, and answers its replica. |
 | fn | [`join`](#fn-join) | Adds `member` to `group`; every replica of the group comes to know it. |
 | fn | [`node_of`](#fn-node_of) | The node an actor lives on: the node of the pool it was spawned on, also for a proxy of an actor on another node. |
-| fn | [`default_route_config`](#fn-default_route_config) | The default waits of a route: 1 ms at first, doubling up to 5 s. |
-| fn | [`key_hash`](#fn-key_hash) | The hash of a [`Key`](#qualifier-key) argument, computed over its wire encoding so that both backends, and every node, agree on the member a key lands on. |
-| fn | [`route_pick`](#fn-route_pick) | One pick of a route: reads the group's members, runs the selector's `changed` if they changed since version `seen`, asks its `select`, and waits while it answers `None`, as long as its `config` says. |
+| fn | [`route_view`](#fn-route_view) | The members of `group` a router chooses from now, read on the sender's thread from a copy the replica keeps: no message to the replica. |
+| fn | [`route_wait`](#fn-route_wait) | Waits while a router has no member to send to: until `group`'s members move past `view`'s version, or `wait` passes. |
+| fn | [`default_route_config`](#fn-default_route_config) | The default waits of a router: 1 ms at first, doubling up to 5 s. |
+| fn | [`key_hash`](#fn-key_hash) | The hash of `k`'s wire encoding, the same on both backends and every node: what [`Sharded`](#handler-sharded) reduces to a member, through a `key` fn `std.net.shard` stamps. |
+| fn | [`least_loaded`](#fn-least_loaded) | The member of `view` with the fewest messages waiting ([`pending`](#fn-pending)), local members first when `prefer_local` asks; `None` when there are none. |
+| fn | [`on_leader`](#fn-on_leader) | The member of `view` on the node [`Leader`](#effect-leader) answers, or `None`. |
+| fn | [`MemNet.attach`](#fn-memnetattach) | Registers `sink` as the listener at `at`, replacing any previous one, and brings a killed endpoint back. |
+| fn | [`MemNet.detach`](#fn-memnetdetach) | Drops the listener at `at`. |
+| fn | [`MemNet.route`](#fn-memnetroute) | Answers the listener a frame from `from` to `to` goes to, or `None` when `to` is partitioned from `from`, killed, or has no listener; an answered listener counts as one delivered frame. |
+| fn | [`MemNet.partition`](#fn-memnetpartition) | Severs `a` from `b`, in both directions, until `heal(a, b)`. |
+| fn | [`MemNet.heal`](#fn-memnetheal) | Undoes `partition(a, b)`. |
+| fn | [`MemNet.kill`](#fn-memnetkill) | Takes `node` off the network: its listener is dropped, and every frame to it is unreachable until something listens there again. |
+| fn | [`MemNet.delivered`](#fn-memnetdelivered) | Answers how many frames have been routed so far: what a test checks after a partition to see that nothing got through. |
 
 ## Types
 
@@ -317,7 +330,7 @@ on.
 struct RouteMember<E>
 ```
 
-One member of a group as a [`RouteSelector`](#effect-routeselector) sees it.
+One member of a group as a router sees it.
 
 Its load is not here, since it changes with every send: read it when it is
 wanted, with [`pending`](#fn-pending).
@@ -333,13 +346,19 @@ wanted, with [`pending`](#fn-pending).
 struct RouteView<E>
 ```
 
-The members a [`RouteSelector`](#effect-routeselector) chooses from: every member this node's
-replica of the group knows, in an order that is the same on every node
-(by node, then by actor).
+The members a router chooses from: every member this node's replica of
+the group knows, in an order that is the same on every node (by node,
+then by actor), and the `version` of the group they are at.
+
+The version moves whenever the members change or the group is refreshed
+(`ActorGroup.refresh`), so a router that derives something from the
+members (a leader, a ring) keeps the version it derived it at and works
+it out again when the version differs.
 
 **Fields**
 
 - `members: List<RouteMember<E>>`
+- `version: Long`
 
 ### struct RouteConfig
 
@@ -347,13 +366,13 @@ replica of the group knows, in an order that is the same on every node
 struct RouteConfig
 ```
 
-How long a route waits between asks while its selector finds no member:
+How long a router waits between looks while it has no member to send to:
 `first_wait` at first, doubling each time up to `max_wait`.
 
 A waiting send also wakes at once whenever the group's members change.
-There is no time limit: the send waits until the selector picks a member,
-which is how a send to an empty group, or to a group without a leader,
-waits for one rather than failing.
+There is no time limit: the send waits until there is a member, which is
+how a send to an empty group, or to a group without a leader, waits for
+one rather than failing.
 
 ```rust
 import std.time
@@ -368,28 +387,13 @@ fn quick() [] -> RouteConfig {
 - `first_wait: Duration`
 - `max_wait: Duration`
 
-### struct RoutePick
-
-```rust
-struct RoutePick<E>
-```
-
-What [`route_pick`](#fn-route_pick) answers: the member a send goes to, and the version of
-the group's members the selector has now seen. Used by the routes the
-compiler derives.
-
-**Fields**
-
-- `to: eff[E]`
-- `version: Long`
-
 ## Effects
 
 ### effect Inbound
 
 ```rust
 actor effect Inbound {
-    fn receive_frame(from: NodeEndpoint, frame: Bytes)
+    send fn receive_frame(from: NodeEndpoint, frame: Bytes)
 }
 ```
 
@@ -414,7 +418,7 @@ actor effect Tally {
 }
 
 // Counts the frames that arrive, and answers how many on request.
-handler Tallying() for Inbound, Tally {
+handler Tallying() for Ordered Inbound, Ordered Tally {
     mailbox { capacity: 16 }
     state {
         n: Int = 0
@@ -428,9 +432,9 @@ handler Tallying() for Inbound, Tally {
 }
 ```
 
-**Members**
+**Send members**
 
-- `fn receive_frame(from: NodeEndpoint, frame: Bytes) -> None => !from, !frame`
+- [`Inbound.receive_frame`](#fn-inboundreceive_frame)
 
 ### effect Transport
 
@@ -477,7 +481,7 @@ fn main() [use, spawn] {
     println("${lost is Ok}")                  // false: unreachable
 }
 
-handler Printing() for Inbound {
+handler Printing() for Ordered Inbound {
     mailbox { capacity: 16 }
     send fn receive_frame(from: NodeEndpoint, frame: Bytes) => !from, !frame {}
 }
@@ -494,7 +498,7 @@ handler Printing() for Inbound {
 
 ```rust
 actor effect Outbound {
-    fn send_frame(to: NodeEndpoint, frame: Bytes)
+    send fn send_frame(to: NodeEndpoint, frame: Bytes)
 }
 ```
 
@@ -508,17 +512,17 @@ the transport's call, which may wait on a socket, never runs while the
 scheduler holds its lock. [`connect`](#fn-connect) spawns the one handler, [`Sending`](#handler-sending); a
 program does not send to it.
 
-**Members**
+**Send members**
 
-- `fn send_frame(to: NodeEndpoint, frame: Bytes) -> None => !to, !frame`
+- [`Outbound.send_frame`](#fn-outboundsend_frame)
 
 ### effect NodeGroup
 
 ```rust
 actor effect NodeGroup {
-    fn members(out: Reply<List<Node>>)
-    fn subscribe(w: eff[NodeGroupWatcher])
-    fn leave()
+    send fn members(out: Reply<List<Node>>)
+    send fn subscribe(w: eff[NodeGroupWatcher])
+    send fn leave()
 }
 ```
 
@@ -540,7 +544,7 @@ actor serving [`NodeGroupWatcher`](#effect-nodegroupwatcher) to hear of each nod
 goes:
 
 ```rust
-handler Announcing() [Console] for NodeGroupWatcher {
+handler Announcing() [Console] for Ordered NodeGroupWatcher {
     mailbox { capacity: 32 }
     send fn joined(n: Node) => !n {
         println("+ ${to_str(n.at)}")
@@ -567,38 +571,38 @@ A node is seen to go when it sends `leave`: its peers drop it, and every
 proxy of an actor on it dies. A node that stops without leaving stays a
 member; noticing it is future work.
 
-**Members**
+**Send members**
 
-- `fn members(out: Reply<List<Node>>) -> None => !out` — Answers every node this node knows of, itself excluded.
-- `fn subscribe(w: eff[NodeGroupWatcher]) -> None => !w` — Subscribes `w`: it first hears `joined` for every node already known, then hears of every arrival and departure.
-- `fn leave() -> None` — Tells every known peer this node is leaving.
+- [`NodeGroup.members`](#fn-nodegroupmembers) — Answers every node this node knows of, itself excluded.
+- [`NodeGroup.subscribe`](#fn-nodegroupsubscribe) — Subscribes `w`: it first hears `joined` for every node already known, then hears of every arrival and departure.
+- [`NodeGroup.leave`](#fn-nodegroupleave) — Tells every known peer this node is leaving.
 
 ### effect NodeGroupWatcher
 
 ```rust
 actor effect NodeGroupWatcher {
-    fn joined(n: Node)
-    fn left(n: Node, why: Str)
+    send fn joined(n: Node)
+    send fn left(n: Node, why: Str)
 }
 ```
 
 What a subscriber to a [`NodeGroup`](#effect-nodegroup) hears: a node joining, and a node
 leaving.
 
-**Members**
+**Send members**
 
-- `fn joined(n: Node) -> None => !n` — `n` has joined, or was already known when the subscriber subscribed.
-- `fn left(n: Node, why: Str) -> None => !n, !why` — `n` has gone; `why` is `"left"` when it announced it with `leave`.
+- [`NodeGroupWatcher.joined`](#fn-nodegroupwatcherjoined) — `n` has joined, or was already known when the subscriber subscribed.
+- [`NodeGroupWatcher.left`](#fn-nodegroupwatcherleft) — `n` has gone; `why` is `"left"` when it announced it with `leave`.
 
 ### effect ActorGroup
 
 ```rust
 actor effect ActorGroup<E> {
-    fn join(member: eff[E])
-    fn leave(member: eff[E])
-    fn members(out: Reply<List<eff[E]>>)
-    fn subscribe(w: eff[ActorGroupWatcher<E>])
-    fn refresh()
+    send fn join(member: eff[E])
+    send fn leave(member: eff[E])
+    send fn members(out: Reply<List<eff[E]>>)
+    send fn subscribe(w: eff[ActorGroupWatcher<E>])
+    send fn refresh()
 }
 ```
 
@@ -617,11 +621,11 @@ actor already running. A member whose node leaves is withdrawn from every
 replica, and subscribers hear of it. The group's type says which protocol
 it holds, so an `ActorGroup<Ping>` only ever has `eff[Ping]` members.
 
-To send to *a* member rather than list them, bind the group with
-`use any group` under a [`RouteSelector`](#effect-routeselector).
+To send to *a* member rather than list them, bind a router over the
+group: [`LeastLoaded`](#handler-leastloaded), [`Sharded`](#handler-sharded) or [`Elected`](#handler-elected).
 
 ```rust
-handler Noticing() [Console] for ActorGroupWatcher<Ping> {
+handler Noticing() [Console] for Ordered ActorGroupWatcher<Ping> {
     mailbox { capacity: 16 }
     send fn joined(member: eff[Ping]) => !member {
         println("+ a Ping on this node: ${eq(node_of(member), this_node())}")
@@ -651,7 +655,7 @@ actor effect Ping {
     send fn ping(out: Reply<Str>) => !out
 }
 
-handler Pinging(who: Str) for Ping {
+handler Pinging(who: Str) for Ordered Ping {
     mailbox { capacity: 8 }
     send fn ping(out: Reply<Str>) => !out { out.send("pong from ${who}") }
 }
@@ -669,8 +673,8 @@ handler Pinging(who: Str) for Ping {
 
 ```rust
 actor effect ActorGroupWatcher<E> {
-    fn joined(member: eff[E])
-    fn left(member: eff[E])
+    send fn joined(member: eff[E])
+    send fn left(member: eff[E])
 }
 ```
 
@@ -681,72 +685,6 @@ member leaving.
 
 - `fn joined(member: eff[E]) -> None => !member` — `member` has joined the group, on this node or another.
 - `fn left(member: eff[E]) -> None => !member` — `member` has been withdrawn, or its node has left.
-
-### effect RouteSelector
-
-```rust
-effect RouteSelector<E> {
-    fn changed(view: RouteView<E>) -> None
-    fn select(view: RouteView<E>, key: Long?) -> eff[E]?
-    fn config() -> RouteConfig
-}
-```
-
-The policy that picks which member of a group takes each send, under
-`use any group`.
-
-`use any group` binds `any E` to a route: every send to `E` in its scope
-asks the selector in scope for a member and goes to it. The selector works
-in two phases over a [`RouteView`](#struct-routeview) of the group:
-
-- `changed` runs when the members have changed since the selector last
-  saw them, or the group was refreshed (`ActorGroup.refresh`). A selector
-  that chooses by something derived from the members (a leader, a ring, a
-  weight per member) works it out here and keeps it in its state.
-- `select` runs for every send, with the view and, when the protocol marks
-  a parameter [`Key`](#qualifier-key), the hash of that argument. It answers the member to
-  send to, or `None` when no member is eligible yet: the send then waits,
-  as `config` says, and asks again.
-
-The view is read on the sender's thread from a copy the replica keeps up
-to date, so a pick costs no message to the replica. std has three
-selectors, [`LeastLoaded`](#handler-leastloaded), [`Sharded`](#handler-sharded) and [`Elected`](#handler-elected); a selector of your own
-is a handler of this effect:
-
-```rust
-// The first member on this node, or the first of all when none is local.
-handler LocalFirst<E>(config: RouteConfig = default_route_config()) for RouteSelector<E> {
-    fn config() -> RouteConfig {
-        return copy(config)
-    }
-    fn changed(view: RouteView<E>) -> None => view {}
-    fn select(view: RouteView<E>, key: Long?) -> eff[E]? => view, key {
-        for m in view.members {
-            if m.local {
-                return copy(m.addr)
-            }
-        }
-        let first = get(view.members, 0) ?: return None
-        return copy(first.addr)
-    }
-}
-
-fn ask(pings: eff[ActorGroup<Ping>]) [use] -> Str => !pings {
-    use LocalFirst<Ping>()
-    use any pings
-    return waitfor out: Reply<Str> { ping(out) }
-}
-
-actor effect Ping {
-    send fn ping(out: Reply<Str>) => !out
-}
-```
-
-**Members**
-
-- `fn changed(view: RouteView<E>) -> None` — The members are now `view`: work out whatever the picks depend on.
-- `fn select(view: RouteView<E>, key: Long?) -> eff[E]?` — Answers the member for one send, given the hash of its `Key` argument as `key` if it has one; `None` to make the send wait.
-- `fn config() -> RouteConfig` — Answers how long a send waits between asks while `select` answers `None`.
 
 ### effect Leader
 
@@ -791,13 +729,13 @@ handler LastHost(nodes: eff[NodeGroup], me: NodeEndpoint) for Leader {
 
 ```rust
 actor effect MemNet {
-    fn attach(at: NodeEndpoint, sink: eff[Inbound])
-    fn detach(at: NodeEndpoint)
-    fn route(from: NodeEndpoint, to: NodeEndpoint, out: Reply<eff[Inbound]?>)
-    fn partition(a: NodeEndpoint, b: NodeEndpoint)
-    fn heal(a: NodeEndpoint, b: NodeEndpoint)
-    fn kill(node: NodeEndpoint)
-    fn delivered(out: Reply<Int>)
+    send fn attach(at: NodeEndpoint, sink: eff[Inbound])
+    send fn detach(at: NodeEndpoint)
+    send fn route(from: NodeEndpoint, to: NodeEndpoint, out: Reply<eff[Inbound]?>)
+    send fn partition(a: NodeEndpoint, b: NodeEndpoint)
+    send fn heal(a: NodeEndpoint, b: NodeEndpoint)
+    send fn kill(node: NodeEndpoint)
+    send fn delivered(out: Reply<Int>)
 }
 ```
 
@@ -824,7 +762,7 @@ actor effect Ping {
     send fn ping(out: Reply<Str>) => !out
 }
 
-handler Pinging(who: Str) for Ping {
+handler Pinging(who: Str) for Ordered Ping {
     mailbox { capacity: 8 }
     send fn ping(out: Reply<Str>) => !out { out.send("pong from ${who}") }
 }
@@ -834,7 +772,7 @@ actor effect Boot {
 }
 
 // Brings up a node from inside it: everything spawned here is on it.
-handler Booting(all: List<NodeEndpoint>) [Transport, spawn] for Boot {
+handler Booting(all: List<NodeEndpoint>) [Transport, spawn] for Ordered Boot {
     mailbox { capacity: 1 }
     send fn boot(done: Reply<Bool>) => !done {
         let p = pool(1)
@@ -871,15 +809,15 @@ fn main() [use, spawn] {
 }
 ```
 
-**Members**
+**Send members**
 
-- `fn attach(at: NodeEndpoint, sink: eff[Inbound]) -> None => !at, !sink` — Registers `sink` as the listener at `at`, replacing any previous one, and brings a killed endpoint back. `MemTransport.listen` sends it.
-- `fn detach(at: NodeEndpoint) -> None => !at` — Drops the listener at `at`. `MemTransport.unlisten` sends it.
-- `fn route(from: NodeEndpoint, to: NodeEndpoint, out: Reply<eff[Inbound]?>) -> None => !from, !to, !out` — Answers the listener a frame from `from` to `to` goes to, or `None` when `to` is partitioned from `from`, killed, or has no listener; an answered listener counts as one delivered frame. `MemTransport.deliver` asks it.
-- `fn partition(a: NodeEndpoint, b: NodeEndpoint) -> None => !a, !b` — Severs `a` from `b`, in both directions, until `heal(a, b)`.
-- `fn heal(a: NodeEndpoint, b: NodeEndpoint) -> None => !a, !b` — Undoes `partition(a, b)`.
-- `fn kill(node: NodeEndpoint) -> None => !node` — Takes `node` off the network: its listener is dropped, and every frame to it is unreachable until something listens there again.
-- `fn delivered(out: Reply<Int>) -> None => !out` — Answers how many frames have been routed so far: what a test checks after a partition to see that nothing got through.
+- [`MemNet.attach`](#fn-memnetattach) — Registers `sink` as the listener at `at`, replacing any previous one, and brings a killed endpoint back. `MemTransport.listen` sends it.
+- [`MemNet.detach`](#fn-memnetdetach) — Drops the listener at `at`. `MemTransport.unlisten` sends it.
+- [`MemNet.route`](#fn-memnetroute) — Answers the listener a frame from `from` to `to` goes to, or `None` when `to` is partitioned from `from`, killed, or has no listener; an answered listener counts as one delivered frame. `MemTransport.deliver` asks it.
+- [`MemNet.partition`](#fn-memnetpartition) — Severs `a` from `b`, in both directions, until `heal(a, b)`.
+- [`MemNet.heal`](#fn-memnetheal) — Undoes `partition(a, b)`.
+- [`MemNet.kill`](#fn-memnetkill) — Takes `node` off the network: its listener is dropped, and every frame to it is unreachable until something listens there again.
+- [`MemNet.delivered`](#fn-memnetdelivered) — Answers how many frames have been routed so far: what a test checks after a partition to see that nothing got through.
 
 ## Handlers
 
@@ -996,21 +934,22 @@ spawning this itself.
 ### handler LeastLoaded
 
 ```rust
-handler LeastLoaded<E>(prefer_local: Bool, config: RouteConfig) for RouteSelector<E>
+handler LeastLoaded<E>(group: eff[ActorGroup<E>], prefer_local: Bool, config: RouteConfig) for E
 ```
 
-The selector that sends each message to the member with the fewest
-messages waiting ([`pending`](#fn-pending)), read at every send.
+The router that sends each message to the member of `group` with the
+fewest messages waiting ([`pending`](#fn-pending)), read at every send.
 
+A router is a handler of the protocol it routes: `use LeastLoaded(group,
+prefer_local)` binds `E`, and each send through it goes to one member.
 With `prefer_local`, a member on this node is taken over any member on
 another, since a message within the node does not cross the wire; the
-load decides among members on the same side. With no members it answers
-`None`, so the send waits for one.
+load decides among members on the same side. With no members the send
+waits for one, as `config` says.
 
 ```rust
 fn fresh_id(seq: eff[ActorGroup<Sequencer>]) [use] -> Str => !seq {
-    use LeastLoaded<Sequencer>(true)
-    use any seq
+    use LeastLoaded(seq, true)
     return waitfor out: Reply<Str> { next(out) }
 }
 
@@ -1019,40 +958,44 @@ actor effect Sequencer {
 }
 ```
 
-`config` says how long a send waits between asks while the group is
-empty; it defaults to [`default_route_config`](#fn-default_route_config).
-
 ### handler Sharded
 
 ```rust
-handler Sharded<E>(config: RouteConfig) for RouteSelector<E>
+handler Sharded<E>(group: eff[ActorGroup<E>], config: RouteConfig, key: (Message<E>) -> Long?) for E
 ```
 
-The selector that sends each message to the member that owns its [`Key`](#qualifier-key):
-two sends with the same key go to the same member, in order.
+The router that sends each message to the member of `group` that owns
+its key: two sends with the same key go to the same member, in order. It
+claims that ([`ShardKeyOrdered`](std-core-actor#qualifier-shardkeyordered)), and not `Ordered`: two keys may reach two
+members.
 
-The member is the key's hash modulo the number of members, over a view
-whose order is the same on every node, so every node sends a key to the
-same member. When a member joins or leaves, many keys move to another
-member (there is no consistent hashing yet). A message with no `Key`
-parameter goes to the first member. With no members it answers `None`,
-so the send waits for one.
+The key is what the `key` fn in scope answers for the message; `std.net.
+shard` stamps one from a `ShardKey` mark on a send fn's parameter, and a
+message with no key goes to the first member. The member is the key's
+hash modulo the number of members, over a view whose order is the same on
+every node, so every node sends a key to the same member. When a member
+joins or leaves, many keys move to another member (there is no consistent
+hashing yet). With no members the send waits for one, as `config` says.
 
 ```rust
+import std.net.shard
+
 actor effect Inventory {
-    send fn reserve(sku: Key Str, qty: Int, out: Reply<Str>) => !sku, !out
+    send fn reserve(ShardKey sku: Str, qty: Int, out: Reply<Str>) => !sku, !out
 }
 
+fn key(m: Message<Inventory>) [] -> Long? => m by shard
+
 fn shop(stock: eff[ActorGroup<Inventory>]) [use, Console] -> None => !stock {
-    use Sharded<Inventory>()
-    use any stock
+    use Sharded(stock)
     println(waitfor out: Reply<Str> { reserve("apple", 1, out) })
     println(waitfor out: Reply<Str> { reserve("apple", 2, out) })    // the same member
 }
 ```
 
-`config` says how long a send waits between asks while the group is
-empty; it defaults to [`default_route_config`](#fn-default_route_config).
+**Parameters**
+
+- `key` — found at the use: the message's key, or `None`.
 
 ### handler StaticLeader
 
@@ -1066,17 +1009,17 @@ whose primary node is fixed by configuration.
 ### handler Elected
 
 ```rust
-handler Elected<E>(config: RouteConfig) for RouteSelector<E>
+handler Elected<E>(group: eff[ActorGroup<E>], config: RouteConfig) for E
 ```
 
-The selector that sends every message to the member on the leader's
-node, as the [`Leader`](#effect-leader) in scope answers it.
+The router that sends every message to the member of `group` on the
+leader's node, as the [`Leader`](#effect-leader) in scope answers it.
 
 It asks the leader when the group's members change (or the group is
 refreshed) and keeps the answer. While there is no leader, or the leader's
-node hosts no member of the group, it answers `None` and sends wait. When
-the leader's node leaves, its members are withdrawn, and the next pick
-asks the leader again: this is how a singleton fails over.
+node hosts no member of the group, sends wait, as `config` says. When the
+leader's node leaves, its members are withdrawn, and the next send asks
+the leader again: this is how a singleton fails over.
 
 ```rust
 import std.time
@@ -1087,16 +1030,12 @@ actor effect Sequencer {
 
 fn ids(seq: eff[ActorGroup<Sequencer>], primary: NodeId) [use, Console] -> None => !seq, !primary {
     use StaticLeader(primary)
-    use Elected<Sequencer>(config = RouteConfig { first_wait: millis(10), max_wait: seconds(1) })
-    use any seq
+    use Elected(seq, config = RouteConfig { first_wait: millis(10), max_wait: seconds(1) })
     let first = waitfor out: Reply<Str> { next(out) }
     let second = waitfor out: Reply<Str> { next(out) }
     println("${first} ${second}")                    // both from the primary's member
 }
 ```
-
-`config` says how long a send waits between asks while there is no member
-to pick; it defaults to [`default_route_config`](#fn-default_route_config).
 
 ### handler HostTcpTransport
 
@@ -1172,31 +1111,6 @@ fn main() [use, spawn] {
 }
 ```
 
-## Qualifiers
-
-### qualifier Key
-
-```rust
-provenance qualifier Key<T> for T
-```
-
-Marks the parameter of a `send fn` whose value decides which member of a
-group takes the message, for a selector such as [`Sharded`](#handler-sharded).
-
-The route hashes the argument (with [`key_hash`](#fn-key_hash)) and hands the hash to the
-selector's `select`. The mark is erased from the type, so a caller passes
-a plain value. A `send fn` may mark at most one parameter.
-
-```rust
-actor effect Inventory {
-    send fn reserve(sku: Key Str, qty: Int, out: Reply<Str>) => !sku, !out
-}
-
-fn reserve_one(sku: Str) [any Inventory] -> Str => !sku {
-    return waitfor out: Reply<Str> { reserve(sku, 1, out) }
-}
-```
-
 ## Functions
 
 ### fn to_str
@@ -1213,6 +1127,19 @@ fn to_str(e: NetError) [] -> Str
 
 A failure as one line of text: `unreachable: b:1`, or
 `wire failed to b:1: ` and the transport's reason.
+
+### fn Inbound.receive_frame
+
+```rust
+send fn receive_frame(from: NodeEndpoint, frame: Bytes) -> None => !from, !frame
+```
+
+**Message** `Inbound.ReceiveFrame`: a send of `receive_frame` as a value, the arm of `Message<Inbound>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `from: NodeEndpoint`
+- `frame: Bytes`
 
 ### fn this_node
 
@@ -1253,7 +1180,7 @@ actor effect Counter {
     send fn bump(n: Int)
 }
 
-handler Counting() for Counter {
+handler Counting() for Ordered Counter {
     mailbox { capacity: 8 }
     send fn bump(n: Int) {}
 }
@@ -1295,11 +1222,24 @@ actor effect Counter {
     send fn bump(n: Int)
 }
 
-handler Counting() for Counter {
+handler Counting() for Ordered Counter {
     mailbox { capacity: 8 }
     send fn bump(n: Int) {}
 }
 ```
+
+### fn Outbound.send_frame
+
+```rust
+send fn send_frame(to: NodeEndpoint, frame: Bytes) -> None => !to, !frame
+```
+
+**Message** `Outbound.SendFrame`: a send of `send_frame` as a value, the arm of `Message<Outbound>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `to: NodeEndpoint`
+- `frame: Bytes`
 
 ### fn connected
 
@@ -1359,6 +1299,75 @@ fn connect(me: NodeEndpoint, on: Pool) [spawn, Transport] -> Bool => !me, !on
 ```
 
 [`connect`](#fn-connect) with the two wire actors on the pool `on`.
+
+### fn NodeGroup.members
+
+```rust
+send fn members(out: Reply<List<Node>>) -> None => !out
+```
+
+Answers every node this node knows of, itself excluded.
+
+**Message** `NodeGroup.Members`: a send of `members` as a value, the arm of `Message<NodeGroup>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `out: Reply<List<Node>>`
+
+### fn NodeGroup.subscribe
+
+```rust
+send fn subscribe(w: eff[NodeGroupWatcher]) -> None => !w
+```
+
+Subscribes `w`: it first hears `joined` for every node already known,
+then hears of every arrival and departure.
+
+**Message** `NodeGroup.Subscribe`: a send of `subscribe` as a value, the arm of `Message<NodeGroup>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `w: eff[NodeGroupWatcher]`
+
+### fn NodeGroup.leave
+
+```rust
+send fn leave() -> None
+```
+
+Tells every known peer this node is leaving.
+
+**Message** `NodeGroup.Leave`: a send of `leave` as a value, the arm of `Message<NodeGroup>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+
+### fn NodeGroupWatcher.joined
+
+```rust
+send fn joined(n: Node) -> None => !n
+```
+
+`n` has joined, or was already known when the subscriber subscribed.
+
+**Message** `NodeGroupWatcher.Joined`: a send of `joined` as a value, the arm of `Message<NodeGroupWatcher>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `n: Node`
+
+### fn NodeGroupWatcher.left
+
+```rust
+send fn left(n: Node, why: Str) -> None => !n, !why
+```
+
+`n` has gone; `why` is `"left"` when it announced it with `leave`.
+
+**Message** `NodeGroupWatcher.Left`: a send of `left` as a value, the arm of `Message<NodeGroupWatcher>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `n: Node`
+- `why: Str`
 
 ### fn peer_protocol
 
@@ -1467,7 +1476,7 @@ actor effect Ping {
     send fn ping(out: Reply<Str>) => !out
 }
 
-handler Pinging() for Ping {
+handler Pinging() for Ordered Ping {
     mailbox { capacity: 8 }
     send fn ping(out: Reply<Str>) => !out { out.send("pong") }
 }
@@ -1505,7 +1514,7 @@ actor effect Ping {
     send fn ping(out: Reply<Str>) => !out
 }
 
-handler Pinging() for Ping {
+handler Pinging() for Ordered Ping {
     mailbox { capacity: 8 }
     send fn ping(out: Reply<Str>) => !out { out.send("pong") }
 }
@@ -1530,13 +1539,58 @@ actor effect Ping {
 }
 ```
 
+### fn route_view
+
+```rust
+fn route_view<E>(group: eff[ActorGroup<E>]) [] -> RouteView<E>
+```
+
+The members of `group` a router chooses from now, read on the sender's
+thread from a copy the replica keeps: no message to the replica.
+
+```rust
+fn first<E>(group: eff[ActorGroup<E>]) [] -> eff[E]? => group {
+    let view = route_view(group)
+    let m = get(view.members, 0) ?: return None
+    return copy(m.addr)
+}
+```
+
+### fn route_wait
+
+```rust
+fn route_wait<E>(group: eff[ActorGroup<E>], view: RouteView<E>, wait: Duration, config: RouteConfig) [] -> Duration => !wait
+```
+
+Waits while a router has no member to send to: until `group`'s members
+move past `view`'s version, or `wait` passes. Answers the wait for next
+time, `wait` doubled, up to `config`'s `max_wait`.
+
+A router loops on it, so a send to an empty group, or to a group with no
+leader, waits for a member rather than failing:
+
+```rust
+fn pick<E>(group: eff[ActorGroup<E>], config: RouteConfig) [] -> eff[E] => group, config {
+    let wait = copy(config.first_wait)
+    while true {
+        let view = route_view(group)
+        let m = get(view.members, 0)
+        if !(m is None) {
+            return copy(m.addr)
+        }
+        wait = route_wait(group, view, wait, config)
+    }
+    return pick(group, config)
+}
+```
+
 ### fn default_route_config
 
 ```rust
 fn default_route_config() [] -> RouteConfig
 ```
 
-The default waits of a route: 1 ms at first, doubling up to 5 s. The
+The default waits of a router: 1 ms at first, doubling up to 5 s. The
 default of the `config` parameter of [`LeastLoaded`](#handler-leastloaded), [`Sharded`](#handler-sharded) and
 [`Elected`](#handler-elected).
 
@@ -1546,25 +1600,135 @@ default of the `config` parameter of [`LeastLoaded`](#handler-leastloaded), [`Sh
 fn key_hash<T>(k: T) [] -> Long
 ```
 
-The hash of a [`Key`](#qualifier-key) argument, computed over its wire encoding so that
-both backends, and every node, agree on the member a key lands on. The
-routes the compiler derives call it; a program has no need to.
+The hash of `k`'s wire encoding, the same on both backends and every
+node: what [`Sharded`](#handler-sharded) reduces to a member, through a `key` fn
+`std.net.shard` stamps.
 
-### fn route_pick
-
-```rust
-fn route_pick<E>(group: eff[ActorGroup<E>], seen: Long) [RouteSelector<E>] -> RoutePick<E>
-```
-
-One pick of a route: reads the group's members, runs the selector's
-`changed` if they changed since version `seen`, asks its `select`, and
-waits while it answers `None`, as long as its `config` says. The routes
-the compiler derives for `use any` call it from the protocol's module; a
-program has no need to.
+### fn least_loaded
 
 ```rust
-fn route_pick<E>(group: eff[ActorGroup<E>], seen: Long, key: Long) [RouteSelector<E>] -> RoutePick<E>
+fn least_loaded<E>(view: RouteView<E>, prefer_local: Bool) [] -> eff[E]?
 ```
 
-[`route_pick`](#fn-route_pick) for a send with a [`Key`](#qualifier-key) argument, whose hash is `key`.
+The member of `view` with the fewest messages waiting ([`pending`](#fn-pending)), local
+members first when `prefer_local` asks; `None` when there are none. What
+[`LeastLoaded`](#handler-leastloaded) picks.
+
+### fn on_leader
+
+```rust
+fn on_leader<E>(view: RouteView<E>) [Leader] -> eff[E]?
+```
+
+The member of `view` on the node [`Leader`](#effect-leader) answers, or `None`. What
+[`Elected`](#handler-elected) picks.
+
+### fn MemNet.attach
+
+```rust
+send fn attach(at: NodeEndpoint, sink: eff[Inbound]) -> None => !at, !sink
+```
+
+Registers `sink` as the listener at `at`, replacing any previous one,
+and brings a killed endpoint back. `MemTransport.listen` sends it.
+
+**Message** `MemNet.Attach`: a send of `attach` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `at: NodeEndpoint`
+- `sink: eff[Inbound]`
+
+### fn MemNet.detach
+
+```rust
+send fn detach(at: NodeEndpoint) -> None => !at
+```
+
+Drops the listener at `at`. `MemTransport.unlisten` sends it.
+
+**Message** `MemNet.Detach`: a send of `detach` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `at: NodeEndpoint`
+
+### fn MemNet.route
+
+```rust
+send fn route(from: NodeEndpoint, to: NodeEndpoint, out: Reply<eff[Inbound]?>) -> None => !from, !to, !out
+```
+
+Answers the listener a frame from `from` to `to` goes to, or `None`
+when `to` is partitioned from `from`, killed, or has no listener; an
+answered listener counts as one delivered frame. `MemTransport.deliver`
+asks it.
+
+**Message** `MemNet.Route`: a send of `route` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `from: NodeEndpoint`
+- `to: NodeEndpoint`
+- `out: Reply<eff[Inbound]?>`
+
+### fn MemNet.partition
+
+```rust
+send fn partition(a: NodeEndpoint, b: NodeEndpoint) -> None => !a, !b
+```
+
+Severs `a` from `b`, in both directions, until `heal(a, b)`.
+
+**Message** `MemNet.Partition`: a send of `partition` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `a: NodeEndpoint`
+- `b: NodeEndpoint`
+
+### fn MemNet.heal
+
+```rust
+send fn heal(a: NodeEndpoint, b: NodeEndpoint) -> None => !a, !b
+```
+
+Undoes `partition(a, b)`.
+
+**Message** `MemNet.Heal`: a send of `heal` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `a: NodeEndpoint`
+- `b: NodeEndpoint`
+
+### fn MemNet.kill
+
+```rust
+send fn kill(node: NodeEndpoint) -> None => !node
+```
+
+Takes `node` off the network: its listener is dropped, and every frame
+to it is unreachable until something listens there again.
+
+**Message** `MemNet.Kill`: a send of `kill` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `node: NodeEndpoint`
+
+### fn MemNet.delivered
+
+```rust
+send fn delivered(out: Reply<Int>) -> None => !out
+```
+
+Answers how many frames have been routed so far: what a test checks
+after a partition to see that nothing got through.
+
+**Message** `MemNet.Delivered`: a send of `delivered` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `out: Reply<Int>`
 

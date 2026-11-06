@@ -444,30 +444,30 @@ struct Header { len: Int }   // Wire.Header
 struct Body { bytes: Bytes } // Wire.Body
 ```
 
-### Dot-names: the inline form
+### A namespace beside a struct
 
-A struct, qualifier or `type` can also be written with a *dot-name* `Ns.Name`
-directly, without a `namespace` block, where `Ns` is a struct or defined
-`type` in the same file. This is the older spelling of the same idea, handy
-for a one-off wrapper or an enum's cases:
+A namespace may share its name with a struct too, so the wrapper types of a
+value live under the value's own name. The struct may be generic; the
+namespace's members are separate declarations and cannot see its type
+parameters:
 
 ```rust
-struct Environment { id: Environment.Id }
-struct Environment.Id { value: Str }
+struct Environment { id: Environment.Id, name: Environment.Name }
 
-type StorageClass = StorageClass.Standard | StorageClass.Glacier
-struct StorageClass.Standard {}
-struct StorageClass.Glacier {}
+namespace Environment {
+    struct Id { value: Str }
+    struct Name { value: Str }
+}
 ```
 
-A few rules apply to both forms:
+A `namespace` block is the only way to write a dotted name: `struct
+Environment.Id { … }` is a syntax error. A declaration's own name is always
+one segment, and the namespace around it supplies the rest.
 
-* The namespace must be a `namespace` block, or (for the inline form) a struct
-  or defined `type` **in the same file** that is not generic. (An `intrinsic
-  type` has no body, so it cannot be one.)
-* Nothing else visible in the file may be called `NsName`, the concatenation.
-  The Rust backend renders `Environment.Id` as `EnvironmentId`, so that
-  spelling has to stay free.
+**Nothing else visible may be called `NsName`**, the concatenation. The Rust
+backend renders `Environment.Id` as `EnvironmentId`, so that spelling has to
+stay free; declaring or importing an `EnvironmentId` beside `Environment.Id`
+is an error.
 
 ### Importing a namespace
 
@@ -475,7 +475,8 @@ Import a single member, the whole namespace, or alias it:
 
 ```rust
 import env.types.Environment.Id   // just the member
-import env.types.Environment      // the whole namespace: Environment.Id, .Name, .tag …
+import env.types.Environment      // the whole namespace: Environment.Id, .Name, .tag …,
+                                  // and a struct or type named Environment with it
 import env.types.Environment as Env   // aliased: Env.Id, Env.Name …
 ```
 
@@ -591,6 +592,47 @@ import std.core.list.size
 // A closed figure.
 struct Shape { ... }
 ```
+
+### Examples are checked
+
+A fenced block in a doc comment is an **example**, and the compiler checks
+it with the program, the way Rust's doctests are compiled. `salvo analyze`
+and the language server report what one gets wrong, as a warning at the
+comment line it is written on; hover and go-to-definition work inside it as
+in any code; `salvo docs` prints the warnings of the examples it publishes.
+`salvo build`, `run` and `test` never look at them.
+
+````rust
+// The area of a square.
+//
+// ```
+// let a = area(Square { side: 3 })    // 9
+// println("${a}")
+// ```
+export fn area(s: Square) -> Int {
+    return s.side * s.side
+}
+````
+
+* **What an example is.** A block of statements is the body of a function
+  that may print, `fn example() [use, Console] { … }`, with any `import`
+  lines at its top kept above that function. A block with a declaration at
+  its left edge (a `fn`, a `struct`, an `effect` …) is a file of its own, as
+  written, and one with a `test` block is checked as a test.
+* **What it sees.** Its own imports, `std.core`, and the module it
+  documents. An example in the module's docs or on an exported declaration
+  sees what a reader of the module can use, the exported names; one on a
+  private declaration sees the module's private names too. Either way it is
+  separate code: what it declares never becomes part of the module, and a
+  name it declares that the module already has is a collision.
+* **Opting out.** ```` ```no-check ```` is Salvo that is not checked, for an
+  example that cannot stand alone (it needs two files, or a module no program
+  may import). Any other language (```` ```text ````, ```` ```toml ````) is
+  not Salvo and is never checked. An example is a block in a *doc comment*:
+  one in a comment that documents nothing is not checked.
+* **What is reported.** An example's errors, as warnings saying "in a doc
+  example: …". Its own warnings are not: an example often binds a value
+  only to show it.
 
 ### In the editor
 

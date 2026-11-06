@@ -27,11 +27,13 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`addr_of`](std-runtime#fn-addr_of) | function | [`std.runtime`](std-runtime) | The address at `index` in the actor table, as an `eff[E]`. |
 | [`adopt`](std-runtime-routing#fn-adopt) | function | [`std.runtime.routing`](std-runtime-routing) | Records that `pool` belongs to the calling thread's node. |
 | [`after_nanos`](std-runtime-timers#fn-after_nanos) | function | [`std.runtime.timers`](std-runtime-timers) | Answers a reply with a `Fired` once at least a delay has passed on the monotonic clock. |
+| [`all`](std-core-comptime#fn-all) | function | [`std.core.comptime`](std-core-comptime) | Whether `test` answers true for every element of `xs`; true for an empty list. |
 | [`all`](std-core-list#fn-all) | function | [`std.core.list`](std-core-list) | Whether a predicate accepts every element; `true` for an empty list. |
 | [`AlreadyExists`](std-fs#struct-alreadyexists) | struct | [`std.fs`](std-fs) | Something exists at the path where the operation needed nothing to be. |
 | [`answer`](std-runtime#fn-answer) | function | [`std.runtime`](std-runtime) | Answers `t` with `value`, spending it: what sending to a reply comes down to. |
 | [`answer_remote`](std-runtime-routing#fn-answer_remote) | function | [`std.runtime.routing`](std-runtime-routing) | Answers a reply minted on another node with `payload`, the answer already encoded: an answer frame back to the node in `t`. |
 | [`Any`](std-core-basic#type-any) | type | [`std.core.basic`](std-core-basic) | The top type: every value is an `Any`. |
+| [`any`](std-core-comptime#fn-any) | function | [`std.core.comptime`](std-core-comptime) | Whether `test` answers true for some element of `xs`; false for an empty list. |
 | [`any`](std-core-list#fn-any) | function | [`std.core.list`](std-core-list) | Whether a predicate accepts some element; `false` for an empty list. |
 | [`append`](std-core-bytes#fn-append) | function | [`std.core.bytes`](std-core-bytes) | Appends every byte of `more` to the end of `data`. |
 | [`append`](std-core-list#fn-append) | function | [`std.core.list`](std-core-list) | Moves every element of an array onto the end of a list, in order, spending the array. |
@@ -117,6 +119,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`copy`](std-core-basic#fn-copy) | function | [`std.core.basic`](std-core-basic) | Duplicates a value. |
 | [`copy_file`](std-fs#fn-copy_file) | function | [`std.fs`](std-fs) | Copies the file at `from` to `to`, creating `to` or replacing what is there, and answers how many bytes it copied. |
 | [`copy_stream`](std-stream#fn-copy_stream) | function | [`std.stream`](std-stream) | Copies everything left in one stream into another, answering how many bytes moved. |
+| [`count`](std-core-comptime#fn-count) | function | [`std.core.comptime`](std-core-comptime) | How many elements of `xs` `keep` answers true for: `size(filter(xs, keep))`. |
 | [`count`](std-core-list#fn-count) | function | [`std.core.list`](std-core-list) | How many elements a predicate accepts. |
 | [`count`](std-core-seq#fn-count) | function | [`std.core.seq`](std-core-seq) | Drives an iterator to its end and answers how many elements it had. |
 | [`credit_back`](std-runtime-routing#fn-credit_back) | function | [`std.runtime.routing`](std-runtime-routing) | Grants node `from` one credit back for the actor at `addr`: the scheduler's call when a message that came from `from` leaves the actor's mailbox. |
@@ -131,7 +134,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`decode`](std-codec#fn-decode) | function | [`std.codec`](std-codec) | Decodes a value from its canonical wire form, or answers `None` when the bytes are not a well-formed encoding of `T`. |
 | [`decode`](std-runtime-streams#fn-decode) | function | [`std.runtime.streams`](std-runtime-streams) | Decodes bytes as UTF-8, strictly: `None` when they are not valid, which also records the failure on the entry, so later reads end and the close reports it. |
 | [`Dedicated`](std-core-actor#qualifier-dedicated) | qualifier | [`std.core.actor`](std-core-actor) | A pool of exactly one thread, made by [`thread`](std-core-actor#fn-thread) for one spawn. |
-| [`default_route_config`](std-net#fn-default_route_config) | function | [`std.net`](std-net) | The default waits of a route: 1 ms at first, doubling up to 5 s. |
+| [`default_route_config`](std-net#fn-default_route_config) | function | [`std.net`](std-net) | The default waits of a router: 1 ms at first, doubling up to 5 s. |
 | [`DefaultClock`](std-time#handler-defaultclock) | handler | [`std.time`](std-time) | The machine's wall clock. |
 | [`DefaultFs`](std-fs-host#handler-defaultfs) | handler | [`std.fs.host`](std-fs-host) | The machine's filesystem, as `Fs`: what a program binds, with `use DefaultFs()`, to read and write real files. |
 | [`DefaultRandom`](std-random#handler-defaultrandom) | handler | [`std.random`](std-random) | The default generator, the runtime's own: `use DefaultRandom()`. |
@@ -165,7 +168,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | Name | Kind | Module | Summary |
 |---|---|---|---|
 | [`elapsed`](std-time#fn-elapsed) | function | [`std.time`](std-time) | How long ago `since` was on the monotonic clock: `between(since, tick())`, the shape almost every measurement takes. |
-| [`Elected`](std-net#handler-elected) | handler | [`std.net`](std-net) | The selector that sends every message to the member on the leader's node, as the [`Leader`](std-net#effect-leader) in scope answers it. |
+| [`Elected`](std-net#handler-elected) | handler | [`std.net`](std-net) | The router that sends every message to the member of `group` on the leader's node, as the [`Leader`](std-net#effect-leader) in scope answers it. |
 | [`Emitted`](std-core-iterator#qualifier-emitted) | qualifier | [`std.core.iterator`](std-core-iterator) | The element arm of a `next` result: `Emitted T` is the element itself, tagged so that it cannot be confused with the end. |
 | [`emitted`](std-core-iterator#fn-emitted) | function | [`std.core.iterator`](std-core-iterator) | Tags a value as the element a `next` answers. |
 | [`encode`](std-codec#fn-encode) | function | [`std.codec`](std-codec) | Encodes a value in the canonical wire form. |
@@ -219,10 +222,12 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`Fault`](std-core-actor#struct-fault) | struct | [`std.core.actor`](std-core-actor) | Why a task, or an actor nobody watched, died: what a pool's fault sink receives. |
 | [`Fault`](std-runtime-streams#struct-fault) | struct | [`std.runtime.streams`](std-runtime-streams) | A failure recorded against a stream: bytes that were not valid UTF-8, or an error the host reported. |
 | [`Faults`](std-core-actor#effect-faults) | effect | [`std.core.actor`](std-core-actor) | The protocol a pool's fault sink serves: spawn a handler of it and pass its address to [`pool`](std-core-actor#fn-pool), and every uncaught fault on that pool arrives as a `faulted` message. |
+| [`Faults.faulted`](std-core-actor#fn-faultsfaulted) | function | [`std.core.actor`](std-core-actor) | One uncaught fault on the pool. |
 | [`Field`](std-core-comptime#struct-field) | struct | [`std.core.comptime`](std-core-comptime) | One field of a [`Struct`](std-core-comptime#struct-struct), as `[for field in T.fields]` binds it. |
 | [`file_name`](std-fs-path#fn-file_name) | function | [`std.fs.path`](std-fs-path) | The last segment of `p`, or `None` for `/` and the empty path. |
 | [`FileInfo`](std-fs#struct-fileinfo) | struct | [`std.fs`](std-fs) | What `metadata` reports about a path: its `size` in bytes, and `is_dir`, whether it is a directory. |
 | [`fill_from`](std-stream#fn-fill_from) | function | [`std.stream`](std-stream) | Appends everything left in a stream to a buffer, answering how many bytes that was. |
+| [`filter`](std-core-comptime#fn-filter) | function | [`std.core.comptime`](std-core-comptime) | The elements of `xs` for which `keep` answers true, in order. |
 | [`filter`](std-core-seq#fn-filter) | function | [`std.core.seq`](std-core-seq) | The elements of an iterator that a predicate accepts, in order. |
 | [`filter_to`](std-core-seq#fn-filter_to) | function | [`std.core.seq`](std-core-seq) | Adds a **copy** of each element of an iterator that a predicate accepts to a collection you provide, which it hands back. |
 | [`Filtering`](std-core-seq#struct-filtering) | struct | [`std.core.seq`](std-core-seq) | The iterator [`filtering`](std-core-seq#fn-filtering) answers: the elements of its source that a predicate accepts. |
@@ -240,6 +245,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`flush`](std-runtime-routing#fn-flush) | function | [`std.runtime.routing`](std-runtime-routing) | Sends every staged frame through its node's outbound hook. |
 | [`flush`](std-runtime-streams#fn-flush) | function | [`std.runtime.streams`](std-runtime-streams) | Flushes the host stream and answers the recorded failure, if any: the flush's own, or one an earlier write recorded. |
 | [`FnType`](std-core-comptime#struct-fntype) | struct | [`std.core.comptime`](std-core-comptime) | A function type. |
+| [`forward`](std-core-actor#fn-forward) | function | [`std.core.actor`](std-core-actor) | Sends message `m` on to `to`, as if its member had been called there: `forward(to, m)` for an `Inventory.Reserve` is `to.reserve(m.sku, m.qty, m.out)`. |
 | [`Found`](std-args#struct-found) | struct | [`std.args`](std-args) | What a scan of a command line against a [`Spec`](std-args#struct-spec) found: the values by field, the errors, and whether help was asked for. |
 | [`Found`](std-runtime-routing#struct-found) | struct | [`std.runtime.routing`](std-runtime-routing) | What looking up an identity found: the index `idx` of the actor or proxy that stands for it. |
 | [`fresh_handle`](std-runtime-streams#fn-fresh_handle) | function | [`std.runtime.streams`](std-runtime-streams) | A handle for a new stream, unique in the process. |
@@ -259,6 +265,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`get`](std-core-array#fn-get) | function | [`std.core.array`](std-core-array) | The element at `index`, or `None` when the index is out of range (negative, or not less than the size). |
 | [`get`](std-core-buffer#fn-get) | function | [`std.core.buffer`](std-core-buffer) | The value in a slot, or `None` when the index is out of range at either end. |
 | [`get`](std-core-bytes#fn-get) | function | [`std.core.bytes`](std-core-bytes) | The byte at `index`, or `None` when `index` is outside the buffer. |
+| [`get`](std-core-comptime#fn-get) | function | [`std.core.comptime`](std-core-comptime) | The element of `xs` at index `i`, from zero, or `None` past its end. |
 | [`get`](std-core-deque#fn-get) | function | [`std.core.deque`](std-core-deque) | The element at an index from the front, borrowed, or `None` when the index is out of range. |
 | [`get`](std-core-list#fn-get) | function | [`std.core.list`](std-core-list) | The element at an index, or `None` when the index is out of range. |
 | [`get`](std-core-map#fn-get) | function | [`std.core.map`](std-core-map) | The value stored under a key, or `None` when the key is absent. |
@@ -302,6 +309,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`ignore`](std-core-checked#fn-ignore) | function | [`std.core.checked`](std-core-checked) | Discards a checked value without reading it: the explicit "I know, and I do not care". |
 | [`import_addr`](std-runtime-routing#fn-import_addr) | function | [`std.runtime.routing`](std-runtime-routing) | The local index for an address decoded off the wire, as identity (`node`, `actor`, `bits`). |
 | [`Inbound`](std-net#effect-inbound) | effect | [`std.net`](std-net) | The receiving side of a transport: an actor that is sent each frame that arrives at an endpoint, with the endpoint it came from. |
+| [`Inbound.receive_frame`](std-net#fn-inboundreceive_frame) | function | [`std.net`](std-net) |  |
 | [`index_of`](std-core-bytes#fn-index_of) | function | [`std.core.bytes`](std-core-bytes) | The index of the first occurrence of `byte` in `data`, or `None` when it does not occur. |
 | [`index_of`](std-core-list#fn-index_of) | function | [`std.core.list`](std-core-list) | The index of the first element equal to a value, or `None`. |
 | [`index_of`](std-core-string#fn-index_of) | function | [`std.core.string`](std-core-string) | The index of the first occurrence of `needle` in `str`, or `None` when it does not occur. |
@@ -345,8 +353,8 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 
 | Name | Kind | Module | Summary |
 |---|---|---|---|
-| [`Key`](std-net#qualifier-key) | qualifier | [`std.net`](std-net) | Marks the parameter of a `send fn` whose value decides which member of a group takes the message, for a selector such as [`Sharded`](std-net#handler-sharded). |
-| [`key_hash`](std-net#fn-key_hash) | function | [`std.net`](std-net) | The hash of a [`Key`](std-net#qualifier-key) argument, computed over its wire encoding so that both backends, and every node, agree on the member a key lands on. |
+| [`key`](std-net-shard#fn-key) | function | [`std.net.shard`](std-net-shard) | The key of message `m`: the hash of its member's [`ShardKey`](std-net-shard#qualifier-shardkey) argument, or `None` when the member marks none. |
+| [`key_hash`](std-net#fn-key_hash) | function | [`std.net`](std-net) | The hash of `k`'s wire encoding, the same on both backends and every node: what [`Sharded`](std-net#handler-sharded) reduces to a member, through a `key` fn `std.net.shard` stamps. |
 | [`KeyOf`](std-core-map#qualifier-keyof) | qualifier | [`std.core.map`](std-core-map) | The claim that a key is present in one particular map. |
 | [`keys`](std-core-map#fn-keys) | function | [`std.core.map`](std-core-map) | The keys, in insertion order, as a new list. |
 | [`keys`](std-core-sorted#fn-keys) | function | [`std.core.sorted`](std-core-sorted) | The keys of the map as a new list, in order. |
@@ -363,7 +371,8 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`last_index_of`](std-core-string#fn-last_index_of) | function | [`std.core.string`](std-core-string) | The index of the last occurrence of `needle` in `str`, or `None` when it does not occur. |
 | [`last_key`](std-core-sorted#fn-last_key) | function | [`std.core.sorted`](std-core-sorted) | The last key in the map's order, the largest, or `None` when the map is empty. |
 | [`Leader`](std-net#effect-leader) | effect | [`std.net`](std-net) | Answers which node leads, for [`Elected`](std-net#handler-elected): `None` while there is no leader (an election is under way). |
-| [`LeastLoaded`](std-net#handler-leastloaded) | handler | [`std.net`](std-net) | The selector that sends each message to the member with the fewest messages waiting ([`pending`](std-net#fn-pending)), read at every send. |
+| [`least_loaded`](std-net#fn-least_loaded) | function | [`std.net`](std-net) | The member of `view` with the fewest messages waiting ([`pending`](std-net#fn-pending)), local members first when `prefer_local` asks; `None` when there are none. |
+| [`LeastLoaded`](std-net#handler-leastloaded) | handler | [`std.net`](std-net) | The router that sends each message to the member of `group` with the fewest messages waiting ([`pending`](std-net#fn-pending)), read at every send. |
 | [`lex`](std-args-lex#fn-lex) | function | [`std.args.lex`](std-args-lex) | The tokens of a command line, one per argument, in order. |
 | [`Lines`](std-stream#struct-lines) | struct | [`std.stream`](std-stream) | An iterator over a stream's lines, as [`lines`](std-stream#fn-lines) answers. |
 | [`lines`](std-core-string#fn-lines) | function | [`std.core.string`](std-core-string) | The lines of `str`, without their line endings. |
@@ -408,8 +417,16 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`max`](std-core-sorted#fn-max) | function | [`std.core.sorted`](std-core-sorted) | The last element in the set's order, the largest, or `None` when the set is empty. |
 | [`MemFs`](std-fs-mem#handler-memfs) | handler | [`std.fs.mem`](std-fs-mem) | A filesystem in memory, providing `Fs` and `Streams` together: what a test binds, with `use MemFs()`, instead of the machine's filesystem. |
 | [`MemNet`](std-net#effect-memnet) | effect | [`std.net`](std-net) | An in-memory network that many virtual nodes share, with the faults a test wants to script: the protocol of [`MemNetwork`](std-net#handler-memnetwork). |
+| [`MemNet.attach`](std-net#fn-memnetattach) | function | [`std.net`](std-net) | Registers `sink` as the listener at `at`, replacing any previous one, and brings a killed endpoint back. |
+| [`MemNet.delivered`](std-net#fn-memnetdelivered) | function | [`std.net`](std-net) | Answers how many frames have been routed so far: what a test checks after a partition to see that nothing got through. |
+| [`MemNet.detach`](std-net#fn-memnetdetach) | function | [`std.net`](std-net) | Drops the listener at `at`. |
+| [`MemNet.heal`](std-net#fn-memnetheal) | function | [`std.net`](std-net) | Undoes `partition(a, b)`. |
+| [`MemNet.kill`](std-net#fn-memnetkill) | function | [`std.net`](std-net) | Takes `node` off the network: its listener is dropped, and every frame to it is unreachable until something listens there again. |
+| [`MemNet.partition`](std-net#fn-memnetpartition) | function | [`std.net`](std-net) | Severs `a` from `b`, in both directions, until `heal(a, b)`. |
+| [`MemNet.route`](std-net#fn-memnetroute) | function | [`std.net`](std-net) | Answers the listener a frame from `from` to `to` goes to, or `None` when `to` is partitioned from `from`, killed, or has no listener; an answered listener counts as one delivered frame. |
 | [`MemNetwork`](std-net#handler-memnetwork) | handler | [`std.net`](std-net) | The in-memory network: spawn one per test (or per in-process cluster) and give its address to each node's [`MemTransport`](std-net#handler-memtransport). |
 | [`MemTransport`](std-net#handler-memtransport) | handler | [`std.net`](std-net) | One node's [`Transport`](std-net#effect-transport) over a shared [`MemNetwork`](std-net#handler-memnetwork): `me` is the endpoint it stands for, and `net` the network. |
+| [`Message`](std-core-actor#type-message) | type | [`std.core.actor`](std-core-actor) | One message of the actor effect `E`, as a value: a union with one arm per `send fn` of `E`, each arm a struct of the member's parameters. |
 | [`message`](std-args#fn-message) | function | [`std.args`](std-args) | An error as one line, in the user's terms, without the `error: ` prefix [`args_or_exit`](std-args#fn-args_or_exit) puts in front of it. |
 | [`micros`](std-time#fn-micros) | function | [`std.time`](std-time) | A span of `n` microseconds. |
 | [`millis`](std-time#fn-millis) | function | [`std.time`](std-time) | A span of `n` milliseconds. |
@@ -463,7 +480,12 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`node_of`](std-net#fn-node_of) | function | [`std.net`](std-net) | The node an actor lives on: the node of the pool it was spawned on, also for a proxy of an actor on another node. |
 | [`NodeEndpoint`](std-net#struct-nodeendpoint) | struct | [`std.net`](std-net) | An address a transport can reach: a host and a port. |
 | [`NodeGroup`](std-net#effect-nodegroup) | effect | [`std.net`](std-net) | The membership of **machines**: which nodes are in the cluster, as this node knows it. |
+| [`NodeGroup.leave`](std-net#fn-nodegroupleave) | function | [`std.net`](std-net) | Tells every known peer this node is leaving. |
+| [`NodeGroup.members`](std-net#fn-nodegroupmembers) | function | [`std.net`](std-net) | Answers every node this node knows of, itself excluded. |
+| [`NodeGroup.subscribe`](std-net#fn-nodegroupsubscribe) | function | [`std.net`](std-net) | Subscribes `w`: it first hears `joined` for every node already known, then hears of every arrival and departure. |
 | [`NodeGroupWatcher`](std-net#effect-nodegroupwatcher) | effect | [`std.net`](std-net) | What a subscriber to a [`NodeGroup`](std-net#effect-nodegroup) hears: a node joining, and a node leaving. |
+| [`NodeGroupWatcher.joined`](std-net#fn-nodegroupwatcherjoined) | function | [`std.net`](std-net) | `n` has joined, or was already known when the subscriber subscribed. |
+| [`NodeGroupWatcher.left`](std-net#fn-nodegroupwatcherleft) | function | [`std.net`](std-net) | `n` has gone; `why` is `"left"` when it announced it with `leave`. |
 | [`NodeId`](std-net#struct-nodeid) | struct | [`std.net`](std-net) | The identity of a node: a process, or a virtual node a process hosts. |
 | [`NonEmpty`](std-core-nonempty#qualifier-nonempty) | qualifier | [`std.core.nonempty`](std-core-nonempty) | The claim that a value holds at least one element: `size(value) > 0`. |
 | [`NotADirectory`](std-fs#struct-notadirectory) | struct | [`std.fs`](std-fs) | A part of the path that had to be a directory is not one, such as a file passed to `list_dir`. |
@@ -482,14 +504,17 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`on_clock`](std-runtime#fn-on_clock) | function | [`std.runtime`](std-runtime) | Answers `t` once nothing can run: how the timer service moves virtual time to its next deadline. |
 | [`on_idle`](std-core-actor#fn-on_idle) | function | [`std.core.actor`](std-core-actor) | Asks to be told when the program runs out of work: once nothing anywhere can run, an [`Idle`](std-core-actor#struct-idle) is sent to `notify` counting what is still owed on `p`. |
 | [`on_idle`](std-runtime#fn-on_idle) | function | [`std.runtime`](std-runtime) | Answers `t` with an [`Idle`](std-core-actor#struct-idle) the moment nothing anywhere can run, counting what `pool` is still owed. |
+| [`on_leader`](std-net#fn-on_leader) | function | [`std.net`](std-net) | The member of `view` on the node [`Leader`](std-net#effect-leader) answers, or `None`. |
 | [`Opaque`](std-core-comptime#type-opaque) | type | [`std.core.comptime`](std-core-comptime) | The two kinds a comptime fn cannot look inside, for when it does not care which: `is Opaque` matches a [`Basic`](std-core-comptime#struct-basic) or a [`Generic`](std-core-comptime#struct-generic). |
 | [`open_chunks`](std-fs#fn-open_chunks) | function | [`std.fs`](std-fs) | Opens a file as an iterator over its bytes, in chunks of up to `size` bytes each. |
 | [`open_lines`](std-fs#fn-open_lines) | function | [`std.fs`](std-fs) | Opens a file as an iterator over its lines, read as the loop asks for them. |
 | [`OptSpec`](std-args#struct-optspec) | struct | [`std.args`](std-args) | One option of a command, as the derive describes it: an option field of the command's own or of one of its groups. |
+| [`Ordered`](std-core-actor#qualifier-ordered) | qualifier | [`std.core.actor`](std-core-actor) | A claim that a binding of an effect is one instance taking sends in the order they were made, with one state behind them: what a single actor gives, and what a router over a group does not. |
 | [`Ordered`](std-core-compare#fns-ordered) | function group | [`std.core.compare`](std-core-compare) | The ordering capability: a `cmp` answering the sign of `a` against `b`. |
 | [`Other`](std-core-other#qualifier-other) | qualifier | [`std.core.other`](std-core-other) | A value outside the listed literals of a union: `Other Str` in `"A" \| "B" \| Other Str`. |
 | [`other`](std-core-other#fn-other) | function | [`std.core.other`](std-core-other) | Tags a value as the open arm of a literal union: a value the union does not list, such as a code a service added after this program was written. |
 | [`Outbound`](std-net#effect-outbound) | effect | [`std.net`](std-net) | The runtime's outgoing frames: the protocol of the actor that puts them on the wire. |
+| [`Outbound.send_frame`](std-net#fn-outboundsend_frame) | function | [`std.net`](std-net) |  |
 | [`outbound_bound`](std-runtime-routing#fn-outbound_bound) | function | [`std.runtime.routing`](std-runtime-routing) | Records that the current node's outbound hook is bound, so its frames can leave. |
 | [`OutEntry`](std-runtime-streams#struct-outentry) | struct | [`std.runtime.streams`](std-runtime-streams) | A writable stream in the table. |
 | [`OutStream`](std-stream#struct-outstream) | struct | [`std.stream`](std-stream) | A stream open for writing. |
@@ -605,12 +630,11 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`reversed`](std-core-deque#fn-reversed) | function | [`std.core.deque`](std-core-deque) | Walks a deque back to front, borrowing it. |
 | [`reversed`](std-core-list#fn-reversed) | function | [`std.core.list`](std-core-list) | Walks a list back to front, borrowing it. |
 | [`route`](std-runtime-routing#fn-route) | function | [`std.runtime.routing`](std-runtime-routing) | Records where frames for `node` go: its endpoint, encoded in `at`. |
-| [`route_pick`](std-net#fn-route_pick) | function | [`std.net`](std-net) | One pick of a route: reads the group's members, runs the selector's `changed` if they changed since version `seen`, asks its `select`, and waits while it answers `None`, as long as its `config` says. |
-| [`RouteConfig`](std-net#struct-routeconfig) | struct | [`std.net`](std-net) | How long a route waits between asks while its selector finds no member: `first_wait` at first, doubling each time up to `max_wait`. |
-| [`RouteMember`](std-net#struct-routemember) | struct | [`std.net`](std-net) | One member of a group as a [`RouteSelector`](std-net#effect-routeselector) sees it. |
-| [`RoutePick`](std-net#struct-routepick) | struct | [`std.net`](std-net) | What [`route_pick`](std-net#fn-route_pick) answers: the member a send goes to, and the version of the group's members the selector has now seen. |
-| [`RouteSelector`](std-net#effect-routeselector) | effect | [`std.net`](std-net) | The policy that picks which member of a group takes each send, under `use any group`. |
-| [`RouteView`](std-net#struct-routeview) | struct | [`std.net`](std-net) | The members a [`RouteSelector`](std-net#effect-routeselector) chooses from: every member this node's replica of the group knows, in an order that is the same on every node (by node, then by actor). |
+| [`route_view`](std-net#fn-route_view) | function | [`std.net`](std-net) | The members of `group` a router chooses from now, read on the sender's thread from a copy the replica keeps: no message to the replica. |
+| [`route_wait`](std-net#fn-route_wait) | function | [`std.net`](std-net) | Waits while a router has no member to send to: until `group`'s members move past `view`'s version, or `wait` passes. |
+| [`RouteConfig`](std-net#struct-routeconfig) | struct | [`std.net`](std-net) | How long a router waits between looks while it has no member to send to: `first_wait` at first, doubling each time up to `max_wait`. |
+| [`RouteMember`](std-net#struct-routemember) | struct | [`std.net`](std-net) | One member of a group as a router sees it. |
+| [`RouteView`](std-net#struct-routeview) | struct | [`std.net`](std-net) | The members a router chooses from: every member this node's replica of the group knows, in an order that is the same on every node (by node, then by actor), and the `version` of the group they are at. |
 
 ## S
 
@@ -633,12 +657,15 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`set_peer_protocols`](std-runtime-routing#fn-set_peer_protocols) | function | [`std.runtime.routing`](std-runtime-routing) | Records `node`'s protocol table, as its handshake carried it. |
 | [`set_virtual_now`](std-runtime#fn-set_virtual_now) | function | [`std.runtime`](std-runtime) | Moves the virtual clock forward to `at`, in nanoseconds; an `at` in the past changes nothing. |
 | [`SetIter`](std-core-set#struct-setiter) | struct | [`std.core.set`](std-core-set) | The iterator [`iter`](std-core-set#fn-iter) answers: a copy of a set's elements, owned by the iterator, and a position in it. |
-| [`Sharded`](std-net#handler-sharded) | handler | [`std.net`](std-net) | The selector that sends each message to the member that owns its [`Key`](std-net#qualifier-key): two sends with the same key go to the same member, in order. |
+| [`Sharded`](std-net#handler-sharded) | handler | [`std.net`](std-net) | The router that sends each message to the member of `group` that owns its key: two sends with the same key go to the same member, in order. |
+| [`ShardKey`](std-net-shard#qualifier-shardkey) | qualifier | [`std.net.shard`](std-net-shard) | Marks the parameter of a `send fn` whose value decides which member of a group takes the message, for [Sharded](std.net): written before the parameter's name, and erased everywhere but the stamped `key`. |
+| [`ShardKeyOrdered`](std-core-actor#qualifier-shardkeyordered) | qualifier | [`std.core.actor`](std-core-actor) | A claim that sends with the same shard key reach the same instance, in the order they were made: what [`Ordered`](std-core-actor#qualifier-ordered) gives, and what a router by key (`Sharded`) gives over many instances. |
 | [`Short`](std-args#qualifier-short) | qualifier | [`std.args`](std-args) | Gives an option a one-letter name besides its long one. |
 | [`ShortToken`](std-args-lex#struct-shorttoken) | struct | [`std.args.lex`](std-args-lex) | A bundle of single-letter options after one dash: `-v`, `-jt`, or `-p8080`, which may be `-p` with the value `8080`. |
 | [`size`](std-core-array#fn-size) | function | [`std.core.array`](std-core-array) | The number of elements in an array. |
 | [`size`](std-core-buffer#fn-size) | function | [`std.core.buffer`](std-core-buffer) | The number of slots in the buffer. |
 | [`size`](std-core-bytes#fn-size) | function | [`std.core.bytes`](std-core-bytes) | The number of bytes in `data`. |
+| [`size`](std-core-comptime#fn-size) | function | [`std.core.comptime`](std-core-comptime) | The number of elements of `xs`. |
 | [`size`](std-core-deque#fn-size) | function | [`std.core.deque`](std-core-deque) | The number of elements in the deque. |
 | [`size`](std-core-list#fn-size) | function | [`std.core.list`](std-core-list) | The number of elements in the list. |
 | [`size`](std-core-map#fn-size) | function | [`std.core.map`](std-core-map) | The number of entries in the map. |
@@ -703,7 +730,9 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`Tick`](std-time#struct-tick) | struct | [`std.time`](std-time) | A point on the **monotonic clock**, the clock intervals and deadlines are measured on. |
 | [`Ticker`](std-time#effect-ticker) | effect | [`std.time`](std-time) | The monotonic clock, as an effect: the capability to measure how long something takes. |
 | [`Timer`](std-time#effect-timer) | effect | [`std.time`](std-time) | A timer, as an actor effect: the capability to have a message sent after a delay. |
+| [`Timer.after`](std-time#fn-timerafter) | function | [`std.time`](std-time) | Sends `done` once at least `wait` has passed. |
 | [`TimerCtl`](std-time#effect-timerctl) | effect | [`std.time`](std-time) | The control side of a [`ManualTime`](std-time#handler-manualtime): the message that moves its virtual time forward. |
+| [`TimerCtl.advance`](std-time#fn-timerctladvance) | function | [`std.time`](std-time) | Moves virtual time forward by `by`, firing every deadline it reaches, in deadline order. |
 | [`times`](std-core-basic#fn-times) | function | [`std.core.basic`](std-core-basic) | Multiplies two numbers: what `a * b` calls. |
 | [`times`](std-time#fn-times) | function | [`std.time`](std-time) | `d` repeated `n` times: what `d * n` means. |
 | [`to_byte`](std-core-basic#fn-to_byte) | function | [`std.core.basic`](std-core-basic) | Converts an `Int` to a `Byte`, keeping its low 8 bits: `to_byte(300)` is `44` and `to_byte(-1)` is `255`. |

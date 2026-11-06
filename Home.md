@@ -239,6 +239,7 @@ Every module, and an [index](Index) of every documented name.
 | [`std.fs.restricted`](std-fs-restricted) | A filesystem confined to one directory: `RestrictedFs` wraps the filesystem already bound and lets the code under it reach only the files under a root directory. |
 | [`std.heap`](std-heap) | A binary heap, a priority queue: `push` adds an element, and `pop` takes out the smallest under the heap's ordering. |
 | [`std.net`](std-net) | Actors across machines: a program's actors run on several **nodes** (processes, or virtual nodes inside one process) and reach each other by address, with the same `send`, `waitfor` and `Reply` they use in one process. |
+| [`std.net.shard`](std-net-shard) | The keys of sharded routing: which argument of a message decides the member of a group that takes it, for [Sharded](std.net). |
 | [`std.process`](std-process) | Ending the process with an exit status, as an effect. |
 | [`std.random`](std-random) | Random numbers, as an effect. |
 | [`std.runtime`](std-runtime) | The scheduler every Salvo program runs its actors on, `main` included: the tables of actors, pools and waiting frames, and the operations that `spawn`, a send, `replyto` and `waitfor` come down to. |

@@ -122,6 +122,8 @@ machine events.
 | fn | [`elapsed`](#fn-elapsed) | How long ago `since` was on the monotonic clock: `between(since, tick())`, the shape almost every measurement takes. |
 | fn | [`monotonic_nanos`](#fn-monotonic_nanos) | The monotonic clock's reading, in nanoseconds from an arbitrary starting point. |
 | fn | [`epoch_nanos`](#fn-epoch_nanos) | The wall clock's reading, in nanoseconds since the Unix epoch. |
+| fn | [`Timer.after`](#fn-timerafter) | Sends `done` once at least `wait` has passed. |
+| fn | [`TimerCtl.advance`](#fn-timerctladvance) | Moves virtual time forward by `by`, firing every deadline it reaches, in deadline order. |
 
 ## Types
 
@@ -304,7 +306,7 @@ let wall = to_instant(tick())                          // the wall time of this 
 
 ```rust
 actor effect Timer {
-    fn after(wait: Duration, done: Reply<Fired>)
+    send fn after(wait: Duration, done: Reply<Fired>)
 }
 ```
 
@@ -332,15 +334,15 @@ fn main() [use, spawn] -> None {
 There is no cancellation: a timer nobody wants any more still fires, and
 the message it sends should find its work already done and do nothing.
 
-**Members**
+**Send members**
 
-- `fn after(wait: Duration, done: Reply<Fired>) -> None => !wait, !done` — Sends `done` once at least `wait` has passed. A `wait` of zero or less fires as soon as the scheduler looks, which is still a later activation and never inside the call to `after`.
+- [`Timer.after`](#fn-timerafter) — Sends `done` once at least `wait` has passed. A `wait` of zero or less fires as soon as the scheduler looks, which is still a later activation and never inside the call to `after`.
 
 ### effect TimerCtl
 
 ```rust
 actor effect TimerCtl {
-    fn advance(by: Duration)
+    send fn advance(by: Duration)
 }
 ```
 
@@ -352,9 +354,9 @@ about holding the other. Spawning a [`ManualTime`](#handler-manualtime) answers 
 effect: the code under test is handed the `Timer` and cannot move time,
 while the test keeps the `TimerCtl`.
 
-**Members**
+**Send members**
 
-- `fn advance(by: Duration) -> None => !by` — Moves virtual time forward by `by`, firing every deadline it reaches, in deadline order.
+- [`TimerCtl.advance`](#fn-timerctladvance) — Moves virtual time forward by `by`, firing every deadline it reaches, in deadline order.
 
 ## Handlers
 
@@ -753,4 +755,36 @@ fn epoch_nanos() [] -> Long
 
 The wall clock's reading, in nanoseconds since the Unix epoch. It is what
 [`DefaultClock`](#handler-defaultclock) is built on; declare [`Clock`](#effect-clock) instead.
+
+### fn Timer.after
+
+```rust
+send fn after(wait: Duration, done: Reply<Fired>) -> None => !wait, !done
+```
+
+Sends `done` once at least `wait` has passed. A `wait` of zero or less
+fires as soon as the scheduler looks, which is still a later
+activation and never inside the call to `after`.
+
+**Message** `Timer.After`: a send of `after` as a value, the arm of `Message<Timer>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `wait: Duration`
+- `done: Reply<Fired>`
+
+### fn TimerCtl.advance
+
+```rust
+send fn advance(by: Duration) -> None => !by
+```
+
+Moves virtual time forward by `by`, firing every deadline it reaches,
+in deadline order.
+
+**Message** `TimerCtl.Advance`: a send of `advance` as a value, the arm of `Message<TimerCtl>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+
+**Fields**
+
+- `by: Duration`
 

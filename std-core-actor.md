@@ -29,7 +29,7 @@ actor effect Counter {
 
 // `sum` belongs to the actor alone, and its members run one at a time,
 // so no lock guards it.
-handler Counting() for Counter {
+handler Counting() for Ordered Counter {
     mailbox { capacity: 16 }
 
     state {
@@ -133,7 +133,7 @@ actor effect Doubler {
 }
 
 // The worker. A negative number is a bug it does not survive.
-handler Doubling() for Doubler {
+handler Doubling() for Ordered Doubler {
     mailbox { capacity: 4 }
 
     send fn double(n: Int, out: Reply<Int>) {
@@ -152,7 +152,7 @@ actor effect Jobs {
 // The supervisor. It keeps each request it forwards until the worker
 // answers, so a death costs the client an answer of -1, not an answer
 // that never comes.
-handler Supervising(workers: Pool) [spawn] for Jobs {
+handler Supervising(workers: Pool) [spawn] for Ordered Jobs {
     mailbox { capacity: 16 }
 
     state {
@@ -222,16 +222,21 @@ depth.
 |---|---|---|
 | type | [`Addr`](#type-addr) | The address of a running actor: what `spawn` answers, and the only way to reach the actor. |
 | type | [`Reply`](#type-reply) | A one-shot channel for answering a request with a `T`. |
+| type | [`Message`](#type-message) | One message of the actor effect `E`, as a value: a union with one arm per `send fn` of `E`, each arm a struct of the member's parameters. |
 | struct | [`Mailbox`](#struct-mailbox) | An actor's mailbox settings, written in its handler as `mailbox { capacity: N }`. |
 | type | [`Pool`](#type-pool) | A set of worker threads that actors and tasks run on: what a spawn's `on` clause names. |
 | struct | [`Fault`](#struct-fault) | Why a task, or an actor nobody watched, died: what a pool's fault sink receives. |
 | struct | [`Exit`](#struct-exit) | Why an actor died: what [`watch`](#fn-watch) sends to whoever was watching it. |
 | struct | [`Idle`](#struct-idle) | What [`on_idle`](#fn-on_idle) reports: the obligations still outstanding when the program ran out of work. |
 | effect | [`Faults`](#effect-faults) | The protocol a pool's fault sink serves: spawn a handler of it and pass its address to [`pool`](#fn-pool), and every uncaught fault on that pool arrives as a `faulted` message. |
+| qualifier | [`Ordered`](#qualifier-ordered) | A claim that a binding of an effect is one instance taking sends in the order they were made, with one state behind them: what a single actor gives, and what a router over a group does not. |
+| qualifier | [`ShardKeyOrdered`](#qualifier-shardkeyordered) | A claim that sends with the same shard key reach the same instance, in the order they were made: what [`Ordered`](#qualifier-ordered) gives, and what a router by key (`Sharded`) gives over many instances. |
 | qualifier | [`Dedicated`](#qualifier-dedicated) | A pool of exactly one thread, made by [`thread`](#fn-thread) for one spawn. |
 | fn | [`eq`](#fn-eq) | Whether two addresses name the same actor. |
 | fn | [`send`](#fn-send) | Answers a request: delivers `value` to whoever `reply` was minted for, and spends the reply. |
+| fn | [`forward`](#fn-forward) | Sends message `m` on to `to`, as if its member had been called there: `forward(to, m)` for an `Inventory.Reserve` is `to.reserve(m.sku, m.qty, m.out)`. |
 | fn | [`pool`](#fn-pool) | A pool of `size` worker threads. |
+| fn | [`Faults.faulted`](#fn-faultsfaulted) | One uncaught fault on the pool. |
 | fn | [`thread`](#fn-thread) | One fresh thread, as a pool for a single spawn: `spawn H() on thread()`. |
 | fn | [`watch`](#fn-watch) | Watches `target`: when it dies, an [`Exit`](#struct-exit) is sent to `on_exit`. |
 | fn | [`on_idle`](#fn-on_idle) | Asks to be told when the program runs out of work: once nothing anywhere can run, an [`Idle`](#struct-idle) is sent to `notify` counting what is still owed on `p`. |
@@ -265,7 +270,7 @@ actor effect Log {
     send fn line(text: Str) => !text
 }
 
-handler Logging() [Console] for Log {
+handler Logging() [Console] for Ordered Log {
     mailbox { capacity: 8 }
 
     send fn line(text: Str) {
@@ -319,7 +324,7 @@ actor effect Desk {
 }
 
 // Requests it cannot answer yet wait in state, as obligations.
-handler Desking() for Desk {
+handler Desking() for Ordered Desk {
     mailbox { capacity: 8 }
 
     state {
@@ -348,6 +353,42 @@ fn main() [use, spawn] {
 }
 ```
 
+### type Message
+
+```rust
+intrinsic type Message<E>
+```
+
+One message of the actor effect `E`, as a value: a union with one arm per
+`send fn` of `E`, each arm a struct of the member's parameters.
+
+A `send fn` is shorthand for a message: `reserve(sku, 1, out)` sends
+`Inventory.Reserve { sku: sku, qty: 1, out: out }`. The arms are named
+after the effect and the member in CamelCase, and are tested like any
+union's: `is Inventory.Reserve`, or `is .Reserve` where the subject's type
+says which effect. A handler may take every message of an effect at once
+with `send fn receive(m: Message<E>)` instead of writing each send member,
+and hand a message on with [`forward`](#fn-forward); that is how a router is written
+without knowing the protocol it routes.
+
+```rust
+actor effect Inventory {
+    send fn reserve(sku: Str, qty: Int, out: Reply<Str>) => !sku, !out
+    send fn restock(qty: Int)
+}
+
+fn describe(m: Message<Inventory>) [] -> Str => m {
+    return when m {
+        is .Reserve { "reserve ${m.qty} of ${m.sku}" }
+        is .Restock { "restock ${m.qty}" }
+    }
+}
+```
+
+**Linear when its parameters are.** An arm holding a `Reply` owes it: the
+message is ended by handing it on ([`forward`](#fn-forward)) or by moving the reply out
+and answering it.
+
 ### struct Mailbox
 
 ```rust
@@ -371,7 +412,7 @@ actor effect Queue {
     send fn put(item: Str) => !item
 }
 
-handler Queueing(room: Int) for Queue {
+handler Queueing(room: Int) for Ordered Queue {
     mailbox { capacity: room }
 
     send fn put(item: Str) {
@@ -462,7 +503,7 @@ runtime will answer it when the event happens.
 
 ```rust
 actor effect Faults {
-    fn faulted(fault: Fault)
+    send fn faulted(fault: Fault)
 }
 ```
 
@@ -481,7 +522,7 @@ actor effect Parser {
     send fn parse(text: Str) => !text
 }
 
-handler Parsing() [Console] for Parser {
+handler Parsing() [Console] for Ordered Parser {
     mailbox { capacity: 8 }
 
     send fn parse(text: Str) {
@@ -490,7 +531,7 @@ handler Parsing() [Console] for Parser {
     }
 }
 
-handler Reporting() [Console] for Faults {
+handler Reporting() [Console] for Ordered Faults {
     mailbox { capacity: 8 }
 
     send fn faulted(fault: Fault) {
@@ -510,11 +551,62 @@ fn main() [use, spawn] {
 }
 ```
 
-**Members**
+**Send members**
 
-- `fn faulted(fault: Fault) -> None => !fault` — One uncaught fault on the pool.
+- [`Faults.faulted`](#fn-faultsfaulted) — One uncaught fault on the pool.
 
 ## Qualifiers
+
+### qualifier Ordered
+
+```rust
+provenance qualifier Ordered for ShardKeyOrdered Effect
+```
+
+A claim that a binding of an effect is one instance taking sends in the
+order they were made, with one state behind them: what a single actor
+gives, and what a router over a group does not.
+
+A claim is written before the effect. A handler that gives the guarantee
+says so on its face (`for Ordered Counter`); a function that relies on it
+asks for it in its effect list (`[Ordered Counter]`), and a handle carries
+it (`eff[Ordered Counter]`, what spawning such a handler answers). A bare
+`[Counter]` assumes nothing about order or instances, so any binding
+does. Nothing is granted: the compiler takes the handler's word.
+
+```rust
+actor effect Counter {
+    send fn add(n: Int)
+    send fn total(out: Reply<Int>) => !out
+}
+
+handler Counting() for Ordered Counter {
+    mailbox { capacity: 16 }
+    state { sum: Int = 0 }
+    send fn add(n: Int) { sum = sum + n }
+    send fn total(out: Reply<Int>) => !out { out.send(sum) }
+}
+
+// Adds then reads: right only if the read sees the adds.
+fn tally(ns: List<Int>) [Ordered Counter] -> Int => ns {
+    for n in ns { add(n) }
+    return waitfor out: Reply<Int> { total(out) }
+}
+```
+[`Ordered`](#qualifier-ordered) implies [`ShardKeyOrdered`](#qualifier-shardkeyordered): one instance takes every key's sends
+in order, so a binding claiming `Ordered` satisfies `[ShardKeyOrdered E]`
+too.
+
+### qualifier ShardKeyOrdered
+
+```rust
+provenance qualifier ShardKeyOrdered for Effect
+```
+
+A claim that sends with the same shard key reach the same instance, in
+the order they were made: what [`Ordered`](#qualifier-ordered) gives, and what a router by key
+(`Sharded`) gives over many instances. The key is the one the binding
+was built with: the claim cannot name it.
 
 ### qualifier Dedicated
 
@@ -564,6 +656,29 @@ let n = waitfor out: Reply<Int> {
 println("${n}")                                     // 4
 ```
 
+### fn forward
+
+```rust
+fn forward<E>(to: eff[E], m: Message<E>) [] -> None => !m
+```
+
+Sends message `m` on to `to`, as if its member had been called there:
+`forward(to, m)` for an `Inventory.Reserve` is `to.reserve(m.sku, m.qty,
+m.out)`. The message is moved: the receiver answers its replies.
+
+```rust
+handler Front(back: eff[Inventory]) for Inventory {
+    mailbox { capacity: 8 }
+    send fn receive(m: Message<Inventory>) => !m {
+        forward(back, m)
+    }
+}
+
+actor effect Inventory {
+    send fn reserve(sku: Str, out: Reply<Str>) => !sku, !out
+}
+```
+
 ### fn pool
 
 ```rust
@@ -591,6 +706,20 @@ fn pool(size: Int, sink: eff[Faults]) [spawn] -> Pool
 A pool of `size` worker threads whose uncaught faults are sent to
 `sink` instead of printed. See [`Faults`](#effect-faults) for an example.
 
+### fn Faults.faulted
+
+```rust
+send fn faulted(fault: Fault) -> None => !fault
+```
+
+One uncaught fault on the pool.
+
+**Message** `Faults.Faulted`: a send of `faulted` as a value, the arm of `Message<Faults>` it is (built, matched and handed on with [`forward`](#fn-forward) like any struct).
+
+**Fields**
+
+- `fault: Fault`
+
 ### fn thread
 
 ```rust
@@ -611,7 +740,7 @@ actor effect Files {
 }
 
 // Stands in for a handler whose members call a blocking host API.
-handler Reading() for Files {
+handler Reading() for Ordered Files {
     mailbox { capacity: 4 }
 
     send fn read(path: Str, out: Reply<Str>) {
@@ -650,7 +779,7 @@ actor effect Fragile {
     send fn crash()
 }
 
-handler Breaking() for Fragile {
+handler Breaking() for Ordered Fragile {
     mailbox { capacity: 1 }
 
     send fn crash() {
@@ -707,7 +836,7 @@ actor effect Log {
     send fn line(text: Str) => !text
 }
 
-handler Logging() [Console] for Log {
+handler Logging() [Console] for Ordered Log {
     mailbox { capacity: 8 }
 
     send fn line(text: Str) {

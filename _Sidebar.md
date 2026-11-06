@@ -96,6 +96,12 @@
 
 </details>
 
+<details><summary><code>std.net</code></summary>
+
+* [`std.net.shard`](std-net-shard)
+
+</details>
+
 <details><summary><code>std.runtime</code></summary>
 
 * [`std.runtime.routing`](std-runtime-routing)

@@ -64,6 +64,12 @@ stamped.
 | struct | [`Value`](#struct-value) | A value written in a declaration, as a field's `.default` holds it: in each copy it is that expression, evaluated where it was declared, so a default that calls a private function of its module still works. |
 | struct | [`Field`](#struct-field) | One field of a [`Struct`](#struct-struct), as `[for field in T.fields]` binds it. |
 | struct | [`Arm`](#struct-arm) | One arm of a [`Union`](#struct-union), as `[for arm in T.arms]` or a `[when value]` arm binds it. |
+| fn | [`size`](#fn-size) | The number of elements of `xs`. |
+| fn | [`get`](#fn-get) | The element of `xs` at index `i`, from zero, or `None` past its end. |
+| fn | [`filter`](#fn-filter) | The elements of `xs` for which `keep` answers true, in order. |
+| fn | [`count`](#fn-count) | How many elements of `xs` `keep` answers true for: `size(filter(xs, keep))`. |
+| fn | [`any`](#fn-any) | Whether `test` answers true for some element of `xs`; false for an empty list. |
+| fn | [`all`](#fn-all) | Whether `test` answers true for every element of `xs`; true for an empty list. |
 
 ## Types
 
@@ -265,4 +271,56 @@ binds it.
 - `first: Bool` — Whether it is the first arm.
 - `last: Bool` — Whether it is the last arm.
 - `docs: Str?` — The doc comment of the declaration the arm names (a struct, or a `type`), or `None`.
+
+## Functions
+
+### fn size
+
+```rust
+comptime fn size<T>(xs: List<T>) [] -> Int
+```
+
+The number of elements of `xs`.
+
+### fn get
+
+```rust
+comptime fn get<T>(xs: List<T>, i: Int) [] -> T?
+```
+
+The element of `xs` at index `i`, from zero, or `None` past its end.
+
+### fn filter
+
+```rust
+comptime fn filter<T>(xs: List<T>, keep: (T) -> Bool) [] -> List<T>
+```
+
+The elements of `xs` for which `keep` answers true, in order.
+
+### fn count
+
+```rust
+comptime fn count<T>(xs: List<T>, keep: (T) -> Bool) [] -> Int
+```
+
+How many elements of `xs` `keep` answers true for: `size(filter(xs, keep))`.
+
+### fn any
+
+```rust
+comptime fn any<T>(xs: List<T>, test: (T) -> Bool) [] -> Bool
+```
+
+Whether `test` answers true for some element of `xs`; false for an empty
+list.
+
+### fn all
+
+```rust
+comptime fn all<T>(xs: List<T>, test: (T) -> Bool) [] -> Bool
+```
+
+Whether `test` answers true for every element of `xs`; true for an empty
+list.
 

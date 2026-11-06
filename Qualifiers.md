@@ -118,6 +118,14 @@ Whether a value can genuinely carry two particular claims at once is not
 stated by any pairwise relation. It is implicit in which functions mint each
 qualifier and in each qualifier's own `qualifies` test.
 
+A qualifier is its declaration, not its name, as a type is. Two modules may
+each declare a `Pos`, and they are two different claims: a value that one
+module's `Pos` was proved of is no proof of the other's, though both are
+written `Pos`, and each `is Pos` test runs its own module's `qualifies`. In
+the same way, a program that declares its own `NonEmpty` over `List` has a
+claim of its own beside std's: std's functions establish std's `NonEmpty`,
+and a function asking for the program's is not satisfied by them.
+
 The word `with` appears elsewhere in Salvo, where it cannot be confused with
 a qualifier: after a `use` or `spawn`, `with` names the dependency instances
 to supply (see
@@ -581,6 +589,42 @@ the ownership analysis treats a value. The rule of thumb is that a
 *obligation* cannot (`Linear` and `once` never drop). See
 [Linear types](Linear-Types), [Deductions and ownership](Deductions-and-Ownership)
 and [Mutable handles](Mutable-Handles).
+
+## One qualifier implying another
+
+A qualifier's `for` type may carry qualifiers of its own, and then the
+qualifier **implies** them: a `Positive` is a `NonZero Int` that is also
+greater than zero.
+
+```rust
+qualifier NonZero for Int {
+    fn qualifies(x: Int) -> Bool { return x != 0 }
+}
+
+qualifier Positive for NonZero Int {
+    fn qualifies(x: NonZero Int) -> Bool { return x > 0 }
+}
+
+fn inverse(x: NonZero Int) -> Int => x { return 100 / x }
+fn half(x: Positive Int) -> Int => x { return inverse(x) }   // a Positive is NonZero
+```
+
+- **Writing the short form is enough.** `Positive Int` means `Positive
+  NonZero Int`, transitively; hover shows the whole set.
+- **The test proves the implied qualifiers.** `x is Positive` tests
+  `NonZero` first, then calls `Positive`'s `qualifies` with a value that is
+  already `NonZero`, so a `true` means both hold. Whatever establishes the
+  claim another way (a constructor `as Positive`, a `+Positive` clause, a
+  refinement) establishes what it implies, trusted as it always is.
+- **Dropping an implied qualifier drops what implies it.** A call that
+  takes `NonZero` away (`=> x: -NonZero`) leaves no `Positive` behind.
+- **A slot may appear in the `for` type**: `qualifier Small(n: Int) for
+  AtMost(n) Int` makes a `Small(10)` an `AtMost(10)`.
+- Implication runs one way: a cycle is an error. It also stays within a
+  family: a state qualifier cannot imply a provenance one, nor the reverse.
+  A provenance qualifier implies another as its author says, with nothing
+  to test: `Ordered` implies `ShardKeyOrdered`
+  ([Effects and handlers](Effects-and-Handlers#claims-ordered-e-and-for-ordered-e)).
 
 ## Dependent qualifiers
 

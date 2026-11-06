@@ -21,7 +21,7 @@ actor effect Counter {
     send fn total(out: Reply<Int>) => !out
 }
 
-handler Counting() for Counter {
+handler Counting() for Ordered Counter {
     mailbox { capacity: 8 }
 
     state {
@@ -331,7 +331,7 @@ At the bottom is module `net`'s transport: bytes between two **endpoints**
 ```rust
 import std.net
 
-handler Receiving() [Console] for Inbound {           // frames arrive as messages
+handler Receiving() [Console] for Ordered Inbound {           // frames arrive as messages
     mailbox { capacity: 16 }
     send fn receive_frame(from: NodeEndpoint, frame: Bytes) => !from, !frame {
         println("${to_str(from)}: ${str_of_bytes(frame) ?: "?"}")
@@ -545,109 +545,172 @@ it is a proxy); [`node_of(addr)`](std-net#fn-node_of) names the
 host; and two `eff[E]` compare with
 [`eq`](std-core-actor#fn-eq).
 
-### One member of many: `any`
+### Messages as values: `Message<E>`, `receive` and `forward`
 
-A function written against one actor (`bump(2); bump(3); total(out)`) relies
-on its sends arriving in order at one instance. A group cannot promise that,
-so a function that is happy with *any* member says so in its effect list, and
-a handler that forwards to many members says so in its `for` clause:
-
-```rust
-fn thumbnail(img: Image) [any Resizer] -> Image { … }    // any Resizer will do: one send, one reply
-fn tally(items: List<Int>) [Resizer] -> Int { … }         // needs ONE Resizer, in order
-
-handler RoundRobin(members: List<eff[Resizer]>) for any Resizer { … }   // forwards; promises no order
-```
-
-Bare `[E]` keeps the strong meaning, so binding a group where `[Resizer]` is
-required is an error at the call, and a program written before groups
-existed cannot be broken by binding one under it. `[any E]` accepts every
-binding (a single instance is a group of one) and is viral downward. The full
-rule is in [Effects and
-handlers](Effects-and-Handlers#many-instances-any-e-and-for-any-e).
-
-### Routing: `use any group` and `RouteSelector<E>`
-
-A program that wants *a* member rather than the set binds the group as the
-effect itself. `use any stock` binds `any Inventory`: each send goes to
-whichever member a **selector** chooses, and the selector is an ordinary
-handler bound just before it:
+A `send fn` is shorthand for a message. `reserve(sku, 1, out)` sends the
+message `Inventory.Reserve { sku: sku, qty: 1, out: out }`, and
+[`Message<E>`](std-core-actor#type-message) is every message of
+`E` as a value: a union with one arm per send member, each arm a struct of
+the member's parameters. The arms live in a namespace named after the
+effect, one per member, named after it in CamelCase, so they are reached as
+any namespace's types are: `Inventory.Reserve`, `.Reserve` where the type is
+known, and `import shop.Inventory` brings them with the effect. Because each
+send member is one arm, an actor effect's send members are not overloaded,
+and two that would CamelCase alike (`get_all`, `getAll`) are refused.
 
 ```rust
 actor effect Inventory {
-    send fn reserve(sku: Key Str, qty: Int, out: Reply<Str>) => !sku, !out
+    send fn reserve(sku: Str, qty: Int, out: Reply<Str>) => !sku, !out
+    send fn restock(qty: Int)
 }
 
-fn checkout(skus: List<Str>) [any Inventory, Console] -> None { … }   // `any`: shards are unordered
+fn describe(m: Message<Inventory>) [] -> Str => m {
+    return when m {
+        is .Reserve { "reserve ${m.qty} of ${m.sku}" }
+        is .Restock { "restock ${m.qty}" }
+    }
+}
+```
+
+A handler can be written at either level. Member by member, as usual, or
+with one member that takes every message of the effect:
+
+```rust
+handler Front(back: eff[Inventory]) for Inventory {
+    mailbox { capacity: 8 }
+    state { seen: Int = 0 }
+    send fn receive(m: Message<Inventory>) => !m {
+        seen = seen + 1
+        forward(back, m)                  // the message, sent on as it came
+    }
+}
+```
+
+- **`receive` is all or nothing**: a handler with it writes none of the
+  effect's send members (the effect's ordinary members it still writes). It
+  behaves as those members would: bound by `use`, it runs on the sender's
+  thread; spawned, the handler is an actor.
+- **[`forward(to, m)`](std-core-actor#fn-forward)** sends `m` to
+  `to` as its member would be called there, and moves it.
+- **A message owes what its parameters owe.** An arm holding a `Reply` is
+  linear: `receive` ends it by forwarding it, or by moving the reply out and
+  answering it (`send(m.out, …)` in the `.Reserve` arm).
+
+### One member of many: claims
+
+A function written against one actor (`bump(2); bump(3); total(out)`) relies
+on its sends arriving in order at one instance. A group cannot promise that,
+so a function that relies on it asks for the **claim**, and a handler that
+gives it makes the claim on its `for` clause:
+
+```rust
+fn thumbnail(img: Image) [Resizer] -> Image { … }           // any Resizer will do: one send, one reply
+fn tally(items: List<Int>) [Ordered Resizer] -> Int { … }   // needs ONE Resizer, in order
+
+handler Resizing() for Ordered Resizer { … }                // one actor: claims Ordered
+handler RoundRobin(members: List<eff[Resizer]>) for Resizer { … }   // forwards; claims nothing
+```
+
+A bare `[E]` assumes nothing, so it accepts every binding, a group's router
+included; binding a router where `[Ordered Resizer]` is required is an error
+at the call. A router by key claims what it gives: `Sharded` is `for
+ShardKeyOrdered E`. The full rule is in [Effects and
+handlers](Effects-and-Handlers#claims-ordered-e-and-for-ordered-e).
+
+### Routing: a router is a handler of the protocol
+
+A program that wants *a* member rather than the set binds a **router** over
+the group: a handler of the protocol that sends each message to one member.
+std has three, each generic over the protocol it routes, so the group is all
+it is told:
+
+```rust
+import std.net.shard
+
+actor effect Inventory {
+    send fn reserve(ShardKey sku: Str, qty: Int, out: Reply<Str>) => !sku, !out
+}
+
+fn key(m: Message<Inventory>) [] -> Long? => m by shard   // the key Sharded reads
+
+fn checkout(skus: List<Str>) [Inventory, Console] -> None { … }   // assumes nothing of the binding
 
 let stock = actor_group<Inventory>(nodes)
 spawn Stocking("s1") on p in stock
-use Sharded<Inventory>()          // the selector: the member that owns the key…
-use any stock                     // …and the route, binding `any Inventory`
+use Sharded(stock)                         // binds Inventory: each send to the member owning its key
 checkout(List("apple", "pear", "apple"))   // "apple" lands on the same shard both times
 ```
 
-The route is a handler the compiler derives for you, once per protocol: one
-`for any Inventory` whose every member asks
-[`RouteSelector<Inventory>`](std-net#effect-routeselector)
-which member takes this send and forwards to it. A selector works in two
-phases over a **view** of the group
-([`RouteView`](std-net#struct-routeview)): every member the
-local replica knows, with `local` beside each, in the same order on every
-node.
-
-```rust
-effect RouteSelector<E> {
-    fn changed(view: RouteView<E>) -> None          // the view moved: derive what you choose by
-    fn select(view: RouteView<E>, key: Long?) -> eff[E]?   // per send
-}
-```
-
-- **`changed`** runs when the view has moved since the selector last saw it
-  (a member joined or left, or the group was **refreshed**), and the
-  selector keeps what it derives in its own state: a probability per member,
-  a leader, a ring.
-- **`select`** runs per send, with the same view and the hash of the send's
-  `Key` argument when the protocol marks one. A selector that wants load
-  reads it then, with `pending(addr)`, since load changes with every send.
-- **`None` makes the send wait**, so an empty group and a group without a
-  leader wait rather than fail: it waits 1 ms, doubling up to 5 s, and wakes
-  at once whenever the view moves. The waits are the selector's: std's
-  selectors take an optional `config`
-  (`use Sharded<Inventory>(config = RouteConfig { first_wait: …, max_wait: … })`,
-  see [`RouteConfig`](std-net#struct-routeconfig)), and a
-  selector of your own answers `config()`.
-
-The view is a mirror the replica keeps in the runtime, read on the sender's
-thread: no hop to the replica, and the replica is never in the send path.
-
-Something a selector reads outside the view, such as an election's answer,
-reaches it the same way: whoever decides calls `refresh()` on the group when
-the answer changes, the view's version moves, and every route over it runs
-`changed` again. So a membership change and a leader change are one signal.
-
-std ships three selectors:
-
-- **[`LeastLoaded<E>(prefer_local)`](std-net#handler-leastloaded)**
+- **[`LeastLoaded(group, prefer_local)`](std-net#handler-leastloaded)**
   takes the lightest queue, local members first when asked.
-- **[`Sharded<E>()`](std-net#handler-sharded)** takes the member
-  that owns the key. [`Key`](std-net#qualifier-key) on a
-  parameter says which argument decides, and is erased from the type, so
-  callers pass a plain value. Two sends for the same key land on the same
-  member in order, a stronger guarantee than `any` claims.
-- **[`Elected<E>()`](std-net#handler-elected)** takes the member
-  on the leader's node, asking
-  [`Leader`](std-net#effect-leader)`.leader()` when the view
-  changes: a Salvo election, a platform handler over a lease store, or
+- **[`Sharded(group)`](std-net#handler-sharded)** takes the
+  member that owns the message's key: the `key` fn in scope, which
+  [`std.net.shard`](std-net-shard) stamps from a
+  [`ShardKey`](std-net-shard#qualifier-shardkey) mark before a
+  send fn's parameter (a message whose member marks none goes to the first
+  member; a member may mark one). Two sends for the same key land on the same
+  member in order, which it claims: `for ShardKeyOrdered E`.
+- **[`Elected(group)`](std-net#handler-elected)** takes the
+  member on the leader's node, asking
+  [`Leader`](std-net#effect-leader)`.leader()` when the group's
+  members change: a Salvo election, a platform handler over a lease store, or
   [`StaticLeader(node)`](std-net#handler-staticleader) for a
   test.
 
-A selector of your own is a handler of `RouteSelector<E>`.
+**A router waits rather than fails.** With no member to send to (an empty
+group, a group without a leader) a send waits: 1 ms, doubling up to 5 s,
+waking at once whenever the members change. The waits are the router's
+`config` (`use Sharded(stock, config = RouteConfig { first_wait: …, max_wait:
+… })`, see [`RouteConfig`](std-net#struct-routeconfig)).
 
-A policy that must read the message (scatter a query to every member and
-merge the answers, race two members and take the first, retry on a member's
-death) is not a selector: it is a handler `for any E` you write for that
-protocol, forwarding as `RoundRobin` does and receiving through an actor of
-its own. `examples/cluster/` has one of each, beside a singleton behind
-`Elected`, shards under `Sharded`, and a node leaving the group with its
-members withdrawn and the election following.
+**A router of your own is written the same way.** std's are ordinary
+handlers, with nothing the compiler knows about them: each takes every
+message with `receive`, reads the group's
+[`route_view`](std-net#fn-route_view) — every member this
+node's replica knows, `local` beside each, in the same order on every node,
+and a version that moves when they change — and `forward`s the message to
+the member it picks, waiting with
+[`route_wait`](std-net#fn-route_wait) while there is none:
+
+```rust
+// The first member on this node, or the first of all when none is local.
+fn local_first<E>(view: RouteView<E>) [] -> eff[E]? => view {
+    for x in view.members {
+        if x.local { return copy(x.addr) }
+    }
+    for x in view.members { return copy(x.addr) }
+    return None
+}
+
+handler LocalFirst<E>(group: eff[ActorGroup<E>], config: RouteConfig = default_route_config()) for E {
+    mailbox { capacity: 16 }
+    send fn receive(m: Message<E>) => !m {
+        let wait = copy(config.first_wait)
+        while true {
+            let view = route_view(group)
+            let pick = local_first(view)
+            if !(pick is None) {
+                forward(pick, m)
+                return
+            }
+            wait = route_wait(group, view, wait, config)
+        }
+    }
+}
+```
+
+A handler that serves its own type parameter (`for E`) answers it with
+`receive`, since it cannot name the protocol's members; the compiler builds
+it once for each protocol it is used at. The view is a mirror the replica
+keeps in the runtime, read on the sender's thread: no hop to the replica, and
+the replica is never in the send path. Something a router reads outside the
+view, such as an election's answer, reaches it the same way: whoever decides
+calls `refresh()` on the group when the answer changes, and the view's
+version moves.
+
+A policy that must do more with a message than pick one member (scatter a
+query to every member and merge the answers, race two members and take the
+first, retry on a member's death) is a handler you write for that protocol,
+receiving through an actor of its own. `examples/cluster/` has one of each,
+beside a singleton behind `Elected`, shards under `Sharded`, and a node
+leaving the group with its members withdrawn and the election following.

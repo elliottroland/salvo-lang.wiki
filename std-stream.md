@@ -489,7 +489,7 @@ fn next(p: Mut Lines) [Streams] -> Emitted Str | Finished => p: Mut
 A [`Lines`](#struct-lines) iterator's step: the next line, or the end of the sequence.
 
 Declares `[Streams]`, since reading is an effect, so a `for` loop over a
-[`Lines`](#struct-lines), or [`map`](std-core-seq#fn-map) or [`filter`](std-core-seq#fn-filter) over one, performs it too.
+[`Lines`](#struct-lines), or [`map`](std-core-seq#fn-map) or `filter` over one, performs it too.
 
 ```rust
 fn next(p: Mut Chunks) [Streams] -> Emitted Bytes | Finished => p: Mut
