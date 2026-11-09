@@ -243,7 +243,6 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`fill_from`](std-stream#fn-fill_from) | function | [`std.stream`](std-stream) | Appends everything left in a stream to a buffer, answering how many bytes that was. |
 | [`filter`](std-core-comptime#fn-filter) | function | [`std.core.comptime`](std-core-comptime) | The elements of `xs` for which `keep` answers true, in order. |
 | [`filter`](std-core-seq#fn-filter) | function | [`std.core.seq`](std-core-seq) | The elements of an iterator that a predicate accepts, in order. |
-| [`filter_map`](std-test-random#fn-filter_map) | function | [`std.test.random`](std-test-random) | The values of `g` that `f` turns into something, turned: a draw `f` answers `None` for is drawn again. |
 | [`filter_to`](std-core-seq#fn-filter_to) | function | [`std.core.seq`](std-core-seq) | Adds a **copy** of each element of an iterator that a predicate accepts to a collection you provide, which it hands back. |
 | [`Filtering`](std-core-seq#struct-filtering) | struct | [`std.core.seq`](std-core-seq) | The iterator [`filtering`](std-core-seq#fn-filtering) answers: the elements of its source that a predicate accepts. |
 | [`filtering`](std-core-seq#fn-filtering) | function | [`std.core.seq`](std-core-seq) | An iterator over the elements of another iterator that a predicate accepts: the lazy form of [`filter`](std-core-seq#fn-filter). |
@@ -328,6 +327,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`import_addr`](std-runtime-routing#fn-import_addr) | function | [`std.runtime.routing`](std-runtime-routing) | The local index for an address decoded off the wire, as identity (`node`, `actor`, `bits`). |
 | [`Inbound`](std-net#effect-inbound) | effect | [`std.net`](std-net) | The receiving side of a transport: an actor that is sent each frame that arrives at an endpoint, with the endpoint it came from. |
 | [`Inbound.receive_frame`](std-net#fn-inboundreceive_frame) | function | [`std.net`](std-net) |  |
+| [`Index`](std-core-comptime#struct-index) | struct | [`std.core.comptime`](std-core-comptime) | One element position of a [`Tuple`](std-core-comptime#struct-tuple), as `[for index in T.indices]` binds it. |
 | [`index_of`](std-core-bytes#fn-index_of) | function | [`std.core.bytes`](std-core-bytes) | The index of the first occurrence of `byte` in `data`, or `None` when it does not occur. |
 | [`index_of`](std-core-list#fn-index_of) | function | [`std.core.list`](std-core-list) | The index of the first element equal to a value, or `None`. |
 | [`index_of`](std-core-string#fn-index_of) | function | [`std.core.string`](std-core-string) | The index of the first occurrence of `needle` in `str`, or `None` when it does not occur. |
@@ -378,7 +378,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`keys`](std-core-map#fn-keys) | function | [`std.core.map`](std-core-map) | The keys, in insertion order, as a new list. |
 | [`keys`](std-core-sorted#fn-keys) | function | [`std.core.sorted`](std-core-sorted) | The keys of the map as a new list, in order. |
 | [`kill_actor`](std-runtime#fn-kill_actor) | function | [`std.runtime`](std-runtime) | Kills the actor at `addr` with `reason`, with no activation: a proxy whose node has left. |
-| [`Kind`](std-core-comptime#type-kind) | type | [`std.core.comptime`](std-core-comptime) | Every kind of type: what a field's or an arm's `.kind` is. |
+| [`Kind`](std-core-comptime#type-kind) | type | [`std.core.comptime`](std-core-comptime) | Every kind of type: what a [`Type`](std-core-comptime#struct-type)'s `.kind` is, as `field.type.kind` reads it for a field's type. |
 
 ## L
 
@@ -429,6 +429,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`map`](std-test-random#fn-map) | function | [`std.test.random`](std-test-random) | The values of `g`, each passed through `f`. |
 | [`map2`](std-core-result#fn-map2) | function | [`std.core.result`](std-core-result) | Combines two outcomes' values with a function, or answers every error either one holds. |
 | [`map_by`](std-core-map#fn-map_by) | function | [`std.core.map`](std-core-map) | Builds a map from a given number of entries, each computed from its index. |
+| [`map_not_null`](std-test-random#fn-map_not_null) | function | [`std.test.random`](std-test-random) | The values of `g` that `f` turns into something, turned: a draw `f` answers `None` for is drawn again. |
 | [`map_to`](std-core-seq#fn-map_to) | function | [`std.core.seq`](std-core-seq) | Applies a function to every element of an iterator and adds the results to a collection you provide, which it hands back. |
 | [`MapEntriesIter`](std-core-map#struct-mapentriesiter) | struct | [`std.core.map`](std-core-map) | The iterator [`entries`](std-core-map#fn-entries) answers: the map, borrowed, and the next slot to look at. |
 | [`MapEntry`](std-core-map#struct-mapentry) | struct | [`std.core.map`](std-core-map) | One entry of a map, as [`entries`](std-core-map#fn-entries) emits it: the key and the value, both borrowed from the map. |
@@ -827,7 +828,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`trim_prefix`](std-core-string#fn-trim_prefix) | function | [`std.core.string`](std-core-string) | `str` without a leading `prefix`. |
 | [`trim_start`](std-core-string#fn-trim_start) | function | [`std.core.string`](std-core-string) | `str` without its leading whitespace. |
 | [`trim_suffix`](std-core-string#fn-trim_suffix) | function | [`std.core.string`](std-core-string) | `str` without a trailing `suffix`, or unchanged when it does not end with one. |
-| [`Tuple`](std-core-comptime#struct-tuple) | struct | [`std.core.comptime`](std-core-comptime) | A tuple type: its element types, in order. |
+| [`Tuple`](std-core-comptime#struct-tuple) | struct | [`std.core.comptime`](std-core-comptime) | A tuple type, such as `(Str, Int)`: its elements, in order. |
 | [`Type`](std-core-comptime#struct-type) | struct | [`std.core.comptime`](std-core-comptime) | A type itself, as a binder's `.type` holds it. |
 
 ## U

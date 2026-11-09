@@ -282,7 +282,7 @@ corrupts the collection, and that refusal lands at the clause.
 
 A `comptime fn` with a bound type parameter is a function over a **kind** of
 type rather than a type. Its one type parameter is bound with `is` to an arm
-of `Kind`, `<T is Struct>` or `<T is Union>` (the same test a `when` arm
+of `Kind`, `<T is Struct>`, `<T is Union>` or `<T is Tuple>` (the same test a `when` arm
 makes), and inside its body the compile-time syntax is legal. A bounded
 comptime fn is **stamped**, and is not callable: it exists to be instantiated
 by `by`, and by the time the program is checked every use of one has been
@@ -323,8 +323,12 @@ Three things in that body are compile-time:
   [Whose names a stamped body sees](#whose-names-a-stamped-body-sees).)
 - **`a.[field]`** reads the field the enclosing `[for …]` is at. Inside a
   struct literal, `[field]: value` is the same entry.
+- **`[...for p in seq] { entry }`** fills a list: in a struct literal's
+  entries or a call's arguments it contributes one entry or one argument per
+  element, the way `...xs` contributes a list's elements, and its body is an
+  entry, not statements. A plain `[for …] { … }` repeats statements.
 - The binder exposes **`field.name`** (a string literal), **`field.type`**
-  (the type itself), **`field.kind`** (what kind of type it is),
+  (the type itself, whose **`field.type.kind`** is what kind of type it is),
   **`field.index`**, **`field.first`**, **`field.last`**,
   **`field.default`** and **`field.docs`** (below); the bound parameter
   exposes **`T.name`**, **`T.docs`** and **`T.mutable`**. `to_str` uses
@@ -352,12 +356,12 @@ export comptime fn to_str<T is Struct>(value: T) [] -> Str => value {
 never checked. Its conditions are compile-time facts: `field.first`,
 `field.last`, `field.name == "value"` or `field.name is "a" | "b"`,
 `x.index == y.index` (and the other orderings), `T.mutable`, `field.type is
-Str` (a type, up to aliases), and `field.kind is Struct` (a kind: an arm of
+Str` (a type, up to aliases), and `field.type.kind is Struct` (a kind: an arm of
 `Kind`, below). Each `is` has a `!is`, and conditions combine with `&&`, `||`,
 `!` and parentheses, as ordinary conditions do:
 
 ```rust
-[if field.kind is Struct && !field.last] { … }
+[if field.type.kind is Struct && !field.last] { … }
 [if field.name !is "id" | "created_at"] { … }
 [if a.name == b.name] { … }               // binders of two walks
 ```
@@ -457,10 +461,12 @@ with `?:`:
 
 ### A type and its kind
 
-A type and its kind are kept apart on purpose. `field.type is Union` compares
-the field's type with a type called `Union`; `field.kind is Union` asks
-whether the field's type is a union. A program is free to declare a type
-called `Union`.
+A kind is a type's: what kind of type a field has is a member of its type,
+`field.type.kind`, as it is `arm.type.kind` for an arm and `index.type.kind`
+for a tuple element. A binder has no `.kind` of its own. The type and its
+kind are still apart on purpose: `field.type is Union` compares the field's
+type with a type called `Union`; `field.type.kind is Union` asks whether the
+field's type is a union. A program is free to declare a type called `Union`.
 
 ### Field names
 
@@ -534,8 +540,8 @@ constructor, and `None` is `None`:
 ```rust
 comptime fn first() [] -> Pick {                 // type Pick = A | Ok Str | None
     [for arm in Pick.arms] {
-        [if arm.kind is Struct] {
-            return [arm.type] { [for f in arm.type.fields] { [f]: make() } }
+        [if arm.type.kind is Struct] {
+            return [arm.type] { [...for f in arm.type.fields] { [f]: make() } }
         }
         [if arm.type is Ok *] {
             return [arm.type]("text")            // `Ok<Str>("text")`
@@ -561,6 +567,168 @@ member, in declaration order, with `lit.value` the member itself:
 `lit.name` is its text, and `lit.index`, `lit.first` and `lit.last` are as
 for fields. A named alias walks the same way: `[for lit in Level.literals]`.
 
+### Tuples
+
+A comptime fn over a tuple is bound `<T is Tuple>`, and walks the elements by
+position: `[for index in T.indices]` makes one copy per element, and
+`t.[index]` reads the element, `t.0` in the first copy and `t.1` in the
+second, as if you had written it:
+
+```rust
+comptime fn to_json<T is Tuple>(t: T) -> Str {
+    let json = Mut Str("[")
+    [for index in T.indices] {
+        json.append@string(to_json@[site](t.[index]))
+        [if !index.last] {
+            json.append@string(", ")
+        }
+    }
+    json.append@string("]")
+    return json
+}
+
+fn to_json(t: (Str, Int)) -> Str by to_json      // ("a", 1) is ["a", 1]
+```
+
+A tuple has no declaration to carry a clause, so it is stamped at by a
+declaration whose parameter is the tuple type, as above, or at a `type`
+naming one (`type Pair = (Int, Int)`). Of the comptime fns named `to_json`,
+the tuple picks the `<T is Tuple>` one, as a struct picks the `<T is Struct>`
+one, so one module can hold both: a struct's `to_json` reaches a tuple field
+through `to_json@[site](t.[field])`, which finds the declaration above, or,
+with no declaration per tuple type, through a
+[comptime call](#expanding-another-template-a-comptime-call)
+`[to_json(t.[field])]`.
+
+The binder is an [`Index`](std-core-comptime#struct-index):
+`index.index` is the position from zero, `index.first` and `index.last` are
+as for fields, `index.type` is the element's type (`[index.type]` as a
+type, `[if index.type is Int]` as a test) and `index.type.kind` its kind. An
+element has no name, so there is no `index.name`, and `T` has no `.name`
+either. An ordinary call with a tuple argument does not stamp anything by
+itself: as for structs, only a `by` declaration does, or a comptime call in a
+template (next section).
+
+A declaration can also stamp at a tuple of its own type parameters, for every
+pair at once. The copy for an element of type `A` has nothing to call but
+what the caller hands in, so the declaration writes those implicits itself,
+one per element, as a hand-written generic function would:
+
+```rust
+fn to_json<A, B>(t: (A, B), ?to_json: (A) -> Str, ?to_json: (B) -> Str) -> Str by to_json
+
+fn to_json<A, B, C>(t: (A, B, C), ?to_json: (A) -> Str, ?to_json: (B) -> Str, ?to_json: (C) -> Str) -> Str by to_json
+```
+
+The template's `to_json@[site](t.[index])` for the element of type `A` then
+calls the `?to_json: (A) -> Str` the declaration takes, and a call such as
+`to_json(("a", (1, "b")))` fills both implicits where it is made, the inner
+`(Int, Str)` through the same declaration (see
+[Implicit Parameters](Implicit-Parameters#one-name-may-stand-for-two-implicits-at-different-types)
+for two implicits of one name). Each arity needs its own one-line
+declaration. In these copies an element's kind is `Generic`, which an `is
+Opaque` arm covers, and `index.type` is the type parameter itself. A concrete
+declaration beside them, such as `fn to_json(t: (Str, Int)) -> Str by
+to_json`, is the more specific overload and is chosen for its type.
+
+The implicits are part of the declaration's signature and are not matched
+against the template's parameters. Nothing checks them separately: leave one
+out and the copy that needed it reports the ordinary error at its element,
+`no matching overload for to_json(A)`, as any stamped body's errors are
+reported.
+
+### Expanding another template: a comptime call
+
+Inside a comptime fn, a call written whole in brackets, `[to_json(t.[field])]`,
+is a **comptime call**: the template named `to_json` is stamped at the type of
+the first argument, and the expression is an ordinary call of what it stamped.
+The brackets enclose what is expanded, the whole call, as they enclose a
+binder elsewhere. A struct template can then print a tuple
+field with the tuple template, and a nested tuple with that template again,
+without a `fn … by` for each tuple type:
+
+```rust
+comptime fn to_json<T is Struct>(t: T) -> Str {
+    let json = Mut Str("{")
+    [for field in T.fields] {
+        json.append@string("\"${field.name}\": ")
+        [when field.type.kind] {
+            is Struct { json.append@string([to_json(t.[field])]) }
+            is Tuple { json.append@string([to_json(t.[field])]) }
+            is Opaque { json.append@string(to_json@[site](t.[field])) }
+            is Union { json.append@string("null") }
+            is FnType { json.append@string("null") }
+        }
+        [if !field.last] {
+            json.append@string(", ")
+        }
+    }
+    json.append@string("}")
+    return json
+}
+
+comptime fn to_json<T is Tuple>(t: T) -> Str {
+    let json = Mut Str("[")
+    [for index in T.indices] {
+        let x: [index.type] = t.[index]
+        [when index.type.kind] {
+            is Tuple { json.append@string([to_json(x)]) }
+            is Struct { json.append@string([to_json(x)]) }
+            is Opaque { json.append@string(to_json@[site](x)) }
+            is Union { json.append@string("null") }
+            is FnType { json.append@string("null") }
+        }
+        [if !index.last] {
+            json.append@string(", ")
+        }
+    }
+    json.append@string("]")
+    return json
+}
+
+struct Person {
+    name: Str,
+    pair: (Str, (Int, Int))
+}
+
+fn to_json(t: Person) -> Str by to_json      // {"name": "Ann", "pair": ["a", [1, 2]]}
+```
+
+Of the comptime fns of that name, the call picks the one whose bound kind is
+the argument's, as `by` does: a struct type stamps the `<T is Struct>` one, a
+named union the `<T is Union>` one, a tuple the `<T is Tuple>` one. An `@`
+narrows the choice to a module's, as `by name@module` does
+(`[to_json@json(t.[field])]`); without one, two visible templates of the kind
+are an error that asks for it. The templates are the ones the file that
+writes the call can see.
+
+What the expansion stamps is a **hidden function**: the template's signature
+with its type parameter replaced by the argument's type, and the template's
+body for it, declared in the module of the `by` that started the stamping,
+once per template and type however many calls reach it. It has no name you
+can write, so it is in no overload set: `to_json(("a", 1))` in ordinary code
+does not find it, and it never collides with a `to_json` you wrote. Because
+it is a function, a type that reaches itself (a union whose struct arm holds a
+list of the union, say) expands once and the copies call it.
+
+The expansion has no type checker to ask, so the argument has to be one whose
+type it knows: a binder's read (`t.[field]`, `t.[index]`), a parameter of the
+comptime fn, or a local that declares its type (`let x: [index.type] =
+t.[index]`). In the arm of a `[when value]`, `value` is the arm's type, as
+the `when` it unrolls into narrows it; a parameter read anywhere else is its
+declared type. A type no template stamps (a basic, opaque or function type,
+an unnamed union such as `Str?`) is an error that says to write an ordinary
+call `to_json@[site](…)` for it, and so is a type that mentions a type
+parameter: in a stamp at a generic tuple, an element of type `A` is the
+implicit's to print.
+
+The stamped template sees what a template stamped by that `by` would see:
+`to_json@[site]` in it is the site of the `by`, however deep the nesting, and
+not the module the nested template is written in. Its errors are reported at
+that `by`, with the note naming the nested template's line. A plain
+`to_json(…)` or `to_json@[site](…)` is unchanged, an ordinary call resolved
+where it is stamped.
+
 ### The model: `std.core.comptime`
 
 Everything a comptime fn may know about a type is declared, as compile-time
@@ -570,29 +738,32 @@ here; the module page documents each member):
 ```rust
 comptime struct Struct  { name: Str, fields: List<Field>, mutable: Bool, docs: Str? }
 comptime struct Union   { name: Str, arms: List<Arm>, docs: Str? }
-comptime struct Tuple   { elems: List<Type> }
+comptime struct Tuple   { elems: List<Type>, indices: List<Index> }
 comptime struct FnType  {}
 comptime struct Basic   { name: Str }      // declared `intrinsic type`
 comptime struct Generic { name: Str }      // a type parameter of the struct being stamped
 comptime type Opaque = Basic | Generic
 comptime type Kind   = Struct | Union | Tuple | FnType | Opaque
-comptime struct Type  {}      // a type itself; what kind it is is `.kind`
+comptime struct Type  { kind: Kind }  // a type itself, and what kind of type it is
 comptime struct Value {}      // a declared value, such as a field's default
 
-comptime struct Field   { name: Str, kind: Kind, type: Type, index: Int, first: Bool, last: Bool,
+comptime struct Field   { name: Str, type: Type, index: Int, first: Bool, last: Bool,
                           default: Value?, docs: Str? }
-comptime struct Arm     { name: Str, kind: Kind, type: Type, index: Int, first: Bool, last: Bool,
+comptime struct Arm     { name: Str, type: Type, index: Int, first: Bool, last: Bool,
                           docs: Str? }
 comptime struct Literal { value: Value, name: Str, index: Int, first: Bool, last: Bool }
+comptime struct Index   { index: Int, first: Bool, last: Bool, type: Type }
 ```
 
-The bound `T` is a [`Struct`](std-core-comptime#struct-struct)
-or a [`Union`](std-core-comptime#struct-union); a `[for …]`
+The bound `T` is a [`Struct`](std-core-comptime#struct-struct),
+a [`Union`](std-core-comptime#struct-union) or a
+[`Tuple`](std-core-comptime#struct-tuple); a `[for …]`
 binder is a [`Field`](std-core-comptime#struct-field), an
-[`Arm`](std-core-comptime#struct-arm) or a
-[`Literal`](std-core-comptime#struct-literal); `field.kind` is a
-[`Kind`](std-core-comptime#type-kind), and `field.type` the type
-itself. These exist at compile time only: the compiler fills them, nothing
+[`Arm`](std-core-comptime#struct-arm), a
+[`Literal`](std-core-comptime#struct-literal) or an
+[`Index`](std-core-comptime#struct-index); `field.type` is the
+type itself, a [`Type`](std-core-comptime#struct-type), and
+`field.type.kind` is a [`Kind`](std-core-comptime#type-kind). These exist at compile time only: the compiler fills them, nothing
 constructs one, and naming one in an ordinary type position is an error. But
 they are ordinary declarations to read, and the language server shows them:
 hovering `T`, `field` or `field.index` inside a comptime fn body answers
@@ -603,7 +774,7 @@ differently dispatches on it with an ordinary `when`, exhaustive over the
 arms and, like any `when` with a subject, with no `else`:
 
 ```rust
-[when field.kind] {
+[when field.type.kind] {
     is Struct { … }
     is Union  { … }
     is Tuple  { … }
@@ -644,8 +815,8 @@ parameters, and use it as a type in the branch:
 }
 ```
 
-A binder is the part as written, qualifiers and all; it has a `.kind` like a
-field (`[if E.kind is Union]`), and it is in scope only in the branch the
+A binder is the part as written, qualifiers and all; it is a type, so it has
+a `.kind` as a field's type does (`[if E.kind is Union]`), and it is in scope only in the branch the
 test guards. Under `||` or `!` the test proves nothing about the branch, so a
 binder there is an error. Writing the same binder twice constrains:
 `<K> Pair<K, K>` matches only a pair of one type. On the right of `&&` a
@@ -688,13 +859,13 @@ either finds its arm or is reported by name:
 }
 ```
 
-`[when field.kind]` is the dispatch that is exhaustive over every type at
+`[when field.type.kind]` is the dispatch that is exhaustive over every type at
 once.
 
 That check needs the fields in view, so a **stamped** comptime fn (`<T is
 Struct>`, whose `T` is only known where it is stamped) cannot dispatch on
 `[when f.type]` or `[when f.name]` over `T`'s fields at all: it dispatches on
-`[when f.kind]`, or tests one type at a time with `[if f.type is …]`.
+`[when f.type.kind]`, or tests one type at a time with `[if f.type is …]`.
 
 ### Describing a declaration: comptime qualifiers
 
@@ -897,6 +1068,23 @@ effect list, deductions and return type), and one that a `fns` member is
 fulfilled by must be effect-free, since an implicit parameter may resolve to
 it.
 
+## Errors in a template, and errors at a stamp
+
+A template is checked where it is written, whether or not anything stamps it.
+A head that reads a name nothing declared, such as `[for field in t.fields]`
+(fields are read from the type, `T.fields`, not from a value of it), and a
+template with a result type that can fall off its end, are errors at the
+template, reported once rather than at every `by` site.
+
+What needs the type to know is the stamp's: a `[when field.type.kind]` met a kind it
+has no arm for, a `refuse!`, a call with no overload at a field's type. Those
+land at the `by` site, where the author can act, and say which line of the
+template raised them:
+
+```text
+error: `Person` refused: Cannot encode a function (from comptime fn `describe`, main.sv:15:25)
+```
+
 ## Generic structs
 
 A `by auto` on a **generic struct** works: `struct Wrapper<T> : Ordered<self>
@@ -911,8 +1099,30 @@ with `eq` stamped for `Wrapper<T>` is a function of two `Wrapper<Str>`s, its
 `?Eq<Str>` filled where it is passed, as a `Set<Wrapper<Str>>` needs for its
 `hash`.
 
+A clause can only add the groups `std.core.auto` knows. A written `fn … by`
+declaration at a generic struct works for any template, because it names the
+implicits itself, as a declaration at a generic tuple does:
+
+```rust
+struct Wrapper<T> {
+    value: T,
+    n: Int
+}
+
+fn to_json<T>(t: Wrapper<T>, ?to_json: (T) -> Str) -> Str by to_json
+```
+
+The struct is written at the declaration's own parameters, and the copy for
+`value` calls the `?to_json: (T) -> Str` the declaration takes. Written at
+concrete arguments, as in `fn to_json(t: Wrapper<Int>) -> Str by to_json`, it
+is an ordinary stamp at that instance. A written declaration at a generic
+`type`, a union or an alias of a tuple, is not supported yet: its arms are
+not read at the declaration's arguments, so its fulfilment is written by
+hand.
+
 ## Not there yet: stamping at a call
 
-Recorded rather than shipped: `eq by auto` at a **call**, supplying an
-implicit by stamping, which is how a tuple would get an identity. It is in
-ROADMAP.md.
+An ordinary call is never stamped: the comptime call above exists only inside
+a template, where the expansion knows the argument's type. Recorded rather
+than shipped: `eq by auto` at an ordinary **call**, supplying an implicit by
+stamping, which is how a tuple would get an identity. It is in ROADMAP.md.

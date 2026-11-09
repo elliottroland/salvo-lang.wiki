@@ -62,7 +62,7 @@ import, as [`std.test`](std-test) is. When the file also imports `std.random`, w
 | fn | [`draw`](#fn-draw) | A value of the type wanted where it is called, from that type's generator: `let n: Int = draw(rng)`. |
 | fn | [`draw_with`](#fn-draw_with) | A value of `g`, the generator of the type wanted: `draw_with<Int>(rng, gen())`. |
 | fn | [`map`](#fn-map) | The values of `g`, each passed through `f`. |
-| fn | [`filter_map`](#fn-filter_map) | The values of `g` that `f` turns into something, turned: a draw `f` answers `None` for is drawn again. |
+| fn | [`map_not_null`](#fn-map_not_null) | The values of `g` that `f` turns into something, turned: a draw `f` answers `None` for is drawn again. |
 | fn | [`one_of`](#fn-one_of) | One of `gs`, chosen evenly, then drawn from: the first for a zero draw. |
 | fn | [`weighted`](#fn-weighted) | One of `gs`, chosen by weight, then drawn from: `weighted((9, common), (1, rare))` takes `common` nine times in ten. |
 | fn | [`list_of`](#fn-list_of) | Lists of `g`'s values: empty for a zero draw, mostly short, at most 64 elements, shorter the deeper they are nested. |
@@ -226,10 +226,10 @@ The values of `g`, each passed through `f`.
 let evens: Gen<Int> = map(gen(0, 50), (n) -> n * 2)
 ```
 
-### fn filter_map
+### fn map_not_null
 
 ```rust
-fn filter_map<T, U>(g: Gen<T>, f: (T) -> U?) [] -> Gen<U> => !g, !f
+fn map_not_null<T, U>(g: Gen<T>, f: (T) -> U?) [] -> Gen<U> => !g, !f
 ```
 
 The values of `g` that `f` turns into something, turned: a draw `f`

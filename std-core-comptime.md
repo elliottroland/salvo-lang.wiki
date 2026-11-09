@@ -9,7 +9,7 @@ A `comptime fn` is code that runs over the *shape* of a type while the
 program is compiled, and is stamped out once per type that asks for it,
 as `by auto` does for `cmp` and `hash` ([`std.core.auto`](std-core-auto)). Inside one, the
 bound type parameter `T` is described by the structs declared here: `T` is
-a [`Struct`](#struct-struct) or a [`Union`](#struct-union), `T.fields` is a list of [`Field`](#struct-field)s, and
+a [`Struct`](#struct-struct), a [`Union`](#struct-union) or a [`Tuple`](#struct-tuple), `T.fields` is a list of [`Field`](#struct-field)s, and
 `[for field in T.fields]` unrolls its body once per field:
 
 ```rust
@@ -38,11 +38,12 @@ shown on hover.
 **A type and its kind.** A binder's `.type` is the type itself: written
 in brackets, it can be used as a type inside the body
 (`let x: [field.type] = …`), and `field.type is Str` compares it. What
-*kind* of type it is (a struct, a union, a tuple…) is a separate member,
-`.kind`, a [`Kind`](#type-kind), so a program type that happens to be called `Union` is
-never mistaken for the kind. A `[when field.kind]` must handle every kind,
-so a kind added to the language is an error in each comptime fn that has
-not considered it.
+*kind* of type it is (a struct, a union, a tuple…) belongs to the type, as
+its member `.kind`, a [`Kind`](#type-kind): `field.type.kind is Struct`. The kind is a
+member apart from the type, so a program type that happens to be called
+`Union` is never mistaken for the kind. A `[when field.type.kind]` must
+handle every kind, so a kind added to the language is an error in each
+comptime fn that has not considered it.
 
 The Compile-time functions topic explains how a comptime fn is written and
 stamped.
@@ -53,16 +54,17 @@ stamped.
 |---|---|---|
 | struct | [`Struct`](#struct-struct) | A struct type: its name, its fields in declaration order, and what it declares about itself. |
 | struct | [`Union`](#struct-union) | A named union type (`type Source = A \| B \| None`): its declared arms, `None` included, in declaration order. |
-| struct | [`Tuple`](#struct-tuple) | A tuple type: its element types, in order. |
+| struct | [`Tuple`](#struct-tuple) | A tuple type, such as `(Str, Int)`: its elements, in order. |
 | struct | [`FnType`](#struct-fntype) | A function type. |
 | struct | [`Basic`](#struct-basic) | A type declared `intrinsic type`, such as `Int`, `Str` or `List<T>`: there is nothing to look inside, so a comptime fn calls the functions it needs at it. |
 | struct | [`Generic`](#struct-generic) | A type parameter of the struct being stamped, such as the `T` of `Wrapper<T>`: opaque to the comptime fn, like a [`Basic`](#struct-basic). |
 | type | [`Opaque`](#type-opaque) | The two kinds a comptime fn cannot look inside, for when it does not care which: `is Opaque` matches a [`Basic`](#struct-basic) or a [`Generic`](#struct-generic). |
-| type | [`Kind`](#type-kind) | Every kind of type: what a field's or an arm's `.kind` is. |
+| type | [`Kind`](#type-kind) | Every kind of type: what a [`Type`](#struct-type)'s `.kind` is, as `field.type.kind` reads it for a field's type. |
 | struct | [`Type`](#struct-type) | A type itself, as a binder's `.type` holds it. |
 | struct | [`Literal`](#struct-literal) | One member of a literal union, such as `"json"` of `"json" \| "text"`, as `[for lit in field.type.literals]` walks them in declaration order. |
 | struct | [`Value`](#struct-value) | A value written in a declaration, as a field's `.default` holds it: in each copy it is that expression, evaluated where it was declared, so a default that calls a private function of its module still works. |
 | struct | [`Field`](#struct-field) | One field of a [`Struct`](#struct-struct), as `[for field in T.fields]` binds it. |
+| struct | [`Index`](#struct-index) | One element position of a [`Tuple`](#struct-tuple), as `[for index in T.indices]` binds it. |
 | struct | [`Arm`](#struct-arm) | One arm of a [`Union`](#struct-union), as `[for arm in T.arms]` or a `[when value]` arm binds it. |
 | fn | [`size`](#fn-size) | The number of elements of `xs`. |
 | fn | [`get`](#fn-get) | The element of `xs` at index `i`, from zero, or `None` past its end. |
@@ -110,11 +112,32 @@ A named union type (`type Source = A | B | None`): its declared arms,
 struct Tuple
 ```
 
-A tuple type: its element types, in order.
+A tuple type, such as `(Str, Int)`: its elements, in order.
+
+A tuple has no name and no declaration, so a comptime fn over one is
+stamped at a written tuple type (`fn show(t: (Str, Int)) -> Str by show`),
+and walks its elements by position with `[for index in T.indices]`:
+
+```rust
+comptime fn show<T is Tuple>(t: T) [] -> Str => t {
+    let out: Mut Str = Mut Str("(")
+    [for index in T.indices] {
+        [if !index.first] {
+            append@string(out, ", ")
+        }
+        append@string(out, to_str@[site](t.[index]))
+    }
+    append@string(out, ")")
+    return out
+}
+
+fn show(t: (Str, Int)) [] -> Str by show           // ("a", 1) answers "(a, 1)"
+```
 
 **Fields**
 
 - `elems: List<Type>` — The element types, in order.
+- `indices: List<Index>` — The element positions, in order: what `[for index in T.indices]` unrolls.
 
 ### struct FnType
 
@@ -167,9 +190,10 @@ which: `is Opaque` matches a [`Basic`](#struct-basic) or a [`Generic`](#struct-g
 type Kind = Struct | Union | Tuple | FnType | Opaque
 ```
 
-Every kind of type: what a field's or an arm's `.kind` is.
+Every kind of type: what a [`Type`](#struct-type)'s `.kind` is, as `field.type.kind`
+reads it for a field's type.
 
-A `[when field.kind]` must handle every arm, with no `else`, so a kind
+A `[when field.type.kind]` must handle every arm, with no `else`, so a kind
 added to the language is an error in every comptime fn that did not
 consider it, rather than a case silently skipped.
 
@@ -177,7 +201,7 @@ consider it, rather than a case silently skipped.
 comptime fn kinds<T is Struct>(value: T) [] -> Str => value {
     let out: Mut Str = Mut Str("")
     [for field in T.fields] {
-        [when field.kind] {
+        [when field.type.kind] {
             is Struct { append@string(out, "s") }
             is Union { append@string(out, "u") }
             is Tuple { append@string(out, "t") }
@@ -203,9 +227,13 @@ A type itself, as a binder's `.type` holds it.
 
 Written in brackets it is usable as a type inside the body
 (`[field.type]`), and `field.type is Str` compares it; what kind of type it
-is, is the binder's `.kind`. The members of a literal union
-(`"json" | "text"`) are `.literals`, a list of [`Literal`](#struct-literal)s that
-`[for lit in field.type.literals]` walks.
+is, is its `.kind`. The members of a literal union (`"json" | "text"`) are
+`.literals`, a list of [`Literal`](#struct-literal)s that `[for lit in field.type.literals]`
+walks.
+
+**Fields**
+
+- `kind: Kind` — What kind of type it is, a [`Kind`](#type-kind): tested in a comptime head (`[if field.type.kind is Struct]`) or dispatched on with an exhaustive `[when field.type.kind]`, and never read as a value.
 
 ### struct Literal
 
@@ -245,13 +273,31 @@ One field of a [`Struct`](#struct-struct), as `[for field in T.fields]` binds it
 **Fields**
 
 - `name: Str` — The declared name: a literal of the union of the struct's field names (`"x" | "y"` for `Point`), tested with `field.name is "x"` or an exhaustive `[when field.name]`, and a `Str` literal in each copy.
-- `kind: Kind` — What kind of type the field has.
-- `type: Type` — The declared type; usable as a type inside the body as `[field.type]`.
+- `type: Type` — The declared type; usable as a type inside the body as `[field.type]`, and what kind of type it is as `field.type.kind`.
 - `index: Int` — The declared position, from zero.
 - `first: Bool` — Whether it is the first field.
 - `last: Bool` — Whether it is the last field.
 - `default: Value?` — The declared default (`port: Int = 8080`), or `None` when the field has none: read as an expression in a copy (`field.default`), evaluated where the struct is declared, and tested with `[if field.default is None]`. A declared `= None` is a default.
 - `docs: Str?` — The doc comment above the field, its lines joined, or `None`: a `Str` literal in a copy that has one, tested with `[if field.docs is None]`.
+
+### struct Index
+
+```rust
+struct Index
+```
+
+One element position of a [`Tuple`](#struct-tuple), as `[for index in T.indices]` binds it.
+
+`t.[index]` reads the element at this position of a tuple value `t`: in the
+copy for the second element it is `t.1`. An element has no name, so an
+`Index` has none either.
+
+**Fields**
+
+- `index: Int` — The position, from zero: `1` in the copy that reads `t.1`.
+- `first: Bool` — Whether it is the first element.
+- `last: Bool` — Whether it is the last element.
+- `type: Type` — The element's type; usable as a type inside the body as `[index.type]`, and what kind of type it is as `index.type.kind`.
 
 ### struct Arm
 
@@ -265,8 +311,7 @@ binds it.
 **Fields**
 
 - `name: Str` — The struct's name for a struct arm, otherwise the type's text (`None`): a literal of the union of the arm names.
-- `kind: Kind` — What kind of type the arm is.
-- `type: Type` — The arm's type; usable as a type inside the body as `[arm.type]`.
+- `type: Type` — The arm's type; usable as a type inside the body as `[arm.type]`, and what kind of type it is as `arm.type.kind`.
 - `index: Int` — The declared position, from zero. Arms order by it in the structural `cmp`.
 - `first: Bool` — Whether it is the first arm.
 - `last: Bool` — Whether it is the last arm.
