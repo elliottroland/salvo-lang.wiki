@@ -961,7 +961,7 @@ actor effect Sequencer {
 ### handler Sharded
 
 ```rust
-handler Sharded<E>(group: eff[ActorGroup<E>], config: RouteConfig, key: (Message<E>) -> Long?) for E
+handler Sharded<E>(group: eff[ActorGroup<E>], config: RouteConfig, key: (message[E]) -> Long?) for E
 ```
 
 The router that sends each message to the member of `group` that owns
@@ -984,7 +984,7 @@ actor effect Inventory {
     send fn reserve(ShardKey sku: Str, qty: Int, out: Reply<Str>) => !sku, !out
 }
 
-fn key(m: Message<Inventory>) [] -> Long? => m by shard
+fn key(m: message[Inventory]) [] -> Long? => m by shard
 
 fn shop(stock: eff[ActorGroup<Inventory>]) [use, Console] -> None => !stock {
     use Sharded(stock)
@@ -1134,7 +1134,7 @@ A failure as one line of text: `unreachable: b:1`, or
 send fn receive_frame(from: NodeEndpoint, frame: Bytes) -> None => !from, !frame
 ```
 
-**Message** `Inbound.ReceiveFrame`: a send of `receive_frame` as a value, the arm of `Message<Inbound>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `Inbound.ReceiveFrame`: a send of `receive_frame` as a value, one of `message[Inbound]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -1234,7 +1234,7 @@ handler Counting() for Ordered Counter {
 send fn send_frame(to: NodeEndpoint, frame: Bytes) -> None => !to, !frame
 ```
 
-**Message** `Outbound.SendFrame`: a send of `send_frame` as a value, the arm of `Message<Outbound>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `Outbound.SendFrame`: a send of `send_frame` as a value, one of `message[Outbound]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -1308,7 +1308,7 @@ send fn members(out: Reply<List<Node>>) -> None => !out
 
 Answers every node this node knows of, itself excluded.
 
-**Message** `NodeGroup.Members`: a send of `members` as a value, the arm of `Message<NodeGroup>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `NodeGroup.Members`: a send of `members` as a value, one of `message[NodeGroup]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -1323,7 +1323,7 @@ send fn subscribe(w: eff[NodeGroupWatcher]) -> None => !w
 Subscribes `w`: it first hears `joined` for every node already known,
 then hears of every arrival and departure.
 
-**Message** `NodeGroup.Subscribe`: a send of `subscribe` as a value, the arm of `Message<NodeGroup>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `NodeGroup.Subscribe`: a send of `subscribe` as a value, one of `message[NodeGroup]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -1337,7 +1337,7 @@ send fn leave() -> None
 
 Tells every known peer this node is leaving.
 
-**Message** `NodeGroup.Leave`: a send of `leave` as a value, the arm of `Message<NodeGroup>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `NodeGroup.Leave`: a send of `leave` as a value, one of `message[NodeGroup]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 
 ### fn NodeGroupWatcher.joined
@@ -1348,7 +1348,7 @@ send fn joined(n: Node) -> None => !n
 
 `n` has joined, or was already known when the subscriber subscribed.
 
-**Message** `NodeGroupWatcher.Joined`: a send of `joined` as a value, the arm of `Message<NodeGroupWatcher>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `NodeGroupWatcher.Joined`: a send of `joined` as a value, one of `message[NodeGroupWatcher]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -1362,7 +1362,7 @@ send fn left(n: Node, why: Str) -> None => !n, !why
 
 `n` has gone; `why` is `"left"` when it announced it with `leave`.
 
-**Message** `NodeGroupWatcher.Left`: a send of `left` as a value, the arm of `Message<NodeGroupWatcher>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `NodeGroupWatcher.Left`: a send of `left` as a value, one of `message[NodeGroupWatcher]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -1632,7 +1632,7 @@ send fn attach(at: NodeEndpoint, sink: eff[Inbound]) -> None => !at, !sink
 Registers `sink` as the listener at `at`, replacing any previous one,
 and brings a killed endpoint back. `MemTransport.listen` sends it.
 
-**Message** `MemNet.Attach`: a send of `attach` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `MemNet.Attach`: a send of `attach` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -1647,7 +1647,7 @@ send fn detach(at: NodeEndpoint) -> None => !at
 
 Drops the listener at `at`. `MemTransport.unlisten` sends it.
 
-**Message** `MemNet.Detach`: a send of `detach` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `MemNet.Detach`: a send of `detach` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -1664,7 +1664,7 @@ when `to` is partitioned from `from`, killed, or has no listener; an
 answered listener counts as one delivered frame. `MemTransport.deliver`
 asks it.
 
-**Message** `MemNet.Route`: a send of `route` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `MemNet.Route`: a send of `route` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -1680,7 +1680,7 @@ send fn partition(a: NodeEndpoint, b: NodeEndpoint) -> None => !a, !b
 
 Severs `a` from `b`, in both directions, until `heal(a, b)`.
 
-**Message** `MemNet.Partition`: a send of `partition` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `MemNet.Partition`: a send of `partition` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -1695,7 +1695,7 @@ send fn heal(a: NodeEndpoint, b: NodeEndpoint) -> None => !a, !b
 
 Undoes `partition(a, b)`.
 
-**Message** `MemNet.Heal`: a send of `heal` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `MemNet.Heal`: a send of `heal` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -1711,7 +1711,7 @@ send fn kill(node: NodeEndpoint) -> None => !node
 Takes `node` off the network: its listener is dropped, and every frame
 to it is unreachable until something listens there again.
 
-**Message** `MemNet.Kill`: a send of `kill` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `MemNet.Kill`: a send of `kill` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -1726,7 +1726,7 @@ send fn delivered(out: Reply<Int>) -> None => !out
 Answers how many frames have been routed so far: what a test checks
 after a partition to see that nothing got through.
 
-**Message** `MemNet.Delivered`: a send of `delivered` as a value, the arm of `Message<MemNet>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `MemNet.Delivered`: a send of `delivered` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 

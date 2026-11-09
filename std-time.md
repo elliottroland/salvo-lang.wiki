@@ -766,7 +766,7 @@ Sends `done` once at least `wait` has passed. A `wait` of zero or less
 fires as soon as the scheduler looks, which is still a later
 activation and never inside the call to `after`.
 
-**Message** `Timer.After`: a send of `after` as a value, the arm of `Message<Timer>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `Timer.After`: a send of `after` as a value, one of `message[Timer]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 
@@ -782,7 +782,7 @@ send fn advance(by: Duration) -> None => !by
 Moves virtual time forward by `by`, firing every deadline it reaches,
 in deadline order.
 
-**Message** `TimerCtl.Advance`: a send of `advance` as a value, the arm of `Message<TimerCtl>` it is (built, matched and handed on with [`forward`](std-core-actor#fn-forward) like any struct).
+**Message** `TimerCtl.Advance`: a send of `advance` as a value, one of `message[TimerCtl]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
 
 **Fields**
 

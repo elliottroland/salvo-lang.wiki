@@ -38,6 +38,8 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`append`](std-core-bytes#fn-append) | function | [`std.core.bytes`](std-core-bytes) | Appends every byte of `more` to the end of `data`. |
 | [`append`](std-core-list#fn-append) | function | [`std.core.list`](std-core-list) | Moves every element of an array onto the end of a list, in order, spending the array. |
 | [`append`](std-core-string#fn-append) | function | [`std.core.string`](std-core-string) | Appends `text` to the end of `str`, in place. |
+| [`arg_or`](std-test#fn-arg_or) | function | [`std.test`](std-test) | A kind argument `key` the test wrote as `fallback`: the `--arg` flag overrides it, and the manifest does not. |
+| [`arg_or_manifest`](std-test#fn-arg_or_manifest) | function | [`std.test`](std-test) | A kind argument `key` the test did not write: the `--arg` flag, else the manifest's `[test.args]`, else `fallback`. |
 | [`arg_spec`](std-args#fn-arg_spec) | function | [`std.args`](std-args) | The [`Spec`](std-args#struct-spec) of a struct `T`, built from its fields: what `: FromArgs<self> by args` stamps as the struct's `arg_spec`. |
 | [`ArgError`](std-args#type-argerror) | type | [`std.args`](std-args) | Every way a command line can fail to parse, and the request for help. |
 | [`Args`](std-args#effect-args) | effect | [`std.args`](std-args) | Reading the program's command-line arguments. |
@@ -50,6 +52,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`at`](std-core-deque#fn-at) | function | [`std.core.deque`](std-core-deque) | A handle to the element at an index from the front, through which it can be changed in place, or `None` when the index is out of range. |
 | [`at`](std-core-list#fn-at) | function | [`std.core.list`](std-core-list) | A handle to the element at an index, through which it can be changed in place, or `None` when the index is out of range. |
 | [`at`](std-core-map#fn-at) | function | [`std.core.map`](std-core-map) | A handle to the value stored under a key, through which it can be changed in place, or `None` when the key is absent. |
+| [`attempt_rng`](std-test-property#fn-attempt_rng) | function | [`std.test.property`](std-test-property) | The randomness of the run [`next_attempt`](std-test-property#fn-next_attempt) readied: a live source seeded for this run, or the draws a replay replays. |
 | [`await_answer`](std-runtime#fn-await_answer) | function | [`std.runtime`](std-runtime) | Waits for the answer to the token minted with `wid`, and answers it: the second half of `waitfor`. |
 
 ## B
@@ -58,6 +61,8 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 |---|---|---|---|
 | [`Basic`](std-core-comptime#struct-basic) | struct | [`std.core.comptime`](std-core-comptime) | A type declared `intrinsic type`, such as `Int`, `Str` or `List<T>`: there is nothing to look inside, so a comptime fn calls the functions it needs at it. |
 | [`begin_actor_test`](std-test-actor#fn-begin_actor_test) | function | [`std.test.actor`](std-test-actor) | Puts the program on a fresh virtual runtime for the next actor test: a new scheduler with no actors and no pending deadline, the clock at zero, and randomness drawn from `seed`. |
+| [`begin_property_attempt`](std-test-property#fn-begin_property_attempt) | function | [`std.test.property`](std-test-property) | Starts a run on a fresh virtual runtime, seeded with `seed` (the run's first draw, so a replay replays the scheduling too). |
+| [`below`](std-test-random#fn-below) | function | [`std.test.random`](std-test-random) | A draw in `0` to `n - 1`, for an `n` of at least 1; `0` for a zero draw. |
 | [`between`](std-time#fn-between) | function | [`std.time`](std-time) | The span from `start` to `end` on the wall clock, negative when `end` is the earlier. |
 | [`binary_search`](std-core-list#fn-binary_search) | function | [`std.core.list`](std-core-list) | Finds an element in a sorted list and answers its index, or `None`. |
 | [`bit_and`](std-core-basic#fn-bit_and) | function | [`std.core.basic`](std-core-basic) | The bits set in both operands: bitwise and. |
@@ -70,6 +75,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`Body`](std-runtime#type-body) | type | [`std.runtime`](std-runtime) | An actor's body: its handler and the dispatch that runs one activation. |
 | [`body_of`](std-runtime#fn-body_of) | function | [`std.runtime`](std-runtime) | Makes a body from `f`, the function the host keeps and calls once per activation. |
 | [`Bool`](std-core-basic#type-bool) | type | [`std.core.basic`](std-core-basic) | `true` or `false`. |
+| [`bool`](std-test-random#fn-bool) | function | [`std.test.random`](std-test-random) | A coin: `false` for a zero draw. |
 | [`both`](std-core-result#fn-both) | function | [`std.core.result`](std-core-result) | Both outcomes' values as a pair, or every error either one holds. |
 | [`Byte`](std-core-basic#type-byte) | type | [`std.core.basic`](std-core-basic) | A byte: an unsigned 8-bit value, 0 to 255. |
 | [`byte_size`](std-core-string#fn-byte_size) | function | [`std.core.string`](std-core-string) | The number of **bytes** `str` takes in UTF-8. |
@@ -83,12 +89,14 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 |---|---|---|---|
 | [`Char`](std-core-basic#type-char) | type | [`std.core.basic`](std-core-basic) | A character: `'S'`. |
 | [`char_at`](std-core-string#fn-char_at) | function | [`std.core.string`](std-core-string) | The character at `index`, or `None` when `index` is negative or not less than [`size`](std-core-string#fn-size). |
+| [`check`](std-test-property#fn-check) | function | [`std.test.property`](std-test-property) | `property` checked over `runs` values of its parameter's type, inside an ordinary test: the first failure is shrunk, and thrown as one `Failure` naming the simplest value that fails. |
 | [`Checked`](std-core-checked#struct-checked) | struct | [`std.core.checked`](std-core-checked) | A value wrapped so that the caller has to look at it: through [`detach`](std-core-checked#fn-detach), which answers it, or [`ignore`](std-core-checked#fn-ignore), which discards it. |
 | [`checked`](std-core-checked#fn-checked) | function | [`std.core.checked`](std-core-checked) | Wraps a value in the obligation to look at it. |
 | [`checkin_in`](std-runtime-streams#fn-checkin_in) | function | [`std.runtime.streams`](std-runtime-streams) | Puts a readable entry back in the table under its handle, waking any operation waiting for it. |
 | [`checkin_out`](std-runtime-streams#fn-checkin_out) | function | [`std.runtime.streams`](std-runtime-streams) | Puts a writable entry back in the table under its handle, waking any operation waiting for it. |
 | [`checkout_in`](std-runtime-streams#fn-checkout_in) | function | [`std.runtime.streams`](std-runtime-streams) | Checks the readable entry `handle` out of the table, for the caller to work on with no lock held. |
 | [`checkout_out`](std-runtime-streams#fn-checkout_out) | function | [`std.runtime.streams`](std-runtime-streams) | Checks the writable entry `handle` out of the table: [`checkout_in`](std-runtime-streams#fn-checkout_in) for the write side, ended by [`checkin_out`](std-runtime-streams#fn-checkin_out) or [`close_out`](std-runtime-streams#fn-close_out). |
+| [`choose`](std-test-random#fn-choose) | function | [`std.test.random`](std-test-random) | A draw in `0` to `n - 1`: which of `n` choices to take. |
 | [`Chunk`](std-runtime-streams#struct-chunk) | struct | [`std.runtime.streams`](std-runtime-streams) | What [`receive`](std-runtime-streams#fn-receive) answers: one chunk of a stream, or its end. |
 | [`Chunks`](std-stream#struct-chunks) | struct | [`std.stream`](std-stream) | An iterator over a stream's bytes, a chunk at a time, as [`chunks`](std-stream#fn-chunks) answers. |
 | [`chunks`](std-stream#fn-chunks) | function | [`std.stream`](std-stream) | An iterator over the bytes of a stream, in chunks of up to `size` bytes. |
@@ -148,15 +156,20 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`deque_of`](std-core-deque#fn-deque_of) | function | [`std.core.deque`](std-core-deque) | Builds a deque of the elements written, front to back; with none, an empty deque. |
 | [`DequeIter`](std-core-deque#struct-dequeiter) | struct | [`std.core.deque`](std-core-deque) | The iterator [`iter`](std-core-deque#fn-iter) answers over a deque: the deque, borrowed, and a position in it. |
 | [`DequeReversedIter`](std-core-deque#struct-dequereversediter) | struct | [`std.core.deque`](std-core-deque) | The iterator [`reversed`](std-core-deque#fn-reversed) answers over a deque: the deque, borrowed, and the index of the next element to emit, counting down. |
+| [`derive_seed`](std-test-property#fn-derive_seed) | function | [`std.test.property`](std-test-property) | A property's own seed: the run's, mixed with the test's id, so that running one test with a filter draws what the full run drew. |
 | [`detach`](std-core-checked#fn-detach) | function | [`std.core.checked`](std-core-checked) | Settles the obligation and answers the value inside, for a caller that means to act on it. |
 | [`detach`](std-core-seq#fn-detach) | function | [`std.core.seq`](std-core-seq) | Ends a [`Mapping`](std-core-seq#struct-mapping) and answers its source, at the position it reached. |
 | [`Distinct`](std-core-set#qualifier-distinct) | qualifier | [`std.core.set`](std-core-set) | The claim that a list holds no duplicates. |
 | [`divide`](std-core-basic#fn-divide) | function | [`std.core.basic`](std-core-basic) | Divides `a` by `b`: what `a / b` calls. |
 | [`Double`](std-core-basic#type-double) | type | [`std.core.basic`](std-core-basic) | A 64-bit floating-point number, the type of a literal with a decimal point such as `1.5`. |
+| [`double`](std-test-random#fn-double) | function | [`std.test.random`](std-test-random) | A double in `[0, 1)`: `0.0` for a zero draw. |
 | [`drain`](std-core-array#fn-drain) | function | [`std.core.array`](std-core-array) | Consumes an array and hands each element to `each`, in order. |
 | [`drain`](std-core-deque#fn-drain) | function | [`std.core.deque`](std-core-deque) | Consumes the deque and hands every element to a function, front to back. |
 | [`drain`](std-core-list#fn-drain) | function | [`std.core.list`](std-core-list) | Consumes the list and hands every element to a function, in order. |
 | [`drain`](std-core-map#fn-drain) | function | [`std.core.map`](std-core-map) | Consumes the map and hands every value to a function, in insertion order. |
+| [`draw`](std-test-random#fn-draw) | function | [`std.test.random`](std-test-random) | A value of the type wanted where it is called, from that type's generator: `let n: Int = draw(rng)`. |
+| [`draw_with`](std-test-random#fn-draw_with) | function | [`std.test.random`](std-test-random) | A value of `g`, the generator of the type wanted: `draw_with<Int>(rng, gen())`. |
+| [`draws_of`](std-test-random#fn-draws_of) | function | [`std.test.random`](std-test-random) | Every draw `rng` has answered so far, in order. |
 | [`drop`](std-core-seq#fn-drop) | function | [`std.core.seq`](std-core-seq) | Discards a value. |
 | [`drop_body`](std-runtime#fn-drop_body) | function | [`std.runtime`](std-runtime) | Drops a body: the actor's handler and state with it. |
 | [`drop_dyn`](std-runtime#fn-drop_dyn) | function | [`std.runtime`](std-runtime) | Drops an erased value nobody is owed anything for, such as a message sent to an actor that has died. |
@@ -218,6 +231,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 
 | Name | Kind | Module | Summary |
 |---|---|---|---|
+| [`Failed`](std-test#struct-failed) | struct | [`std.test`](std-test) | A test that failed: the failure first, then detail lines the report shows under it (where it was found, its parameters, how to run it again). |
 | [`Failure`](std-test#struct-failure) | struct | [`std.test`](std-test) | Why a test failed: the message the report prints under the test's line. |
 | [`Fault`](std-core-actor#struct-fault) | struct | [`std.core.actor`](std-core-actor) | Why a task, or an actor nobody watched, died: what a pool's fault sink receives. |
 | [`Fault`](std-runtime-streams#struct-fault) | struct | [`std.runtime.streams`](std-runtime-streams) | A failure recorded against a stream: bytes that were not valid UTF-8, or an error the host reported. |
@@ -229,6 +243,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`fill_from`](std-stream#fn-fill_from) | function | [`std.stream`](std-stream) | Appends everything left in a stream to a buffer, answering how many bytes that was. |
 | [`filter`](std-core-comptime#fn-filter) | function | [`std.core.comptime`](std-core-comptime) | The elements of `xs` for which `keep` answers true, in order. |
 | [`filter`](std-core-seq#fn-filter) | function | [`std.core.seq`](std-core-seq) | The elements of an iterator that a predicate accepts, in order. |
+| [`filter_map`](std-test-random#fn-filter_map) | function | [`std.test.random`](std-test-random) | The values of `g` that `f` turns into something, turned: a draw `f` answers `None` for is drawn again. |
 | [`filter_to`](std-core-seq#fn-filter_to) | function | [`std.core.seq`](std-core-seq) | Adds a **copy** of each element of an iterator that a predicate accepts to a collection you provide, which it hands back. |
 | [`Filtering`](std-core-seq#struct-filtering) | struct | [`std.core.seq`](std-core-seq) | The iterator [`filtering`](std-core-seq#fn-filtering) answers: the elements of its source that a predicate accepts. |
 | [`filtering`](std-core-seq#fn-filtering) | function | [`std.core.seq`](std-core-seq) | An iterator over the elements of another iterator that a predicate accepts: the lazy form of [`filter`](std-core-seq#fn-filter). |
@@ -241,11 +256,12 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`first`](std-core-deque#fn-first) | function | [`std.core.deque`](std-core-deque) | The front element, borrowed, or `None` when the deque is empty. |
 | [`first`](std-core-list#fn-first) | function | [`std.core.list`](std-core-list) | The first element, borrowed, or `None` when the list is empty. |
 | [`first_key`](std-core-sorted#fn-first_key) | function | [`std.core.sorted`](std-core-sorted) | The first key in the map's order, the smallest, or `None` when the map is empty. |
+| [`Flaky`](std-test#struct-flaky) | struct | [`std.test`](std-test) | A test that failed, and failed to fail again when replayed: something besides what the test controls decided it. |
+| [`flaky`](std-test-property#fn-flaky) | function | [`std.test.property`](std-test-property) | Whether the property failed only once: its simplest failure passed when replayed, so something besides its draws decided it. |
 | [`Float`](std-core-basic#type-float) | type | [`std.core.basic`](std-core-basic) | A 32-bit floating-point number, written with an `f` suffix: `1.5f`. |
 | [`flush`](std-runtime-routing#fn-flush) | function | [`std.runtime.routing`](std-runtime-routing) | Sends every staged frame through its node's outbound hook. |
 | [`flush`](std-runtime-streams#fn-flush) | function | [`std.runtime.streams`](std-runtime-streams) | Flushes the host stream and answers the recorded failure, if any: the flush's own, or one an earlier write recorded. |
 | [`FnType`](std-core-comptime#struct-fntype) | struct | [`std.core.comptime`](std-core-comptime) | A function type. |
-| [`forward`](std-core-actor#fn-forward) | function | [`std.core.actor`](std-core-actor) | Sends message `m` on to `to`, as if its member had been called there: `forward(to, m)` for an `Inventory.Reserve` is `to.reserve(m.sku, m.qty, m.out)`. |
 | [`Found`](std-args#struct-found) | struct | [`std.args`](std-args) | What a scan of a command line against a [`Spec`](std-args#struct-spec) found: the values by field, the errors, and whether help was asked for. |
 | [`Found`](std-runtime-routing#struct-found) | struct | [`std.runtime.routing`](std-runtime-routing) | What looking up an identity found: the index `idx` of the actor or proxy that stands for it. |
 | [`fresh_handle`](std-runtime-streams#fn-fresh_handle) | function | [`std.runtime.streams`](std-runtime-streams) | A handle for a new stream, unique in the process. |
@@ -261,6 +277,8 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 
 | Name | Kind | Module | Summary |
 |---|---|---|---|
+| [`Gen`](std-test-random#struct-gen) | struct | [`std.test.random`](std-test-random) | How to make random values of a type: a function from an [`Rng`](std-test-random#struct-rng) to a value, drawing from it alone. |
+| [`gen`](std-test-random#fn-gen) | function | [`std.test.random`](std-test-random) | `Int`s: small ones mostly, `0`, `1`, `-1` and both extremes one draw in eight; `0` for a zero draw. |
 | [`Generic`](std-core-comptime#struct-generic) | struct | [`std.core.comptime`](std-core-comptime) | A type parameter of the struct being stamped, such as the `T` of `Wrapper<T>`: opaque to the comptime fn, like a [`Basic`](std-core-comptime#struct-basic). |
 | [`get`](std-core-array#fn-get) | function | [`std.core.array`](std-core-array) | The element at `index`, or `None` when the index is out of range (negative, or not less than the size). |
 | [`get`](std-core-buffer#fn-get) | function | [`std.core.buffer`](std-core-buffer) | The value in a slot, or `None` when the index is out of range at either end. |
@@ -322,6 +340,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`InStream`](std-stream#struct-instream) | struct | [`std.stream`](std-stream) | A stream open for reading. |
 | [`Int`](std-core-basic#type-int) | type | [`std.core.basic`](std-core-basic) | A 32-bit signed integer, the type of a whole-number literal such as `42`. |
 | [`int_buffer`](std-core-buffer#fn-int_buffer) | function | [`std.core.buffer`](std-core-buffer) | Makes an `IntBuffer` of a given number of slots, every one holding a given value. |
+| [`int_in`](std-test-random#fn-int_in) | function | [`std.test.random`](std-test-random) | A draw in `lo` to `hi`, both included; `lo` for a zero draw. |
 | [`IntBuffer`](std-core-buffer#type-intbuffer) | type | [`std.core.buffer`](std-core-buffer) | A fixed-length array of `Int`s, every slot written when it is made. |
 | [`IntBufferIter`](std-core-buffer#struct-intbufferiter) | struct | [`std.core.buffer`](std-core-buffer) | The iterator [`iter`](std-core-buffer#fn-iter) answers over an `IntBuffer`: the buffer, borrowed, and the next slot. |
 | [`Invalid`](std-args#struct-invalid) | struct | [`std.args`](std-args) | A value an option or positional argument does not accept, and why: it does not parse as the field's type, is not one of its choices, fails a qualifier, or was given to a switch. |
@@ -380,12 +399,15 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`List`](std-core-list#type-list) | type | [`std.core.list`](std-core-list) | An ordered, growable sequence of elements, read by index from 0. |
 | [`List`](std-core-list#fn-list) | function | [`std.core.list`](std-core-list) | Builds a list of the elements written, in order; with none, an empty list. |
 | [`list_by`](std-core-list#fn-list_by) | function | [`std.core.list`](std-core-list) | Builds a list of a given size, each element computed from its index. |
+| [`list_of`](std-test-random#fn-list_of) | function | [`std.test.random`](std-test-random) | Lists of `g`'s values: empty for a zero draw, mostly short, at most 64 elements, shorter the deeper they are nested. |
 | [`ListEnumerateIter`](std-core-list#struct-listenumerateiter) | struct | [`std.core.list`](std-core-list) | The iterator [`enumerate`](std-core-list#fn-enumerate) and [`enumerate_rev`](std-core-list#fn-enumerate_rev) answer: the list, borrowed, the index of the next element, and the direction. |
 | [`ListIter`](std-core-list#struct-listiter) | struct | [`std.core.list`](std-core-list) | The iterator [`iter`](std-core-list#fn-iter) answers: a list, borrowed, and a position in it. |
 | [`ListReversedIter`](std-core-list#struct-listreversediter) | struct | [`std.core.list`](std-core-list) | The iterator [`reversed`](std-core-list#fn-reversed) answers: the list, borrowed, and the index of the next element to emit, counting down. |
 | [`Literal`](std-core-comptime#struct-literal) | struct | [`std.core.comptime`](std-core-comptime) | One member of a literal union, such as `"json"` of `"json" \| "text"`, as `[for lit in field.type.literals]` walks them in declaration order. |
+| [`live_rng`](std-test-random#fn-live_rng) | function | [`std.test.random`](std-test-random) | A live source, seeded with `seed`. |
 | [`local_protocols`](std-runtime-routing#fn-local_protocols) | function | [`std.runtime.routing`](std-runtime-routing) | This program's protocol table, as registered. |
 | [`Long`](std-core-basic#type-long) | type | [`std.core.basic`](std-core-basic) | A 64-bit signed integer, written with an `L` suffix: `42L`. |
+| [`long`](std-test-random#fn-long) | function | [`std.test.random`](std-test-random) | The next 64 random bits: every other draw is made of these. |
 | [`long_buffer`](std-core-buffer#fn-long_buffer) | function | [`std.core.buffer`](std-core-buffer) | Makes a `LongBuffer`: [`int_buffer`](std-core-buffer#fn-int_buffer) over `Long`. |
 | [`LongBuffer`](std-core-buffer#type-longbuffer) | type | [`std.core.buffer`](std-core-buffer) | A fixed-length array of `Long`s: [`IntBuffer`](std-core-buffer#type-intbuffer) over `Long`. |
 | [`LongBufferIter`](std-core-buffer#struct-longbufferiter) | struct | [`std.core.buffer`](std-core-buffer) | The iterator [`iter`](std-core-buffer#fn-iter) answers over a `LongBuffer`: the buffer, borrowed, and the next slot. |
@@ -404,6 +426,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`Map`](std-core-map#type-map) | type | [`std.core.map`](std-core-map) | A map from keys of type `K` to values of type `V`, kept in insertion order. |
 | [`Map`](std-core-map#fn-map) | function | [`std.core.map`](std-core-map) | Builds a map from entries written as pairs, in order; with none, an empty map. |
 | [`map`](std-core-seq#fn-map) | function | [`std.core.seq`](std-core-seq) | Applies a function to every element of an iterator, in order, and collects the results in a new list. |
+| [`map`](std-test-random#fn-map) | function | [`std.test.random`](std-test-random) | The values of `g`, each passed through `f`. |
 | [`map2`](std-core-result#fn-map2) | function | [`std.core.result`](std-core-result) | Combines two outcomes' values with a function, or answers every error either one holds. |
 | [`map_by`](std-core-map#fn-map_by) | function | [`std.core.map`](std-core-map) | Builds a map from a given number of entries, each computed from its index. |
 | [`map_to`](std-core-seq#fn-map_to) | function | [`std.core.seq`](std-core-seq) | Applies a function to every element of an iterator and adds the results to a collection you provide, which it hands back. |
@@ -426,7 +449,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`MemNet.route`](std-net#fn-memnetroute) | function | [`std.net`](std-net) | Answers the listener a frame from `from` to `to` goes to, or `None` when `to` is partitioned from `from`, killed, or has no listener; an answered listener counts as one delivered frame. |
 | [`MemNetwork`](std-net#handler-memnetwork) | handler | [`std.net`](std-net) | The in-memory network: spawn one per test (or per in-process cluster) and give its address to each node's [`MemTransport`](std-net#handler-memtransport). |
 | [`MemTransport`](std-net#handler-memtransport) | handler | [`std.net`](std-net) | One node's [`Transport`](std-net#effect-transport) over a shared [`MemNetwork`](std-net#handler-memnetwork): `me` is the endpoint it stands for, and `net` the network. |
-| [`Message`](std-core-actor#type-message) | type | [`std.core.actor`](std-core-actor) | One message of the actor effect `E`, as a value: a union with one arm per `send fn` of `E`, each arm a struct of the member's parameters. |
+| [`Message`](std-core-actor#type-message) | type | [`std.core.actor`](std-core-actor) | One message of the actor effect `E`, as a value, written `message[E]`: a union with one arm per `send fn` of `E`, each arm a struct of the member's parameters. |
 | [`message`](std-args#fn-message) | function | [`std.args`](std-args) | An error as one line, in the user's terms, without the `error: ` prefix [`args_or_exit`](std-args#fn-args_or_exit) puts in front of it. |
 | [`micros`](std-time#fn-micros) | function | [`std.time`](std-time) | A span of `n` microseconds. |
 | [`millis`](std-time#fn-millis) | function | [`std.time`](std-time) | A span of `n` milliseconds. |
@@ -475,6 +498,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`next`](std-core-set#fn-next) | function | [`std.core.set`](std-core-set) | Answers the element at the iterator's position and moves past it, or the end once every element has been emitted. |
 | [`next`](std-core-string#fn-next) | function | [`std.core.string`](std-core-string) | Answers the character at the iterator's position and moves past it, or answers the end once every character has been emitted. |
 | [`next`](std-stream#fn-next) | function | [`std.stream`](std-stream) | A [`Lines`](std-stream#struct-lines) iterator's step: the next line, or the end of the sequence. |
+| [`next_attempt`](std-test-property#fn-next_attempt) | function | [`std.test.property`](std-test-property) | Whether there is another run to make, readying it: a live run, a shrinking replay, or the final replay. |
 | [`Node`](std-net#struct-node) | struct | [`std.net`](std-net) | A member of a node group: a node's identity, and the endpoint it answers at. |
 | [`node_left`](std-runtime-routing#fn-node_left) | function | [`std.runtime.routing`](std-runtime-routing) | Forgets `node`, which has left: its route and protocol table go, and every proxy for an actor on it dies with the reason "node left", so its watchers are sent an `Exit`. |
 | [`node_of`](std-net#fn-node_of) | function | [`std.net`](std-net) | The node an actor lives on: the node of the pool it was spawned on, also for a proxy of an actor on another node. |
@@ -505,6 +529,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`on_idle`](std-core-actor#fn-on_idle) | function | [`std.core.actor`](std-core-actor) | Asks to be told when the program runs out of work: once nothing anywhere can run, an [`Idle`](std-core-actor#struct-idle) is sent to `notify` counting what is still owed on `p`. |
 | [`on_idle`](std-runtime#fn-on_idle) | function | [`std.runtime`](std-runtime) | Answers `t` with an [`Idle`](std-core-actor#struct-idle) the moment nothing anywhere can run, counting what `pool` is still owed. |
 | [`on_leader`](std-net#fn-on_leader) | function | [`std.net`](std-net) | The member of `view` on the node [`Leader`](std-net#effect-leader) answers, or `None`. |
+| [`one_of`](std-test-random#fn-one_of) | function | [`std.test.random`](std-test-random) | One of `gs`, chosen evenly, then drawn from: the first for a zero draw. |
 | [`Opaque`](std-core-comptime#type-opaque) | type | [`std.core.comptime`](std-core-comptime) | The two kinds a comptime fn cannot look inside, for when it does not care which: `is Opaque` matches a [`Basic`](std-core-comptime#struct-basic) or a [`Generic`](std-core-comptime#struct-generic). |
 | [`open_chunks`](std-fs#fn-open_chunks) | function | [`std.fs`](std-fs) | Opens a file as an iterator over its bytes, in chunks of up to `size` bytes each. |
 | [`open_lines`](std-fs#fn-open_lines) | function | [`std.fs`](std-fs) | Opens a file as an iterator over its lines, read as the loop asks for them. |
@@ -536,6 +561,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`parse_named`](std-args#fn-parse_named) | function | [`std.args`](std-args) | [`parse_args`](std-args#fn-parse_args) for a command whose usage and help name it after a prefix: with the prefix `"git"`, a command `clone` reads `Usage: git clone …`. |
 | [`parse_valid`](std-args#fn-parse_valid) | function | [`std.args`](std-args) | Parses a command line into a `T` and checks it with a `validate` function, answering what `validate` answers: usually a qualified type that the rest of the program can demand, such as `Valid Range`. |
 | [`partition`](std-core-list#fn-partition) | function | [`std.core.list`](std-core-list) | Splits a list in two by a predicate: the elements it accepts, then the rest, each in list order. |
+| [`Passed`](std-test#struct-passed) | struct | [`std.test`](std-test) | A test that held. |
 | [`Path`](std-fs-path#struct-path) | struct | [`std.fs.path`](std-fs-path) | A filesystem path. |
 | [`path`](std-fs-path#fn-path) | function | [`std.fs.path`](std-fs-path) | The path `text` spells, taken as it is: nothing is checked or normalized. |
 | [`PathEscapes`](std-fs#struct-pathescapes) | struct | [`std.fs`](std-fs) | [`RestrictedFs`](std-fs-restricted#handler-restrictedfs) refused the path, because it resolves outside the directory the handler is confined to. |
@@ -557,8 +583,11 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`pop`](std-heap#fn-pop) | function | [`std.heap`](std-heap) | Takes the smallest element under the heap's ordering out of the heap, or answers `None` when it is empty. |
 | [`Positional`](std-args#qualifier-positional) | qualifier | [`std.args`](std-args) | Takes a field by position rather than by name. |
 | [`pow`](std-core-basic#fn-pow) | function | [`std.core.basic`](std-core-basic) | Raises a number to a power: what `a ** b` calls. |
+| [`print_verdict`](std-test#fn-print_verdict) | function | [`std.test`](std-test) | Prints `verdict` as the protocol lines the runner renders: the detail lines, then the verdict. |
 | [`println`](std-core-console#fn-println) | function | [`std.core.console`](std-core-console) | Prints to standard output, followed by a newline. |
 | [`Process`](std-process#effect-process) | effect | [`std.process`](std-process) | Ending the process. |
+| [`property_run`](std-test-property#fn-property_run) | function | [`std.test.property`](std-test-property) | A fresh driver for `runs` runs from `seed`. |
+| [`PropertyRun`](std-test-property#struct-propertyrun) | struct | [`std.test.property`](std-test-property) | The state of one property test's runs: the live runs, then the shrinking of the first failure, then the final replay. |
 | [`Protocol`](std-net#struct-protocol) | struct | [`std.net`](std-net) | An actor protocol as a value: its name and the hash of its shape, which two nodes compare to tell whether they speak the same version of it. |
 | [`protocol`](std-net#fn-protocol) | function | [`std.net`](std-net) | The actor protocol `E` as a value: its name, as written, and the hash of its shape. |
 | [`push`](std-heap#fn-push) | function | [`std.heap`](std-heap) | Adds an element to the heap, keeping the heap property. |
@@ -588,6 +617,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`receive`](std-runtime-streams#fn-receive) | function | [`std.runtime.streams`](std-runtime-streams) | Reads the next chunk of a stream without blocking the caller, and answers on a reply. |
 | [`Received`](std-stream#type-received) | type | [`std.stream`](std-stream) | What `receive` answers: a [`Packet`](std-stream#struct-packet) with the bytes and the stream back, or [`End`](std-stream#struct-end), or a failure. |
 | [`Receiving`](std-net#handler-receiving) | handler | [`std.net`](std-net) | The runtime's incoming side: an [`Inbound`](std-net#effect-inbound) actor that hands each arriving frame to the runtime, which finds the actor, reply or proxy it is for. |
+| [`record`](std-test-property#fn-record) | function | [`std.test.property`](std-test-property) | Records how the run [`next_attempt`](std-test-property#fn-next_attempt) readied went: its failure, or `None`; the draws it made; and, on the final replay, its parameters as text. |
 | [`reduce`](std-core-seq#fn-reduce) | function | [`std.core.seq`](std-core-seq) | Folds an iterator into a single value: starting from an initial value, each element is combined with the result so far. |
 | [`Ref`](std-core-list#fns-ref) | function group | [`std.core.list`](std-core-list) | The accessor a generic algorithm needs to change an element in place: given a container and a position, a handle to the element there. |
 | [`register_bytes`](std-runtime-streams#fn-register_bytes) | function | [`std.runtime.streams`](std-runtime-streams) | Registers a readable stream over bytes in memory and answers its handle: what `Streams.from_bytes` mints on the host. |
@@ -618,9 +648,11 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`replace`](std-core-list#fn-replace) | function | [`std.core.list`](std-core-list) | Writes a value at an index proven in range and answers the element it displaced. |
 | [`replace`](std-core-map#fn-replace) | function | [`std.core.map`](std-core-map) | Stores a value under a key and answers the value that was there, or `None` for a new key. |
 | [`replace`](std-core-string#fn-replace) | function | [`std.core.string`](std-core-string) | `str` with every occurrence of `from` replaced by `to`. |
+| [`replay_rng`](std-test-random#fn-replay_rng) | function | [`std.test.random`](std-test-random) | A source replaying `stream`, then answering zeros. |
 | [`Reply`](std-core-actor#type-reply) | type | [`std.core.actor`](std-core-actor) | A one-shot channel for answering a request with a `T`. |
 | [`reply_token`](std-runtime#fn-reply_token) | function | [`std.runtime`](std-runtime) | The scheduler's [`Token`](std-runtime#struct-token) inside `r`: what [`std.core.actor`](std-core-actor)'s `watch` and `on_idle` register. |
 | [`ReplyParts`](std-runtime-routing#struct-replyparts) | struct | [`std.runtime.routing`](std-runtime-routing) | A reply's wire form. |
+| [`report_of`](std-test-property#fn-report_of) | function | [`std.test.property`](std-test-property) | What the property test answers once its runs and shrinking are done: the failure (or `Flaky`, when its simplest case passed on replay) with where it was found, its parameters and the line that runs it again, or `Passed`. |
 | [`Requires`](std-args#struct-requires) | struct | [`std.args`](std-args) | An option of a group given without another the group requires: `--cert` without `--key`, for a field `tls: Tls?`. |
 | [`reset_timers`](std-runtime-timers#fn-reset_timers) | function | [`std.runtime.timers`](std-runtime-timers) | Forgets every pending deadline, for a fresh virtual runtime. |
 | [`RestrictedFs`](std-fs-restricted#handler-restrictedfs) | handler | [`std.fs.restricted`](std-fs-restricted) | Confines the filesystem bound before it to the directory `root`: every path is taken relative to `root`, and one that would leave it is refused as `Err PathEscapes`. |
@@ -629,12 +661,14 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`reverse`](std-core-list#fn-reverse) | function | [`std.core.list`](std-core-list) | Reverses the list in place. |
 | [`reversed`](std-core-deque#fn-reversed) | function | [`std.core.deque`](std-core-deque) | Walks a deque back to front, borrowing it. |
 | [`reversed`](std-core-list#fn-reversed) | function | [`std.core.list`](std-core-list) | Walks a list back to front, borrowing it. |
+| [`Rng`](std-test-random#struct-rng) | struct | [`std.test.random`](std-test-random) | The randomness a generator draws from: a seeded generator, or a stream being replayed. |
 | [`route`](std-runtime-routing#fn-route) | function | [`std.runtime.routing`](std-runtime-routing) | Records where frames for `node` go: its endpoint, encoded in `at`. |
 | [`route_view`](std-net#fn-route_view) | function | [`std.net`](std-net) | The members of `group` a router chooses from now, read on the sender's thread from a copy the replica keeps: no message to the replica. |
 | [`route_wait`](std-net#fn-route_wait) | function | [`std.net`](std-net) | Waits while a router has no member to send to: until `group`'s members move past `view`'s version, or `wait` passes. |
 | [`RouteConfig`](std-net#struct-routeconfig) | struct | [`std.net`](std-net) | How long a router waits between looks while it has no member to send to: `first_wait` at first, doubling each time up to `max_wait`. |
 | [`RouteMember`](std-net#struct-routemember) | struct | [`std.net`](std-net) | One member of a group as a router sees it. |
 | [`RouteView`](std-net#struct-routeview) | struct | [`std.net`](std-net) | The members a router chooses from: every member this node's replica of the group knows, in an order that is the same on every node (by node, then by actor), and the `version` of the group they are at. |
+| [`run_seed`](std-test#fn-run_seed) | function | [`std.test`](std-test) | The seed of this run of `salvo test`: random, unless `--arg run_seed=N` fixes it. |
 
 ## S
 
@@ -662,6 +696,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`ShardKeyOrdered`](std-core-actor#qualifier-shardkeyordered) | qualifier | [`std.core.actor`](std-core-actor) | A claim that sends with the same shard key reach the same instance, in the order they were made: what [`Ordered`](std-core-actor#qualifier-ordered) gives, and what a router by key (`Sharded`) gives over many instances. |
 | [`Short`](std-args#qualifier-short) | qualifier | [`std.args`](std-args) | Gives an option a one-letter name besides its long one. |
 | [`ShortToken`](std-args-lex#struct-shorttoken) | struct | [`std.args.lex`](std-args-lex) | A bundle of single-letter options after one dash: `-v`, `-jt`, or `-p8080`, which may be `-p` with the value `8080`. |
+| [`shown_line`](std-test-property#fn-shown_line) | function | [`std.test.property`](std-test-property) | One parameter's line in the report: `xs = [1, 2]`. |
 | [`size`](std-core-array#fn-size) | function | [`std.core.array`](std-core-array) | The number of elements in an array. |
 | [`size`](std-core-buffer#fn-size) | function | [`std.core.buffer`](std-core-buffer) | The number of slots in the buffer. |
 | [`size`](std-core-bytes#fn-size) | function | [`std.core.bytes`](std-core-bytes) | The number of bytes in `data`. |
@@ -721,6 +756,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`taking`](std-core-seq#fn-taking) | function | [`std.core.seq`](std-core-seq) | An iterator over the first elements of another iterator, at most a given number of them. |
 | [`taking_while`](std-core-seq#fn-taking_while) | function | [`std.core.seq`](std-core-seq) | An iterator over the elements of another iterator up to the first one a predicate refuses. |
 | [`TakingWhile`](std-core-seq#struct-takingwhile) | struct | [`std.core.seq`](std-core-seq) | The iterator [`taking_while`](std-core-seq#fn-taking_while) answers: the elements of its source for as long as a predicate accepts them. |
+| [`TestConfig`](std-test#struct-testconfig) | struct | [`std.test`](std-test) | What a test kind is given to read its configuration from: the `--arg name=value` flags, the manifest's `[test.args]`, and the run's seed. |
 | [`this_node`](std-net#fn-this_node) | function | [`std.net`](std-net) | The node this code runs on: the node of the pool the current actor (or `main`) runs on. |
 | [`this_parker`](std-runtime#fn-this_parker) | function | [`std.runtime`](std-runtime) | The calling thread's parker: the one [`unpark`](std-runtime#fn-unpark) wakes this thread with. |
 | [`thread`](std-core-actor#fn-thread) | function | [`std.core.actor`](std-core-actor) | One fresh thread, as a pool for a single spawn: `spawn H() on thread()`. |
@@ -782,8 +818,10 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`ToStr`](std-core-basic#fns-tostr) | function group | [`std.core.basic`](std-core-basic) | The promise that a type has a text form: a `to_str` taking it. |
 | [`Transport`](std-net#effect-transport) | effect | [`std.net`](std-net) | Moves frames of bytes between endpoints: the bottom layer of the network, which the runtime uses to carry messages between nodes. |
 | [`trap_boundary`](std-runtime#fn-trap_boundary) | function | [`std.runtime`](std-runtime) | Runs `body` inside a fault boundary and answers what it answered, or, if it faulted, the fault's message in its place. |
+| [`trap_boundary_once`](std-runtime#fn-trap_boundary_once) | function | [`std.runtime`](std-runtime) | [`trap_boundary`](std-runtime#fn-trap_boundary) for a body that runs once and may consume what it holds: a property test's run, which moves its drawn parameters into the property. |
 | [`trap_of`](std-test#fn-trap_of) | function | [`std.test`](std-test) | The message of the trap a body ended with, or `None` when it completed. |
 | [`trapped_by`](std-test#fn-trapped_by) | function | [`std.test`](std-test) | Runs a body inside the harness's trap catch, and answers what went wrong: the message the body answered, the message of a trap that ended it, or `None` when it answered `None`. |
+| [`trapped_by_once`](std-test#fn-trapped_by_once) | function | [`std.test`](std-test) | [`trapped_by`](std-test#fn-trapped_by) for a body called once, which may consume what it captured: how a property test runs a property over the parameters it drew. |
 | [`trim`](std-core-string#fn-trim) | function | [`std.core.string`](std-core-string) | `str` without its leading and trailing whitespace. |
 | [`trim_end`](std-core-string#fn-trim_end) | function | [`std.core.string`](std-core-string) | `str` without its trailing whitespace. |
 | [`trim_prefix`](std-core-string#fn-trim_prefix) | function | [`std.core.string`](std-core-string) | `str` without a leading `prefix`. |
@@ -813,6 +851,8 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`valid_args_or_exit`](std-args#fn-valid_args_or_exit) | function | [`std.args`](std-args) | [`parse_valid`](std-args#fn-parse_valid), ending the process on help or errors as [`args_or_exit`](std-args#fn-args_or_exit) does: what the `main` of a tool with a `validate` calls. |
 | [`Value`](std-core-comptime#struct-value) | struct | [`std.core.comptime`](std-core-comptime) | A value written in a declaration, as a field's `.default` holds it: in each copy it is that expression, evaluated where it was declared, so a default that calls a private function of its module still works. |
 | [`values`](std-core-map#fn-values) | function | [`std.core.map`](std-core-map) | Walks a map's values in insertion order, each borrowed from the map. |
+| [`Verdict`](std-test#type-verdict) | type | [`std.test`](std-test) | What a test kind's run answers: how the test went. |
+| [`verdict`](std-test-property#fn-verdict) | function | [`std.test.property`](std-test-property) | The report's lines when the property failed — the failure first, then where it was found and how far it shrank, then the parameters — and none when it held. |
 | [`view_members`](std-runtime-routing#fn-view_members) | function | [`std.runtime.routing`](std-runtime-routing) | The mirrored members of `group`, sorted by (node, actor index): the same order on every node and both backends, so a selector that picks by position picks alike everywhere. |
 | [`view_refresh`](std-runtime-routing#fn-view_refresh) | function | [`std.runtime.routing`](std-runtime-routing) | Moves `group`'s view version without changing its members. |
 | [`view_set`](std-runtime-routing#fn-view_set) | function | [`std.runtime.routing`](std-runtime-routing) | Sets the mirrored `members` of `group`, by actor index: the group's replica calls it after every change. |
@@ -828,9 +868,11 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`waiter_pool`](std-runtime#fn-waiter_pool) | function | [`std.runtime`](std-runtime) | The index of the pool the waiting frame `wid` belongs to. |
 | [`waiter_record_count`](std-runtime#fn-waiter_record_count) | function | [`std.runtime`](std-runtime) | How many waiter records the scheduler has made: as many as the most waits ever open at once, since a finished wait's record is reused. |
 | [`WaiterMint`](std-runtime#struct-waitermint) | struct | [`std.runtime`](std-runtime) | What [`waiter`](std-runtime#fn-waiter) answers: the token to hand to whoever will answer, and the waiter record `wid` to wait on with [`await_answer`](std-runtime#fn-await_answer). |
+| [`wants_shown`](std-test-property#fn-wants_shown) | function | [`std.test.property`](std-test-property) | Whether this run's parameters are wanted for the report: on the final replay. |
 | [`watch`](std-core-actor#fn-watch) | function | [`std.core.actor`](std-core-actor) | Watches `target`: when it dies, an [`Exit`](std-core-actor#struct-exit) is sent to `on_exit`. |
 | [`watch`](std-runtime#fn-watch) | function | [`std.runtime`](std-runtime) | Answers `t` with an [`Exit`](std-core-actor#struct-exit) when the actor at `addr` dies, or at once if it already has. |
 | [`watch_control`](std-runtime-routing#fn-watch_control) | function | [`std.runtime.routing`](std-runtime-routing) | Sends the current node's control frames on `channel` to the actor at `sink`. |
+| [`weighted`](std-test-random#fn-weighted) | function | [`std.test.random`](std-test-random) | One of `gs`, chosen by weight, then drawn from: `weighted((9, common), (1, rare))` takes `common` nine times in ten. |
 | [`WireFailed`](std-net#struct-wirefailed) | struct | [`std.net`](std-net) | The connection to the endpoint failed: `reason` is the transport's account. |
 | [`with_extension`](std-fs-path#fn-with_extension) | function | [`std.fs.path`](std-fs-path) | `p` with its extension replaced by `ext`, or added when it has none. |
 | [`WordToken`](std-args-lex#struct-wordtoken) | struct | [`std.args.lex`](std-args-lex) | A word: an option's value or a positional argument, including a lone `-`, a negative number, and anything after `--`. |

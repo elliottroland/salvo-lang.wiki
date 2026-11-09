@@ -77,13 +77,23 @@ with one thread and a clock that jumps; see [`std.test.actor`](std-test-actor).
 | | Name | Summary |
 |---|---|---|
 | struct | [`Failure`](#struct-failure) | Why a test failed: the message the report prints under the test's line. |
+| struct | [`Passed`](#struct-passed) | A test that held. |
+| struct | [`Failed`](#struct-failed) | A test that failed: the failure first, then detail lines the report shows under it (where it was found, its parameters, how to run it again). |
+| struct | [`Flaky`](#struct-flaky) | A test that failed, and failed to fail again when replayed: something besides what the test controls decided it. |
+| type | [`Verdict`](#type-verdict) | What a test kind's run answers: how the test went. |
+| struct | [`TestConfig`](#struct-testconfig) | What a test kind is given to read its configuration from: the `--arg name=value` flags, the manifest's `[test.args]`, and the run's seed. |
 | fn | [`to_str`](#fn-to_str) | The failure's message, which is how `${failure}` renders. |
 | fn | [`expect`](#fn-expect) | Fails the enclosing test unless a condition holds. |
 | fn | [`expect_eq`](#fn-expect_eq) | Fails the enclosing test unless two values are equal, reporting both. |
 | fn | [`trapped_by`](#fn-trapped_by) | Runs a body inside the harness's trap catch, and answers what went wrong: the message the body answered, the message of a trap that ended it, or `None` when it answered `None`. |
+| fn | [`trapped_by_once`](#fn-trapped_by_once) | [`trapped_by`](#fn-trapped_by) for a body called once, which may consume what it captured: how a property test runs a property over the parameters it drew. |
 | fn | [`trap_of`](#fn-trap_of) | The message of the trap a body ended with, or `None` when it completed. |
 | fn | [`expect_trap`](#fn-expect_trap) | Fails the enclosing test unless a body traps. |
 | fn | [`expect_trap_with`](#fn-expect_trap_with) | Fails the enclosing test unless a body traps with a message containing a given text. |
+| fn | [`run_seed`](#fn-run_seed) | The seed of this run of `salvo test`: random, unless `--arg run_seed=N` fixes it. |
+| fn | [`arg_or`](#fn-arg_or) | A kind argument `key` the test wrote as `fallback`: the `--arg` flag overrides it, and the manifest does not. |
+| fn | [`arg_or_manifest`](#fn-arg_or_manifest) | A kind argument `key` the test did not write: the `--arg` flag, else the manifest's `[test.args]`, else `fallback`. |
+| fn | [`print_verdict`](#fn-print_verdict) | Prints `verdict` as the protocol lines the runner renders: the detail lines, then the verdict. |
 
 ## Types
 
@@ -103,6 +113,73 @@ println("${f}")                                      // expected 3, got 2
 **Fields**
 
 - `message: Str` — What went wrong, ideally on one line: the report indents it under the test's own line.
+
+### struct Passed
+
+```rust
+struct Passed
+```
+
+A test that held.
+
+### struct Failed
+
+```rust
+struct Failed
+```
+
+A test that failed: the failure first, then detail lines the report shows
+under it (where it was found, its parameters, how to run it again).
+
+**Fields**
+
+- `message: Str`
+- `detail: List<Str>`
+
+### struct Flaky
+
+```rust
+struct Flaky
+```
+
+A test that failed, and failed to fail again when replayed: something
+besides what the test controls decided it. Counted as a failure.
+
+**Fields**
+
+- `message: Str`
+- `detail: List<Str>`
+
+### type Verdict
+
+```rust
+type Verdict = Passed | Failed | Flaky
+```
+
+What a test kind's run answers: how the test went.
+
+A kind is a `comptime fn(test: Test, …) -> Verdict`; the harness runs what
+it makes and prints the verdict for the runner to render.
+
+### struct TestConfig
+
+```rust
+struct TestConfig
+```
+
+What a test kind is given to read its configuration from: the `--arg
+name=value` flags, the manifest's ``test.args``, and the run's seed. A
+kind's arguments are bound from it for you (a flag overrides what the
+test wrote, which overrides the manifest, which overrides the default);
+[`run_seed`](#fn-run_seed) is for a kind that wants randomness fixed per run.
+
+**Fields**
+
+- `flag_keys: List<Str>`
+- `flag_values: List<Str>`
+- `manifest_keys: List<Str>`
+- `manifest_values: List<Str>`
+- `seed: Long`
 
 ## Functions
 
@@ -211,6 +288,23 @@ println("${verdict ?: "passed"}")                    // passed
 
 - that answer, or the trap's message if `body` trapped
 
+### fn trapped_by_once
+
+```rust
+fn trapped_by_once(body: once (() -> Str?)) [] -> Str? => !body
+```
+
+[`trapped_by`](#fn-trapped_by) for a body called once, which may consume what it captured:
+how a property test runs a property over the parameters it drew.
+
+**Parameters**
+
+- `body` — answers `None` on success or a message on failure
+
+**Returns**
+
+- that answer, or the trap's message if `body` trapped
+
 ### fn trap_of
 
 ```rust
@@ -290,4 +384,72 @@ test "the assertion names the number" {
 **Throws**
 
 - a [`Failure`](#struct-failure) when `body` completes, or when it traps with a message that does not contain `needle`
+
+### fn run_seed
+
+```rust
+fn run_seed(config: TestConfig) [] -> Long
+```
+
+The seed of this run of `salvo test`: random, unless `--arg run_seed=N`
+fixes it.
+
+### fn arg_or
+
+```rust
+fn arg_or(config: TestConfig, key: Str, fallback: Int) [] -> Int
+```
+
+A kind argument `key` the test wrote as `fallback`: the `--arg` flag
+overrides it, and the manifest does not.
+
+```rust
+fn arg_or(config: TestConfig, key: Str, fallback: Long) [] -> Long
+```
+
+```rust
+fn arg_or(config: TestConfig, key: Str, fallback: Long?) [] -> Long? => !fallback
+```
+
+```rust
+fn arg_or(config: TestConfig, key: Str, fallback: Bool) [] -> Bool
+```
+
+```rust
+fn arg_or(config: TestConfig, key: Str, fallback: Str) [] -> Str => !fallback
+```
+
+### fn arg_or_manifest
+
+```rust
+fn arg_or_manifest(config: TestConfig, key: Str, fallback: Int) [] -> Int
+```
+
+A kind argument `key` the test did not write: the `--arg` flag, else the
+manifest's `[test.args]`, else `fallback`.
+
+```rust
+fn arg_or_manifest(config: TestConfig, key: Str, fallback: Long) [] -> Long
+```
+
+```rust
+fn arg_or_manifest(config: TestConfig, key: Str, fallback: Long?) [] -> Long? => !fallback
+```
+
+```rust
+fn arg_or_manifest(config: TestConfig, key: Str, fallback: Bool) [] -> Bool
+```
+
+```rust
+fn arg_or_manifest(config: TestConfig, key: Str, fallback: Str) [] -> Str => !fallback
+```
+
+### fn print_verdict
+
+```rust
+fn print_verdict(verdict: Verdict) [Console] -> None
+```
+
+Prints `verdict` as the protocol lines the runner renders: the detail
+lines, then the verdict. What the generated harness calls after each test.
 

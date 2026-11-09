@@ -189,6 +189,7 @@ arrive off the virtual clock.
 | fn | [`unpark`](#fn-unpark) | Wakes the thread `p` belongs to, or, if it is not parked, makes its next park return at once. |
 | fn | [`start_thread`](#fn-start_thread) | Runs `body` on a new **daemon** thread, one that does not keep the program alive. |
 | fn | [`trap_boundary`](#fn-trap_boundary) | Runs `body` inside a fault boundary and answers what it answered, or, if it faulted, the fault's message in its place. |
+| fn | [`trap_boundary_once`](#fn-trap_boundary_once) | [`trap_boundary`](#fn-trap_boundary) for a body that runs once and may consume what it holds: a property test's run, which moves its drawn parameters into the property. |
 | fn | [`now_nanos`](#fn-now_nanos) | The monotonic clock, in nanoseconds: the timeline `time.tick()` reads, so a timer's deadline and a reading agree. |
 | fn | [`erase`](#fn-erase) | Erases `v`: the value, moved into a `Dyn`. |
 | fn | [`unerase`](#fn-unerase) | The value `d` holds, read back as a `T`. |
@@ -423,6 +424,15 @@ Runs `body` inside a fault boundary and answers what it answered, or,
 if it faulted, the fault's message in its place. The host prints nothing
 for the fault, since the caller reports it. What [`std.test`](std-test)'s
 `trapped_by` is built on.
+
+### fn trap_boundary_once
+
+```rust
+fn trap_boundary_once(body: once (() -> Str?)) [] -> Str? => !body
+```
+
+[`trap_boundary`](#fn-trap_boundary) for a body that runs once and may consume what it holds:
+a property test's run, which moves its drawn parameters into the property.
 
 ### fn now_nanos
 

@@ -222,7 +222,7 @@ depth.
 |---|---|---|
 | type | [`Addr`](#type-addr) | The address of a running actor: what `spawn` answers, and the only way to reach the actor. |
 | type | [`Reply`](#type-reply) | A one-shot channel for answering a request with a `T`. |
-| type | [`Message`](#type-message) | One message of the actor effect `E`, as a value: a union with one arm per `send fn` of `E`, each arm a struct of the member's parameters. |
+| type | [`Message`](#type-message) | One message of the actor effect `E`, as a value, written `message[E]`: a union with one arm per `send fn` of `E`, each arm a struct of the member's parameters. |
 | struct | [`Mailbox`](#struct-mailbox) | An actor's mailbox settings, written in its handler as `mailbox { capacity: N }`. |
 | type | [`Pool`](#type-pool) | A set of worker threads that actors and tasks run on: what a spawn's `on` clause names. |
 | struct | [`Fault`](#struct-fault) | Why a task, or an actor nobody watched, died: what a pool's fault sink receives. |
@@ -234,7 +234,6 @@ depth.
 | qualifier | [`Dedicated`](#qualifier-dedicated) | A pool of exactly one thread, made by [`thread`](#fn-thread) for one spawn. |
 | fn | [`eq`](#fn-eq) | Whether two addresses name the same actor. |
 | fn | [`send`](#fn-send) | Answers a request: delivers `value` to whoever `reply` was minted for, and spends the reply. |
-| fn | [`forward`](#fn-forward) | Sends message `m` on to `to`, as if its member had been called there: `forward(to, m)` for an `Inventory.Reserve` is `to.reserve(m.sku, m.qty, m.out)`. |
 | fn | [`pool`](#fn-pool) | A pool of `size` worker threads. |
 | fn | [`Faults.faulted`](#fn-faultsfaulted) | One uncaught fault on the pool. |
 | fn | [`thread`](#fn-thread) | One fresh thread, as a pool for a single spawn: `spawn H() on thread()`. |
@@ -359,16 +358,19 @@ fn main() [use, spawn] {
 intrinsic type Message<E>
 ```
 
-One message of the actor effect `E`, as a value: a union with one arm per
-`send fn` of `E`, each arm a struct of the member's parameters.
+One message of the actor effect `E`, as a value, written `message[E]`: a
+union with one arm per `send fn` of `E`, each arm a struct of the member's
+parameters. `message[A, B]` is the messages of both, the union of the two.
+This declaration is the compiler's internal name for it; a program writes
+`message[…]`, as it writes `eff[…]` for an `Addr`.
 
 A `send fn` is shorthand for a message: `reserve(sku, 1, out)` sends
 `Inventory.Reserve { sku: sku, qty: 1, out: out }`. The arms are named
 after the effect and the member in CamelCase, and are tested like any
 union's: `is Inventory.Reserve`, or `is .Reserve` where the subject's type
 says which effect. A handler may take every message of an effect at once
-with `send fn receive(m: Message<E>)` instead of writing each send member,
-and hand a message on with [`forward`](#fn-forward); that is how a router is written
+with `send fn sent(m: message[E])` instead of writing each send member,
+and hand a message on with [`send`](#fn-send); that is how a router is written
 without knowing the protocol it routes.
 
 ```rust
@@ -377,7 +379,7 @@ actor effect Inventory {
     send fn restock(qty: Int)
 }
 
-fn describe(m: Message<Inventory>) [] -> Str => m {
+fn describe(m: message[Inventory]) [] -> Str => m {
     return when m {
         is .Reserve { "reserve ${m.qty} of ${m.sku}" }
         is .Restock { "restock ${m.qty}" }
@@ -386,7 +388,7 @@ fn describe(m: Message<Inventory>) [] -> Str => m {
 ```
 
 **Linear when its parameters are.** An arm holding a `Reply` owes it: the
-message is ended by handing it on ([`forward`](#fn-forward)) or by moving the reply out
+message is ended by sending it on (`send(to, m)`) or by moving the reply out
 and answering it.
 
 ### struct Mailbox
@@ -656,21 +658,24 @@ let n = waitfor out: Reply<Int> {
 println("${n}")                                     // 4
 ```
 
-### fn forward
-
 ```rust
-fn forward<E>(to: eff[E], m: Message<E>) [] -> None => !m
+fn send<E>(to: eff[E], m: message[E]) [] -> None => !m
 ```
 
-Sends message `m` on to `to`, as if its member had been called there:
-`forward(to, m)` for an `Inventory.Reserve` is `to.reserve(m.sku, m.qty,
-m.out)`. The message is moved: the receiver answers its replies.
+Sends message `m` to the actor `to`, as if its member had been called
+there: `send(to, m)` for an `Inventory.Reserve` is `to.reserve(m.sku,
+m.qty, m.out)`. The message is moved: the receiver answers its replies.
+
+The other `send`: where the one above delivers a value to whoever a
+`Reply` was minted for, this one delivers a message to an actor. A
+handler takes every message of a face with `send fn sent(m: message[E])`,
+and this is how it hands one on.
 
 ```rust
 handler Front(back: eff[Inventory]) for Inventory {
     mailbox { capacity: 8 }
-    send fn receive(m: Message<Inventory>) => !m {
-        forward(back, m)
+    send fn sent(m: message[Inventory]) => !m {
+        send(back, m)
     }
 }
 
@@ -714,7 +719,7 @@ send fn faulted(fault: Fault) -> None => !fault
 
 One uncaught fault on the pool.
 
-**Message** `Faults.Faulted`: a send of `faulted` as a value, the arm of `Message<Faults>` it is (built, matched and handed on with [`forward`](#fn-forward) like any struct).
+**Message** `Faults.Faulted`: a send of `faulted` as a value, one of `message[Faults]` (built, matched and sent on with [`send`](#fn-send) like any struct).
 
 **Fields**
 

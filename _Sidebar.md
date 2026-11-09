@@ -119,6 +119,9 @@
 <details><summary><code>std.test</code></summary>
 
 * [`std.test.actor`](std-test-actor)
+* [`std.test.kinds`](std-test-kinds)
+* [`std.test.property`](std-test-property)
+* [`std.test.random`](std-test-random)
 
 </details>
 

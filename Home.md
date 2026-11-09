@@ -250,5 +250,8 @@ Every module, and an [index](Index) of every documented name.
 | [`std.stream.host`](std-stream-host) | The machine's streams: the handlers that give `std.stream`'s `Streams` effect its host implementation, over the one process-wide stream table every host stream is registered in. |
 | [`std.test`](std-test) | Assertions for tests: what a `test` block uses to say what it expects, and to check that code fails where it is meant to. |
 | [`std.test.actor`](std-test-actor) | The runtime a `test actor` block runs on: one thread, a clock that moves only when nothing else can, and randomness from a seed, so a test about actors and timers runs the same way every time and takes no real time. |
+| [`std.test.kinds`](std-test-kinds) | The test kinds std ships: `plain` (a test with no kind written), `actor` and `property`. |
+| [`std.test.property`](std-test-property) | What runs a property test: the driver that hands out each run's randomness, keeps the simplest failure found, and shrinks it. |
+| [`std.test.random`](std-test-random) | Random values for property tests: a reproducible source of randomness, generators of every std type, and the means to build generators of your own. |
 | [`std.throw`](std-throw) | Throwing: leaving an enclosing `try` block with a message instead of a value, through any number of calls in between. |
 | [`std.time`](std-time) | Time: spans of time, points on two clocks, the effects that read the clocks, and a timer that fires after a delay. |
