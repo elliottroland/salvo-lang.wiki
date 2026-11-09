@@ -26,6 +26,7 @@
 * [Modules](Modules)
 * [Manifest](Manifest)
 * [Testing](Testing)
+* [Test Kinds](Test-Kinds)
 * [Files](Files)
 * [Time](Time)
 * [Backends](Backends)

@@ -463,7 +463,7 @@ fn report(c: eff[Clock]) [use] -> Int => c {
 carrying several. The set is flat, so `eff[A, B]` and `eff[B, A]` are one
 type, and an alias expands into it: `eff[IO]` is `eff[Console, Fs, Streams]`.
 An actor's address is the same type
-([`Addr`](std-core-actor#type-addr), see
+([`Eff`](std-core-actor#type-addr), see
 [Concurrency](Concurrency)).
 
 A handle is freely shareable, which is what makes handing one to another

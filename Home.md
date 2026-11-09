@@ -187,6 +187,7 @@ Start at the top; each page stands on its own, so jumping in is fine too.
 | [Modules](Modules) | files as modules, `export`, `import`, namespaces, and documentation comments |
 | [The Manifest](Manifest) | `salvo.toml`: projects, build settings, dependencies, host libraries, and every valid option |
 | [Testing](Testing) | `test` declarations, where they live, assertions, and actor tests |
+| [Writing Test Kinds](Test-Kinds) | `comptime fn` test kinds: the `Test` parameter, arguments, verdicts, and writing your own |
 | [Files](Files) | the file system and its streams |
 | [Time](Time) | durations, instants, ticks, and time in a test |
 | [Backends](Backends) | `intrinsic`, `platform`, host implementations, and per-backend detail |

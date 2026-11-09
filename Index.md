@@ -22,7 +22,6 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`add_first`](std-core-deque#fn-add_first) | function | [`std.core.deque`](std-core-deque) | Adds an element at the front, moving it in. |
 | [`add_last`](std-core-deque#fn-add_last) | function | [`std.core.deque`](std-core-deque) | Adds an element at the back, moving it in. |
 | [`add_sorted`](std-core-list#fn-add_sorted) | function | [`std.core.list`](std-core-list) | Inserts an element into a sorted list, at the position that keeps it sorted. |
-| [`Addr`](std-core-actor#type-addr) | type | [`std.core.actor`](std-core-actor) | The address of a running actor: what `spawn` answers, and the only way to reach the actor. |
 | [`addr_index`](std-runtime#fn-addr_index) | function | [`std.runtime`](std-runtime) | The index of `a` in the actor table. |
 | [`addr_of`](std-runtime#fn-addr_of) | function | [`std.runtime`](std-runtime) | The address at `index` in the actor table, as an `eff[E]`. |
 | [`adopt`](std-runtime-routing#fn-adopt) | function | [`std.runtime.routing`](std-runtime-routing) | Records that `pool` belongs to the calling thread's node. |
@@ -180,6 +179,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 
 | Name | Kind | Module | Summary |
 |---|---|---|---|
+| [`Eff`](std-core-actor#type-eff) | type | [`std.core.actor`](std-core-actor) | The address of a running actor: what `spawn` answers, and the only way to reach the actor. |
 | [`elapsed`](std-time#fn-elapsed) | function | [`std.time`](std-time) | How long ago `since` was on the monotonic clock: `between(since, tick())`, the shape almost every measurement takes. |
 | [`Elected`](std-net#handler-elected) | handler | [`std.net`](std-net) | The router that sends every message to the member of `group` on the leader's node, as the [`Leader`](std-net#effect-leader) in scope answers it. |
 | [`Emitted`](std-core-iterator#qualifier-emitted) | qualifier | [`std.core.iterator`](std-core-iterator) | The element arm of a `next` result: `Emitted T` is the element itself, tagged so that it cannot be confused with the end. |

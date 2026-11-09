@@ -4,7 +4,7 @@ Module **`std.core.actor`**
 
 Actors: state that runs by itself, one message at a time, on a pool of
 threads. This module holds the types that go with them: an actor's
-address ([`Addr`](#type-addr), written `eff[E]`), one-shot answers ([`Reply`](#type-reply)), pools
+address ([`Eff`](#type-eff), written `eff[E]`), one-shot answers ([`Reply`](#type-reply)), pools
 ([`Pool`](#type-pool), [`pool`](#fn-pool), [`thread`](#fn-thread)), and what the runtime reports back: deaths
 ([`Exit`](#struct-exit), [`watch`](#fn-watch), [`Faults`](#effect-faults)) and quiescence ([`Idle`](#struct-idle), [`on_idle`](#fn-on_idle)). Every
 file sees it; nothing needs importing.
@@ -220,7 +220,7 @@ depth.
 
 | | Name | Summary |
 |---|---|---|
-| type | [`Addr`](#type-addr) | The address of a running actor: what `spawn` answers, and the only way to reach the actor. |
+| type | [`Eff`](#type-eff) | The address of a running actor: what `spawn` answers, and the only way to reach the actor. |
 | type | [`Reply`](#type-reply) | A one-shot channel for answering a request with a `T`. |
 | type | [`Message`](#type-message) | One message of the actor effect `E`, as a value, written `message[E]`: a union with one arm per `send fn` of `E`, each arm a struct of the member's parameters. |
 | struct | [`Mailbox`](#struct-mailbox) | An actor's mailbox settings, written in its handler as `mailbox { capacity: N }`. |
@@ -242,14 +242,14 @@ depth.
 
 ## Types
 
-### type Addr
+### type Eff
 
 ```rust
-intrinsic type Addr<E>
+intrinsic type Eff<E>
 ```
 
 The address of a running actor: what `spawn` answers, and the only way
-to reach the actor. A program writes the type as `eff[E]`; `Addr` is the
+to reach the actor. A program writes the type as `eff[E]`; `Eff` is the
 compiler's name for it.
 
 `E` is the effect the actor serves, and an address can be used wherever
@@ -362,7 +362,7 @@ One message of the actor effect `E`, as a value, written `message[E]`: a
 union with one arm per `send fn` of `E`, each arm a struct of the member's
 parameters. `message[A, B]` is the messages of both, the union of the two.
 This declaration is the compiler's internal name for it; a program writes
-`message[…]`, as it writes `eff[…]` for an `Addr`.
+`message[…]`, as it writes `eff[…]` for an `Eff`.
 
 A `send fn` is shorthand for a message: `reserve(sku, 1, out)` sends
 `Inventory.Reserve { sku: sku, qty: 1, out: out }`. The arms are named
