@@ -205,11 +205,11 @@ random. When one fails, it looks for the simplest values that still fail
 and reports those. It is QuickCheck's and Hypothesis's idea.
 
 ```rust
-test property "reversing twice gives the list back" (xs: List<Int>) {
+test property "reversing twice gives the list back"(xs: List<Int>) {
     expect_eq(reverse(reverse(xs)), xs)
 }
 
-test property(runs=500) "an index finds an element" (xs: NonEmpty List<Int>, i: Idx(xs) Int) {
+test property(runs=500) "an index finds an element"(xs: NonEmpty List<Int>, i: Idx(xs) Int) {
     let v: Int = get(xs, i)
     expect(xs is NonEmpty, "${v} came from a list")
 }
@@ -506,3 +506,24 @@ salvo: value is absent at std.core.list:153:12
 
 The mechanism underneath is each target's own trap (a panic on Rust, an
 `AssertionError` on the JVM), because neither program is meant to continue.
+
+## Checking a type when compiling: `type!`
+
+**`type!(place: T)` is checked when compiling**, not when the test runs:
+the program does not build unless the place's type, at that line, is
+exactly `T`, every qualifier included. It is not an assertion. It narrows
+nothing and does nothing at run time, so it is how a test pins down what the
+compiler knows rather than what a value holds:
+
+```rust
+fn index_kept(s: Str) [] -> None => s {
+    let i = 0 as! Idx(s)
+    type!(i: Idx(s) Int)        // the claim holds here
+    i++
+    type!(i: Int)               // and is gone after a step
+}
+```
+
+`type?(place)` reports the type instead of checking it. Both are described
+in [Control flow](Control-Flow#finding-out-a-type-type-and-type).
+`assert!(x is Q)` is the run-time check ([Assertions](#assertions)).

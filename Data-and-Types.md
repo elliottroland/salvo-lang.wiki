@@ -254,8 +254,9 @@ come in a mutating flavour:
 ```rust
 let text: Mut Str = Mut Str("hello")
 append(text, ", world")
+append(text, '!')          // one character
 set(text, 0, 'H')          // answers whether it wrote; ignorable
-println(text)              // Hello, world
+println(text)              // Hello, world!
 ```
 
 Everything else in `std.core.string` takes a plain `Str`, and a `Mut Str`
@@ -294,9 +295,16 @@ The standard library renders a list this way (`"${List(1, 2, 3)}"` gives
 `[1, 2, 3]`), and a `Mut Str` needs nothing special, since it drops its `Mut`
 first.
 
+[`println`](std-core-console#fn-println) takes such a value
+directly: `println(point)` prints what `to_str(point)` answers, found the same
+way, so it says what `println("${point}")` does. A type with no text form is
+an error at the call.
+
 A union is the text of the arm it holds. It interpolates when every arm has a
 text form of its own (a scalar, `Str`, or a type with a `to_str`), and a
-`to_str` that takes the union itself takes precedence.
+`to_str` that takes the union itself takes precedence. `println(u)` needs that
+`to_str`, so it prints a named union that declares one; an anonymous union
+(`Int | Str`, or a `T?`) cannot have one, so write `println("${u}")`.
 
 **An interpolation may hold a string literal**, and that literal may
 interpolate in turn: `"${name ?: "unknown"}"` is an ordinary thing to write,
@@ -458,6 +466,54 @@ unrestricted, because reading one twice costs nothing.
 tests joined with `||`, which narrows the same way, so it is written over a
 variable or a field (bind a call's result first), and it binds nothing.
 
+### A named union's functions
+
+A union with a name, `type Shape = Circle | Square`, is a declaration of its
+own, and it can declare functions in a body after the alias, exactly as a
+struct does in its body:
+
+```rust
+struct Circle { radius: Int }
+struct Square { side: Int }
+
+type Shape = Circle | Square : ToStr<self> {
+    fn to_str(shape: Shape) -> Str {
+        return when shape {
+            is Circle { "a circle of ${shape.radius}" }
+            is Square { "a square of ${shape.side}" }
+        }
+    }
+
+    fn area(shape: proj Shape) -> Int {
+        return when shape {
+            is Circle { 3 * shape.radius * shape.radius }
+            is Square { shape.side * shape.side }
+        }
+    }
+}
+```
+
+Each one is an ordinary function, called bare or with dot notation
+(`area(s)`, `s.area()`), that is **declared on the union**: it travels with
+the type wherever it is imported, takes the type's visibility (an exported
+union's functions are exported, and writing `export` on one is an error), and
+`area@Shape` names it at a call or as a value. The obligation clause, when
+there is one, stands between the alias and the body, and the body is one way
+of meeting it, as for a struct ([Comparison and
+hashing](Comparison-and-Hashing#declaring-them-on-your-own-type)). A
+function on an arm's own type is a separate overload: above, a `Circle`
+passed to `to_str` would still reach `Circle`'s own `to_str` if it had one,
+and a `Shape` reaches the union's.
+
+The body holds functions and [refinements](Qualifiers#where-refinements-live)
+only, since a union's data is in its arms. Only a union has one: an alias
+that names one type (`type Id = Int`) is another name for that type, with no
+functions of its own, and a body on it is an error.
+
+The name is still an alias ([Type aliases](Generics-and-Aliases#type-aliases)):
+two named unions of the same arms are one type, so a function declared on one
+is a function of the other too.
+
 ### Unions of literals
 
 A literal is a type too: the type whose one value is that literal. A union of
@@ -574,7 +630,8 @@ let person: Person = {name: "Roland", age: 36}
 
 A field whose value is a variable of the same name can be written by the name
 alone, the inverse of destructuring (below). The type name is required for
-this, since a bare `{ name }` is a set:
+this, since a bare `{ name }` is a block whose value is `name`
+([Control flow](Control-Flow#blocks)):
 
 ```rust
 let name = "Roland"
@@ -711,6 +768,32 @@ the variable, or a call that takes it as `Mut`. Array elements do not narrow,
 since `numbers[i]` cannot be told apart from `numbers[j]`, so for those, bind
 the checked value with `is Str name` as shown for unions above.
 
+Narrowing changes how a place reads, not where it is: writing a narrowed
+variable writes the variable. After `if count is Int { count++ }`, `count`
+holds the stepped value, below the branch as well as in it. A binding made
+with `is Int n` is a variable of its own, so writing `n` leaves `count` as it
+was.
+
+```rust
+fn start() [] -> Int? {
+    return 12
+}
+
+fn main() [use] -> None {
+    use StdConsole()
+    let count = start()
+    if count is Int {
+        count++
+    }
+    println("${count ?: 0}")        // 13
+    if count is Int n {
+        n = n * 2
+        println("${n}")             // 26
+    }
+    println("${count ?: 0}")        // still 13
+}
+```
+
 ### Guards
 
 A narrowing also survives a **guard**: when every branch of an `if` leaves the
@@ -826,10 +909,14 @@ The rest of the rules:
   arms joins into the result, so `n ?: "none"` on an `Int?` is an `Int | Str`.
 * The operator works on any union: on `Str | Int | None` it keeps the `Str`,
   and `_` is `Int | None`.
-* Its precedence is Kotlin's: tighter than `is` and comparison, looser than
-  arithmetic. It is **left-associative**, so `count ?: 0 > 3` reads as
-  `(count ?: 0) > 3`, and `a ?: b ?: 0` is `(a ?: b) ?: 0`, each pick handling
-  the arms the last one left behind.
+* It binds looser than every operator but the pipe, `||` and `&&`
+  included, unlike Kotlin's `?:` (which is tighter than comparison): its
+  right side is a whole expression, so `count ?: 0 > 3` reads as
+  `count ?: (0 > 3)` and `ok && done ?: false` as `(ok && done) ?: false`;
+  write `(count ?: 0) > 3` to compare the pick
+  ([Precedence](Control-Flow#precedence)). It is **left-associative**, so
+  `a ?: b ?: 0` is `(a ?: b) ?: 0`, each pick handling the arms the last one
+  left behind.
 
 `?:` may start a continuation line, so a long chain can wrap; the newline
 brackets everything before it on the left:

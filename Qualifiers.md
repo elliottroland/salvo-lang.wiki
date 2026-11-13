@@ -362,6 +362,10 @@ does not.
 
 `assert!(port is InRange(1, 65535))` with no message of its own fails with the
 same text. `InRange.qualifies(port, 1, 65535)` is the test as a plain call.
+To see which qualifiers a place carries at a given line, rather than whether
+a value passes, `type?(port)` reports its type when compiling, and
+`type!(port: InRange(1, 65535) Int)` checks it
+([Control flow](Control-Flow#finding-out-a-type-type-and-type)).
 
 ## Constructive qualifiers
 
@@ -522,6 +526,42 @@ A qualifier *can* apply to an explicitly parenthesized union group, which is
 how a qualifier nests over others: `Ok (Ok Str | Err Int)` is an `Ok` whose
 payload is itself an `Ok Str` or an `Err Int`. Such types are legal but rarely
 what you want.
+
+## Arguments and spacing
+
+Some qualifiers take arguments: constants (`InRange(0, 100) Int`), the
+value a claim is about (`KeyOf(m) Str`, `proj(xs) T`), or the function a
+claim was made with (`Heap<T>(?cmp) Mut List<T>`). The arguments are in
+parentheses that touch the qualifier's name, with nothing between, as a
+call's do; the type the qualifier applies to comes after a space. The
+space is what tells the two apart:
+
+```rust
+// `Ok` over the tuple type `(1, 2)`: a space, then the qualified type.
+fn pair(p: Ok (1, 2)) -> None {
+}
+
+// `InRange` given `0` and `100`, qualifying `Int`.
+fn ranged(n: InRange(0, 100) Int) -> None {
+}
+```
+
+So a qualifier written against a type is an error naming the space:
+`Mut(Str)` reads as `Mut` given an argument, and `proj(xs)T` lacks the
+space before `T`. A space before a qualifier's arguments is an error too
+where the parentheses can only be arguments, as in `proj (xs) T` or
+`InRange (0, 100) Int`. The same rule holds for every name with an argument
+list, a function call or declaration among them, so a Rust or Kotlin reader
+writes these the way they already would. A qualifier's type arguments
+follow it too: `Heap<T>(?cmp)`, never `Heap <T>`.
+
+The arguments are counted wherever the type is written, as an `is` test
+counts them: a qualifier with value slots gets one argument per slot
+(`InRange(1) Int` and a bare `InRange Int` are errors naming the filled
+form, `InRange(lo, hi)`), a qualifier with none takes no parentheses
+(`Mut(1) Str` is an error), and type arguments are written all or none.
+A function slot may be left out, since it is found by its name where it
+is needed, but not given twice or past the slots there are.
 
 ## State and provenance
 
@@ -772,8 +812,8 @@ into the refinements by opting into the qualifier.
 it refines.** There is no top-level form. A qualifier is entitled to say what
 happens to its claim; and for a claim generic over its subject, like std's
 `NonEmpty`, the type's own author is the one who knows what its functions do.
-So a struct's body, or an opaque type's `{ … }` body, may hold refinements
-about that type:
+So a struct's body, a named union's, or an opaque type's `{ … }` body, may
+hold refinements about that type:
 
 ```rust
 export iterable platform type List<T canbe linear> canbe Mut : Iter<self, ListIter<T>, T> {

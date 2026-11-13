@@ -36,10 +36,56 @@ A few things work differently from the languages you may know:
 * **A body can be the rest of the block.** A trailing `...` instead of `{ … }`
   makes everything after it the body, which keeps guard-then-continue code
   flat ([Terminal `...` scopes](#terminal--scopes)).
+* **One statement per line.** There is no `;`: a statement ends at the end
+  of its line, and the next one starts on a new line
+  ([Statements and lines](#statements-and-lines)).
+* **A bare `{ … }` is a block.** It runs its statements in a scope of its
+  own and has the value of its last line, so a value that takes several
+  steps is computed without its working names staying in scope
+  ([Blocks](#blocks)).
 
-The sections below take each construct in turn, then the operators that join
-expressions (`|>`, `?:`, `?>`), and finally re-typing, which drops a
-qualifier from a value.
+The sections below start with how statements are laid out, take each
+construct in turn, then the operators that join expressions (`|>`, `?:`,
+`?>`), then re-typing, which drops a qualifier from a value, and finally
+`type?` and `type!`, which show and check what a place's type is at a given
+line.
+
+## Statements and lines
+
+A statement ends at the end of its line, and Salvo has no separator to put a
+second one after it: `let a = 1 let b = 2` and `print(a) print(b)` are
+errors, each asking for the second statement on a line of its own. The same
+holds after a block's closing `}`: `if c { a } b` is two statements and is
+refused, since nothing continues an `if` but `elif` and `else`. A terminal
+`...` head is a statement of its own line too, so the body it takes starts on
+the next line: `for x in xs ... println(x)` is refused, as is a statement after
+the inline `else { … }` of an `if c ...`, and the error names the braces form
+that keeps the body on the line, `for x in xs { println(x) }`. A `;` is an
+error too, one that names the fix.
+
+What the grammar itself continues stays on one line: a one-line block holding
+one statement (`fn one() -> Int { return 1 }`, `if c { return }`, an arm's
+`is Int { 0 }`, a lambda's `(x: Int) -> Int { return x }`), `} else {` and
+`} elif … {`, a `when`'s arms, a struct's fields and a literal's, and an
+operator written on the line it continues.
+
+```rust
+fn sign(n: Int) -> Int {
+    if n < 0 { return -1 } elif n == 0 { return 0 } else { return 1 }
+}
+
+fn report(n: Int) [Console] -> None {
+    let s = sign(n)
+    println("${n}: ${s}")    // not `let s = sign(n) println(…)`
+}
+```
+
+Top-level declarations follow the same rule: `struct A {} struct B {}` on
+one line is refused. The rule does not reach a declaration's members: two
+`fn`s of an effect or a handler written on one line are still accepted.
+
+Kotlin, Swift and Go accept `;` as an optional separator; Salvo does not, so
+the end of a line is the only thing that ends a statement.
 
 ## If/elif/else blocks
 
@@ -154,6 +200,47 @@ let nanos = when last_updated = meta.last_updated {
 The binding is scoped to the `when`: a `last_updated` after it is an unrelated
 name.
 
+### A borrowed subject
+
+A subject may be a *borrowed* union, `proj (A | B)`: a `proj` parameter, an
+element of a list of unions met in a `for`, a map entry's value (see
+[Projections](Deductions-and-Ownership#projections-borrowing-without-copying)).
+The `when` matches the union's arms, and each arm stays borrowed: inside
+`is A` the subject is a `proj A`, so its fields can be read without copying
+anything, and they read as borrows too.
+
+```rust
+namespace Json {
+    struct Str { value: Str }
+    struct Number { value: Int }
+    struct Null {}
+}
+
+type Json = Json.Str | Json.Number | Json.Null
+
+fn to_str(json: proj Json) -> Str {
+    return when json {
+        is .Str { "\"${json.value}\"" }   // `json` is a `proj Json.Str`
+        is .Number { "${json.value}" }
+        is .Null { "null" }
+    }
+}
+```
+
+The same rules as for any `when` apply: it must cover every arm, an arm may
+cover several (`is .Str | .Null`, a borrowed union of the two), and a binding
+binds the borrowed arm. What a borrow cannot do, a narrowed borrow cannot do
+either: assigning a field of `json` in `is .Str`, or passing it where the
+value is consumed or mutated, needs `copy(json)` first. A borrow of a union is
+a borrow of whichever arm it holds, so `proj (A | B)` is usable as `(proj A) |
+(proj B)`.
+
+Only a read-only borrow reads through to the arms this way. A mutable handle
+to a union (what `at` gives over a `List<Mut A | Mut B>`) cannot be matched
+arm by arm yet. Any other qualifier on a union is a claim *about* the union,
+and `when` refuses it: for `Ok (A | B)`, drop the claim first (`v := -Ok`)
+and match the `A | B` it leaves.
+
 ### Without a subject
 
 **Without a subject**, `when` is a chain of conditions: an `if`-`elif`-`else`
@@ -188,6 +275,81 @@ A subject-less `when` gets no arm-exhaustiveness: writing `is` heads that
 happen to cover a union does not remove the need for the `else`. Use the
 subject form when that is what you mean.
 
+## Blocks
+
+A `{ … }` where an expression or a statement starts is a **block**: its
+statements run in order, in a scope of their own, and its value is the value
+of its last line, exactly as an `if` or `when` arm's is. Salvo does not let a
+name shadow another, so a block is the way to compute a value through several
+statements without the names of the steps staying in scope after it:
+
+```rust
+fn area(width: Int, height: Int) -> Int {
+    let area = {
+        let w = width * 2     // `w` and `h` end with the block
+        let h = height * 2
+        w * h
+    }
+    return area
+}
+```
+
+This is Rust's block expression, or Kotlin's `run { … }` without the
+function call. A block can stand wherever a value goes: as a call's argument,
+a `return`'s value, an operand, nested in another block, or inside an
+interpolation (`"${ { n } }"`). Its value follows the arm rules:
+
+* a last line that escapes (`return`, `break`, `continue`, a `throw`) gives
+  the block no value, so it adds nothing to a join, as an arm that returns
+  adds nothing to a `when`'s type;
+* a last line that is a statement rather than an expression (a `let`, an
+  assignment), or an empty `{}`, gives `None`.
+
+```rust
+let v = if x is Int { x } else { { return 0 } }   // `v` is an `Int`
+```
+
+Written as a statement, a block is just a scope: what it declares ends with
+it, so two blocks one after the other may each declare a `t`, but neither may
+reuse a name visible around it.
+
+```rust
+{
+    let t = load()
+    println(t)
+}
+{
+    let t = "again"            // a new `t`: the first one has ended
+    println(t)
+}
+```
+
+A block always runs, start to end, so it is not a branch: what its statements
+do to the names outside it holds after it, as if they were written in place.
+A value moved inside it stays moved after it, and a guard inside narrows the
+code that follows:
+
+```rust
+fn get(x: Int?) -> Int {
+    {
+        if x is None {
+            return 0
+        }
+    }
+    return x                   // an `Int` here
+}
+```
+
+**Telling a block from a struct literal.** Every other brace follows what it
+belongs to: a struct literal's type name (`Point { … }`), a lambda's `->`, or
+a construct's head (`if c {`, `fn f() {`). A struct literal written without
+its name opens with a field, `{ name: "Ann" }`, so that stays a struct
+literal, while `{ name }` is a block whose value is `name`. A `{` on its own
+line after a statement starts a new statement. A brace whose first line
+looks like a retired collection literal, `{1, 2}` or `{"a": 1}`, is an error
+that names the constructors (`Set(1, 2)`, `Map("a": 1)`); see
+[Collections](Collections#no-collection-literals).
+
 ## While loops
 
 `while` loops can be thought of as repeated `if` blocks:
@@ -215,6 +377,42 @@ Without an `else`, a loop that may never run has an optional value: the value
 type joins the body's last expression, every `break` value and the `else`, or
 `None` when there is no `else`. A bare `break` or a `continue` also joins
 `None`, since an iteration may end without producing a value.
+
+### Stepping in the condition
+
+A step is an assignment: `++i` stores `i + 1` in `i`, and its value is the
+new `i`. So `++i is Q` tests the variable's new value, and when the test
+holds, `i` itself is a `Q` in the body. That makes the common "advance, then
+check I am still in range" loop one line:
+
+```rust
+fn first_negative(xs: List<Int>) -> Int? {
+    let i = -1
+    while ++i is Idx(xs) {
+        let x = get(xs, i)          // the total `get`: `i` is an `Idx(xs) Int` here
+        if x < 0 {
+            return x
+        }
+    }
+    return None                     // `i` is a plain `Int` here
+}
+```
+
+The step happens whether or not the test holds. Where it failed (the
+`else`, after the loop) `i` has still moved on, and is the plain `Int`
+the step left. Each iteration's test makes the claim again: what the
+previous iteration knew is not carried round the loop. `if`, `elif` and a
+subject-less `when` read a stepping condition the same way, and so does the
+left side of `&&`, whose right side and branch see the claim (the right
+side of `||` runs only when the left test failed, so it does not). A write
+later in the condition ends the claim: in `++i is Idx(xs) && ++i < n`, and
+in an `elif` that steps `i` after an earlier condition narrowed it, `i` is a
+plain `Int` again.
+
+The postfix step is different: `i++ is Q` tests the *old* value, which `i`
+no longer holds, so nothing is narrowed. The same is true of any test whose
+subject is not a variable or a field path: the test runs, and only a binding
+(`is Q name`) names what it proved.
 
 ## For loops
 
@@ -303,33 +501,101 @@ terminal scope, nothing may follow it at the same level.
 
 ### Precedence
 
-Every infix operator binds by one precedence table. From loosest to tightest:
+Every infix operator binds by one precedence table. From loosest to tightest,
+with where each may break a line:
 
-| Tier | Operators |
-|---|---|
-| pipe | `\|>`, `?>` |
-| or | `\|\|` |
-| and | `&&` |
-| equality | `==`, `!=` |
-| comparison | `<`, `>`, `<=`, `>=`, and the `is`/`!is` tests |
-| pick | `?:` |
-| additive | `+`, `-` |
-| multiplicative | `*`, `/`, `%` |
-| power | `**` |
+| Level | Operators | Line breaks |
+|---|---|---|
+| pipe | `\|>`, `?>` | may begin or end a line |
+| pick | `?:` | may begin or end a line |
+| or | `\|\|` | may begin or end a line |
+| and | `&&` | may begin or end a line |
+| equality | `==`, `!=` | none, outside brackets |
+| comparison | `<`, `>`, `<=`, `>=`, the `is`/`!is` tests, `as!`/`as?` | none, outside brackets |
+| additive | `+`, `-` | none, outside brackets |
+| multiplicative | `*`, `/`, `%` | none, outside brackets |
+| power | `**` | none, outside brackets |
 
 All of them are left-associative except `**`, which is right-associative and
 also binds tighter than a `-` on its left
-([Power](Data-and-Types#power)).
+([Power](Data-and-Types#power)). A union's `|` (`x is A | B`, a union
+type) binds tighter than `is`: `x is A | B` tests `x` against `A | B`.
 
-Statements end at a newline, so most operators must stay on their line: a line
-that *begins* with `+` or `==` is a new statement, not a continuation.
+Each operator is written whole: no space or line break may come inside
+`?:`, `?.`, `?>`, `!is`, `as!`, `as?` or any other, so `a ? : 0` and `b !
+is Q` are errors naming the operator to write. The spaces around an
+operator are free (`a?:0` is `a ?: 0`).
+
+The pick sits just inside the pipe, looser than `||` and `&&` (where Kotlin's
+`?:` is tighter than comparison), so its right side is a whole condition or
+sum: `n ?: 0 > 5` is `n ?: (0 > 5)`, `ok && done ?: false` is
+`(ok && done) ?: false`, and `a ?: b + 1` is `a ?: (b + 1)`. To compare a
+pick, write `(n ?: 0) > 5`.
+
+Statements end at a newline, except where the next line begins with an
+operator that continues it. The operators come in three tiers by where a
+line may break:
+
+* **The pipes and the pick** (`|>`, `?>`, `?:`) may begin a continuation
+  line, after a `}` too, or end the line they continue. A line that begins
+  with one applies it to everything before it (below), a pipe included:
+  `x |> f(_)` with `?: d` on the next line is `(x |> f(_)) ?: d`.
+* **`||` and `&&`** may begin a continuation line or end the line they
+  continue, and bind there by the table, as on one line:
+
+  ```rust
+  let ready = loaded
+      && checked || forced  // (loaded && checked) || forced
+  let picked = cached ?: loaded
+      || fetched            // cached ?: (loaded || fetched)
+  ```
+
+* **Every tighter operator**, and a union type's `|`, neither begins nor
+  ends a line outside brackets. A line that begins with `+` or `==` after
+  an expression is an error, and so is one that ends with `+`; a `-` that
+  begins a line is a negation, so `a` then `-1` on the next line is two
+  statements. To break such an expression, put it in parentheses, inside
+  which a newline is nothing:
+
+  ```rust
+  let total = (base
+      + rate * hours)       // base + (rate * hours)
+  type Json = (
+      Null
+      | Bool
+      | Number
+      | Text
+  )
+  ```
+
+  The formatter never breaks these for the width: a line too long with one
+  stays long, as a line holding a long string does.
+
+Some places are not continued:
+
+* **After a `}`**: a line that begins with `||` or `&&` directly after a
+  `}` (a block's, a `when`'s, a struct literal's) is an error. The `}` may
+  end a statement (`if c { … }`), so the line would read as a continuation
+  to some readers and as a new statement to others; write the operator at
+  the end of the line above, or put the expression in parentheses
+  (`(Point { x: 1 })`), whose `)` is continued.
+* **A line that begins with `--` or `++`** is a prefix step, a statement of
+  its own: those are one token each.
+
+A line after a `return`, `break` or `continue` with no value is a statement
+of its own, and so is the line after a `(x) -> ...` argument, which begins
+the lambda's body. After a line that begins with `.` (which applies to
+everything before it), a line that begins with `||` or `&&` continues the
+whole: `xs` / `.is_empty()` / `|| ok` is `xs.is_empty() || ok`.
+
 Explicit parentheses group across lines, which is how a precedence other than
-the default is written.
+the default is written: inside `(…)`, `[…]` and a struct literal's `{…}` a
+newline is nothing.
 
-A handful of **flattening** operators are the exception: they may begin a
-continuation line, and when they do, the newline brackets everything before it
-on the left. These are the pick (`?:`), the postfix `.`/method chain, the
-`replyto` of a send, and the **pipe**:
+A handful of **flattening** operators work differently: they may begin a
+continuation line, after a `}` too, and when they do, the newline brackets
+everything before it on the left. These are the pick (`?:`), the postfix
+`.`/method chain, the `replyto` of a send, and the **pipe**:
 
 ```rust
 calculate_age(person) |> list.add(_)
@@ -450,3 +716,58 @@ The rules:
   `NonEmpty List<Int>` takes an empty list, and reads without `NonEmpty`
   afterwards. `Mut` is no exception: a `Mut Str` variable takes a plain `Str`,
   and reads as a `Str` until a `Mut Str` is assigned.
+
+## Finding out a type: `type?` and `type!`
+
+Narrowing, re-typing, mutation and loops all change what a place's type is
+from one line to the next. Two compiler forms let you see it. `type?(place)`
+asks: the compiler reports the place's type at that point, as a warning that
+fails nothing, and the program does not change. `type!(place: T)` states
+it: the program does not compile unless the place's type is exactly `T`. It is
+TypeScript's hover type, or a `static_assert` on the type, written in the
+program. Both are checked when compiling, never at run time: the `?` asks,
+and the `!` says the build can break.
+
+```rust
+struct Parsing canbe Mut {
+    str: proj Str
+    pos: Idx(str) Int
+}
+
+fn step(parsing: Mut Parsing) [] -> None => parsing: Mut {
+    let { str, pos } = parsing
+    type?(pos)                          // warning: type of `pos`: Idx(str) Int
+    type?(parsing.pos)                  // warning: type of `parsing.pos`: Idx(parsing.str) Int
+    type!(pos: Idx(parsing.str) Int)    // holds: `str` is `parsing.str`
+    pos++
+    type!(pos: Int)                     // the step left the claim behind
+    if pos is Idx(str) {
+        parsing.pos = pos
+    }
+}
+```
+
+- **The argument is a place**: a variable, a field path such as
+  `parsing.pos`, or a destructured binding, borrowed or not. A call, a
+  literal or a subscript is refused: bind the value to a local first.
+- **Neither form does anything at run time.** Both are `None`, nothing is
+  evaluated, and no code is generated for them. The place is not read: it is
+  not moved, borrowed or narrowed, a linear value is not ended, and a local
+  named only in them is still reported as unused.
+- **The type is the whole type**, every qualifier included (`proj`, `Mut`,
+  claims such as `Idx(str)`), written with a borrow first and the rest in name
+  order. The order you write them in `type!` does not matter.
+- **A claim is compared by the value it is about**, not by its spelling: in
+  the example, `Idx(str)` and `Idx(parsing.str)` are one claim, because the
+  destructured `str` is `parsing.str`. A claim about another cursor's `str`
+  fails the check even when it prints the same.
+- **Exact means exact**: `type!` checks the type, it does not test or
+  convert (`is` tests; `x := -Q` drops). A `-Q` or `+Q` list is refused, and
+  so is a message, since the check never fails at run time.
+- **`assert!` is not a type check.** `assert!(cond)` is a run-time
+  assertion ([Testing](Testing#assertions)), so `assert!(x: Int)` asserts
+  the re-typing `x: Int` as a condition, and is refused because an `Int` is
+  not a `Bool`.
+- **Inside a loop**, the compiler may walk the body twice, the second time
+  with what the first walk left at the end of the body. `type?` reports what
+  the last walk saw, once, and `type!` is judged on that walk.

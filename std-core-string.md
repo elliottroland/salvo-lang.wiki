@@ -271,6 +271,30 @@ let c = char_at("abc", 1)                              // 'b'
 let none = char_at("abc", 3)                           // None
 ```
 
+```rust
+fn char_at(str: Str, index: Idx(str) Int) [] -> Char
+```
+
+The character at `index`, with no `None` to handle: `index` is proven to
+lie within `str`.
+
+An `Idx(str) Int` is an `Int` the program has tested against this string,
+with `i is Idx(str)`, `assert!(i is Idx(str))` or a loop condition such as
+`while ++i is Idx(str)`, so `0 <= index < size(str)` is known where the
+call is made. An index that has not been tested calls the [`char_at`](#fn-char_at) above,
+which answers `Char?`. The read still checks the bound, as that one does.
+
+```rust
+let text = "salvo"
+let out = Mut Str()
+let i = -1
+while ++i is Idx(text) {
+    append(out, char_at(text, i))
+    append(out, '.')
+}
+println(out)                                           // s.a.l.v.o.
+```
+
 ### fn iter
 
 ```rust
@@ -596,6 +620,20 @@ Appends `text` to the end of `str`, in place.
 let path = Mut Str("/var")
 append(path, "/log")
 println(path)                                          // /var/log
+```
+
+```rust
+fn append(str: Mut Str, char: Char) [] -> None => str: Mut
+```
+
+Appends the one character `char` to the end of `str`, in place, without
+making a string of it first. Afterwards `str` is non-empty, whatever it
+held before.
+
+```rust
+let word = Mut Str("ca")
+append(word, 't')
+println(word)                                          // cat
 ```
 
 ### fn set

@@ -54,6 +54,16 @@ qualifier FirstStr<T> for Pair<Str, T>
 qualifier Ints for Pair<Int, Int>
 ```
 
+The `<` touches the name it belongs to, as an argument list's `(` does: at a
+declaration (`struct Pair<S, T>`, `fn swapped<S, T>(…)`) and at a use
+(`Pair<Int, Str>`, `swapped<Int, Str>(p)`). A space or a line break before it
+is an error, so `List <Int>` is written `List<Int>`. In an expression a `<`
+is the type arguments of what comes before it only when a type list, its `>`
+and a `(` follow, as in `swapped<Int, Str>(p)`; otherwise it is less-than,
+spaced or not (`a <b`, `a < b`). A type's arguments are written in full: a
+`Pair<Int>` is an error, since a type position has no values to infer the
+missing one from.
+
 ### A result type from generic qualifiers
 
 Using qualifiers and generics we can implement the equivalent of Rust's
@@ -170,6 +180,11 @@ type Result<S, T> = Ok S | Err T
 An alias is a name for the type it stands for, not a new type: it expands
 where it is used, with its type arguments substituted, so `Result<Int, Str>`
 and `Ok Int | Err Str` are the same type.
+
+An alias of a **union** is also a declaration of its own: it may state
+obligations and have a body of functions declared on it
+([A named union's functions](Data-and-Types#a-named-unions-functions)).
+An alias of any other type has no body.
 
 Type aliases need to be imported like everything else
 ([Modules](Modules)).

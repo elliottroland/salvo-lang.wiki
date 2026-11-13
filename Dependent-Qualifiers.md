@@ -43,7 +43,8 @@ it depends on take it away.
 
 The rest of this page shows how such a qualifier is declared, how the claim
 is tied to the value it depends on, how signatures demand it, how a claim
-survives mutations that cannot break it, and what std declares.
+survives mutations that cannot break it, how a struct keeps a claim about
+one of its own fields, and what std declares.
 
 ## Declaring one
 
@@ -80,7 +81,8 @@ form. std's declaration is [`KeyOf`](std-core-map#qualifier-keyof).
 its fate roots (see
 [Shared fate](Deductions-and-Ownership#shared-fate-and-copy)). So an alias of `m`
 is still `m`, but a different map is a different claim, and the compiler says
-so.
+so. A field is a value of its own here: a claim about `p.a`, or about a local
+bound from `p.a`, says nothing about `p.b`.
 
 Because the claim is about the **map's** contents rather than the key's, it
 is invalidated from the other side: any mutation of `m` strips `KeyOf(m)` from
@@ -221,6 +223,113 @@ let p = port(clamp(70000, 1, 65535))     // clamp(…) is an InRange(1, 65535) I
 ```
 
 A negative constant is written with its sign: `InRange(-5, 5) Int`.
+
+## A claim about a sibling field
+
+A struct can keep a value together with a claim about another of its
+fields. The slot names the sibling field:
+
+```rust
+struct Cursor canbe Mut {
+    items: List<Int>
+    at: Idx(items) Int       // an index of *this* cursor's `items`
+}
+```
+
+The claim is about the sibling of the same value, wherever the field is
+read. `cursor.at` is an `Idx(cursor.items) Int`, and destructuring keeps the
+pair together: after `let { items, at } = cursor`, `at` is an index of the
+local `items`, which is `cursor.items`. A total operation takes either:
+
+```rust
+fn current(cursor: Cursor) -> Int {
+    return get(cursor.items, cursor.at)       // the total `get`: no `?`
+}
+
+fn twice(cursor: Cursor) -> Int {
+    let { items, at } = cursor
+    return get(items, at) + get(cursor.items, at)
+}
+```
+
+The claim is about one value's own field, so an index read from one cursor
+says nothing about another cursor's list, or about any other list.
+
+A claim is one fact however it is spelled, so the branches of an `if` or a
+`when` that reach the same index two ways agree on it. Below, one branch
+reads `at` as an index of the local `items` and the other as an index of
+`cursor.items`; both are the same list, so `i` is one
+`Idx(cursor.items) Int`, spelled with a name that is still in scope after
+the branch whose `items` has ended:
+
+```rust
+fn pick(cursor: Cursor, first: Bool) -> Int {
+    let i = if first {
+        let { items, at } = cursor
+        if get(items, at) > 0 { at } else { cursor.at }
+    } else {
+        cursor.at
+    }
+    return get(cursor.items, i)               // still the total `get`
+}
+```
+
+A join keeps a claim only when every path holds it. Indexes of two cursors
+are two claims, so `if c { a.at } else { b.at }` is a plain `Int`: it is an
+index of `a.items` or of `b.items`, and using it as either would need the
+same test a plain `Int` needs. The same goes for a claim on one path and
+none on another (`if c { a.at } else { 0 }` is an `Int`), and for three or
+more paths, however the `if`s nest: the claim survives only if every path
+reaches it. Values of different types are not compared, so `if c { a.at }
+else { "none" }` is `Idx(a.items) Int | Str`. A union you write keeps its
+claims: a parameter `i: Idx(a.items) Int | Idx(b.items) Int` has both arms,
+and either index can be passed to it. A join does not look at the type it
+is declared as, though: `let i: Idx(a.items) Int | Idx(b.items) Int = if c {
+a.at } else { b.at }` is refused, since the `if` is a plain `Int`, which is
+neither arm.
+
+A claim about a value that only one branch could name ends with that
+branch. Nothing after the `if` can name the value, so no call could use the
+claim, and the join drops it: below, `i` is a plain `Int`. The same holds
+wherever the claim sits, so an `(Idx(word) Int)?` joins to an `Int?` and a
+list of such indexes to a `List<Int>`.
+
+```rust
+fn either(c: Bool) -> Int {
+    let i = if c {
+        let word = "salvo"
+        0 as! Idx(word)
+    } else {
+        let other = "kiwi"
+        1 as! Idx(other)
+    }
+    return i                                  // a plain `Int`
+}
+```
+
+Building the value checks the pair: `Cursor { items: xs, at: i }` needs `i`
+to be an index of `xs`, a spread supplies the sibling when it is not
+written, and a literal that replaces `items` while taking `at` from the
+spread is refused. Because the claim is stored in the field's declared type, nothing
+can take it away again the way a mutation strips a local's claim. So the
+field the claim is about cannot be assigned on its own (build a new value
+with both fields instead), and it cannot be mutable in place: a `Mut` or
+`canbe Mut` sibling is refused at the declaration. Assigning the claimed
+field itself needs a value with the claim about this value's sibling, so
+`cursor.at++` is refused: a step of one cannot keep an index claim. On a
+local, `at++` is allowed and leaves the claim behind, as `at = at + 1`
+would; an `is Idx(items)` test gives it back. The two can be one
+condition: `while ++at is Idx(items)` steps `at` and, when the test holds,
+makes the stepped `at` an index of `items` in the body
+([Stepping in the condition](Control-Flow#stepping-in-the-condition)).
+
+A field read from a temporary (`make_cursor().at`) carries no claim: there
+is no value its sibling could be known as.
+
+Two fields of one value are two values. An index proven for `p.a`, or for a
+local bound from it, is not an index of `p.b`. Likewise each element a `for`
+loop binds is a value of its own: an index proven for one element is an
+index of neither the list nor another element.
 
 ## What std declares
 

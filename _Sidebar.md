@@ -25,6 +25,7 @@
 * [Concurrency](Concurrency)
 * [Modules](Modules)
 * [Manifest](Manifest)
+* [Formatting](Formatting)
 * [Testing](Testing)
 * [Test Kinds](Test-Kinds)
 * [Files](Files)
