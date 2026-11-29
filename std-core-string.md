@@ -45,9 +45,10 @@ rather than `-1`, an empty string or an exception, so the caller has to
 look before using the result:
 
 ```rust
-let at = index_of("key=value", "=")                    // 3
+let pair = "key=value"
+let at = index_of(pair, "=")                           // 3
 if at is Int i {
-    println(substr("key=value", 0, i) ?: "")           // key
+    println(substr(pair, 0, i) ?: unreachable!())      // key
 }
 let port: Int? = from_str("8080")                      // 8080
 let bad = parse_int("80x")                             // None
@@ -83,7 +84,7 @@ point, the same order on every backend.
 | fn | [`trim`](#fn-trim) | `str` without its leading and trailing whitespace. |
 | fn | [`trim_prefix`](#fn-trim_prefix) | `str` without a leading `prefix`. |
 | fn | [`trim_suffix`](#fn-trim_suffix) | `str` without a trailing `suffix`, or unchanged when it does not end with one. |
-| fn | [`substr`](#fn-substr) | The characters of `str` from `start` (inclusive) to `end` (exclusive), or `None` when that range does not lie within the string. |
+| fn | [`substr`](#fn-substr) | The characters of `str` from `start` (inclusive) to `end` (exclusive), as a slice of `str`, or `None` when that range does not lie within the string. |
 | fn | [`to_upper`](#fn-to_upper) | `str` with every character in upper case. |
 | fn | [`to_lower`](#fn-to_lower) | `str` with every character in lower case. |
 | fn | [`join`](#fn-join) | `parts` concatenated in order, with `sep` between each two. |
@@ -142,7 +143,7 @@ string rather than copying it.
 
 **Fields**
 
-- `text: proj Str` — The string being walked.
+- `text: Str in s` — The string being walked.
 - `at: Int` — The index of the next character to emit.
 
 ### struct Span
@@ -215,7 +216,7 @@ fn use_it() [] -> Int {
 ### fn Str
 
 ```rust
-fn Mut Str(...parts: Str[]) [] -> Mut Str
+fn Mut Str(...parts: Array<Str>) [] -> Mut Str
 ```
 
 Makes a mutable string holding `parts`, concatenated in order. `Mut
@@ -298,7 +299,7 @@ println(out)                                           // s.a.l.v.o.
 ### fn iter
 
 ```rust
-fn iter(str: Str) [] -> Mut StrIter
+fn iter(str: Str) [] -> Mut StrIter(str)
 ```
 
 A fresh iterator over the characters of `str`, in order. This is what
@@ -311,7 +312,7 @@ let upper = count(filtering(iter("Hello World"), (c: Char) -> c >= 'A' && c <= '
 ### fn next
 
 ```rust
-fn next(p: Mut StrIter) [] -> Emitted Char | Finished => p: Mut
+fn next(p: Mut StrIter(?s)) [] -> Emitted Char | Finished => p: Mut
 ```
 
 Answers the character at the iterator's position and moves past it, or
@@ -469,11 +470,17 @@ let stem = trim_suffix("notes.txt", ".txt")            // "notes"
 ### fn substr
 
 ```rust
-fn substr(str: Str, start: Int, end: Int) [] -> Str?
+fn substr(str: Str, start: Int, end: Int) [] -> (Str in str)?
 ```
 
-The characters of `str` from `start` (inclusive) to `end` (exclusive), or
-`None` when that range does not lie within the string.
+The characters of `str` from `start` (inclusive) to `end` (exclusive), as
+a slice of `str`, or `None` when that range does not lie within the
+string.
+
+The slice is a view of `str`'s characters, not a copy: it is read like
+any `Str` (compared, hashed, printed, interpolated, passed on), and is
+valid while `str` is, so a change to the variable holding `str` ends it.
+`copy(substr(…))` makes a string of your own, to keep or return.
 
 `start == end` is an empty string. A negative `start`, an `end` past the
 string's [`size`](#fn-size) or an `end` before `start` is `None`. To slice without
@@ -481,17 +488,20 @@ the optional, prove the range first with [`SpanOf`](#qualifier-spanof) and call 
 [`substr`](#fn-substr).
 
 ```rust
-let mid = substr("salvo", 1, 4)                        // "alv"
-let out = substr("salvo", 2, 9)                        // None
+let name = "salvo"
+let mid = substr(name, 1, 4)                           // "alv"
+let out = substr(name, 2, 9)                           // None
+let own: Str? = copy(mid)                              // an owned "alv"
 ```
 
 ```rust
-fn substr(str: Str, at: SpanOf(str) Span) [] -> Str
+fn substr(str: Str, at: SpanOf(str) Span) [] -> Str in str
 ```
 
-The characters of `str` that a proven span covers. The [`SpanOf`](#qualifier-spanof) claim
-already says the range fits, so the answer is a `Str` rather than a
-`Str?`.
+The characters of `str` that a proven span covers, as a slice of `str`.
+The [`SpanOf`](#qualifier-spanof) claim already says the range fits, so the answer is a `Str`
+rather than a `Str?`; like the other [`substr`](#fn-substr), it is a view of `str`, and
+`copy` makes an owned one.
 
 ### fn to_upper
 

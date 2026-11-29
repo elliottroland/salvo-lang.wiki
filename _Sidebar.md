@@ -18,7 +18,7 @@
 * [Comparison and Hashing](Comparison-and-Hashing)
 * [Compile Time Functions](Compile-Time-Functions)
 * [Deductions and Ownership](Deductions-and-Ownership)
-* [Mutable Handles](Mutable-Handles)
+* [Projections](Projections)
 * [Linear Types](Linear-Types)
 * [Throwing](Throwing)
 * [Command Line](Command-Line)

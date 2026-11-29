@@ -152,7 +152,7 @@ Start at the top; each page stands on its own, so jumping in is fine too.
 | [Data and Types](Data-and-Types) | primitives, strings, tuples, unions, structs, and optional values without `null` |
 | [Collections](Collections) | `List`, `Set`, `Map` and their sorted kin, deques, buffers, arrays, `Any` and `Never` |
 | [Qualifiers](Qualifiers) | claims in a type: `Mut`, predicates, constructive qualifiers, state versus provenance, refinements |
-| [Dependent Qualifiers](Dependent-Qualifiers) | claims about one value's relation to another (`Idx`, `KeyOf`, `NotSame`), and the total operations that consume them |
+| [Dependent Qualifiers](Dependent-Qualifiers) | claims about one value's relation to another (`Idx`, `KeyOf`, `Disjoint`), and the total operations that consume them |
 | [Generics and Aliases](Generics-and-Aliases) | generic types and type aliases |
 | [Control Flow](Control-Flow) | `if`, `when`, `while`, `for`, dropping a qualifier with `x: -Q`, and finding out a type with `type?` and `type!` |
 
@@ -172,8 +172,8 @@ Start at the top; each page stands on its own, so jumping in is fine too.
 
 | Page | What it covers |
 |---|---|
-| [Deductions and Ownership](Deductions-and-Ownership) | the deduction clause, moves, projections, shared fate and `copy` |
-| [Mutable Handles](Mutable-Handles) | handles into storage you do not own: mutable elements, lending, proven-distinct pairs (`NotSame`), and handles that share a container (`ref(c)`) |
+| [Deductions and Ownership](Deductions-and-Ownership) | the deduction clause, moves, shared fate and `copy` |
+| [Projections](Projections) | views of a place (`proj`): reading and writing through them, locators, roots, proving two apart (`Disjoint`), slices, views held in lists and structs |
 | [Linear Types](Linear-Types) | values that must be used |
 | [Throwing](Throwing) | leaving early with a message, and `try` |
 | [Effects and Handlers](Effects-and-Handlers) | capabilities, `use`, dependencies, interception, monitors, mixed handlers |
@@ -210,7 +210,7 @@ Every module, and an [index](Index) of every documented name.
 | [`std.args.lex`](std-args-lex) | Splits a command line into tokens by the usual Unix conventions, without knowing which options a program has. |
 | [`std.codec`](std-codec) | Salvo's canonical encoding of values as bytes: what actors send across the network (`std.net`), what a stream's `write_value` and `read_value` write and read (`std.stream`), and what a program may use to store or send values of its own. |
 | [`std.core.actor`](std-core-actor) | Actors: state that runs by itself, one message at a time, on a pool of threads. |
-| [`std.core.array`](std-core-array) | Arrays: fixed-size sequences, written `T[]`. |
+| [`std.core.array`](std-core-array) | Arrays: fixed-size sequences, written `Array<T>`, and slices of them. |
 | [`std.core.auto`](std-core-auto) | The structural `cmp`, `eq`, `hash` and `to_str` that `by auto` writes for a struct or a named union: compare, digest or print a value by its fields, in declaration order. |
 | [`std.core.basic`](std-core-basic) | The basic types (`Int`, `Long`, `Double`, `Float`, `Byte`, `Char` and `Bool`) and what can be done with them: arithmetic and comparison, which the operators call, the explicit conversions between them, the bitwise operations, and their text. |
 | [`std.core.buffer`](std-core-buffer) | Fixed-length arrays of numbers: an `IntBuffer` holds `Int`s and a `LongBuffer` holds `Long`s. |
@@ -223,11 +223,11 @@ Every module, and an [index](Index) of every documented name.
 | [`std.core.index`](std-core-index) | Indices proven to be in range. |
 | [`std.core.iterator`](std-core-iterator) | The iteration protocol: what `for` drives, and how to write an iterator of your own. |
 | [`std.core.list`](std-core-list) | The list: an ordered sequence of elements, read by index and grown at the end. |
-| [`std.core.map`](std-core-map) | Maps from keys to values, which remember the order their keys were first added: iterating, printing and comparing a map visit its keys in that order, the same on every backend. |
+| [`std.core.map`](std-core-map) | Maps from keys to values, which remember the order their keys were first added: iterating, printing and comparing a map visit its entries in that order, the same on every backend. |
 | [`std.core.nonempty`](std-core-nonempty) | Values known to hold at least one element. |
 | [`std.core.other`](std-core-other) | The open arm of a union of literals. |
 | [`std.core.range`](std-core-range) | Ranges of integers to loop over, and the claim that an integer lies within constant bounds. |
-| [`std.core.ref`](std-core-ref) | The proof that two mutable handles name different elements. |
+| [`std.core.ref`](std-core-ref) | The proof that two writable projections do not overlap. |
 | [`std.core.result`](std-core-result) | The tags for the result of a function that can fail: `Ok` marks the success arm of a union and `Err` the failure arm. |
 | [`std.core.seq`](std-core-seq) | Functions that walk an iterator: transform its elements, keep some of them, fold them into one value, or wrap the iterator in another that does so as it is driven. |
 | [`std.core.set`](std-core-set) | Sets: collections that hold each element at most once and remember the order elements were first added. |

@@ -87,28 +87,34 @@ collection you give it.
 | fn | [`skipping_while`](#fn-skipping_while) | An iterator over the elements of another iterator from the first one a predicate refuses, that one included. |
 | fn | [`to_list`](#fn-to_list) | Drives an iterator to its end and answers its elements as a list. |
 | fn | [`count`](#fn-count) | Drives an iterator to its end and answers how many elements it had. |
+| fn | [`each_mut`](#fn-each_mut) | Drives an iterator to its end, handing each element to `f` to change in place. |
 
 ## Types
 
 ### struct Mapping
 
 ```rust
-struct Mapping<It canbe linear, T, U, E> canbe Mut : Next<self, U, [E]>
+struct Mapping<It canbe linear, T, U, E> canbe Mut : Next<self, U in u, [E]>
 ```
 
 The iterator [`mapping`](#fn-mapping) answers: the elements of its source, each passed
 through a function as it is reached.
 
+Its roots are the source iterator's own (`i`), its elements' (`e`) and
+its results' (`u`): a function answering the element itself hands out
+the source's places, so `u` is the elements' root; one answering a
+scalar or a value of its own leaves `u` as `None`.
+
 **Fields**
 
-- `src: It`
-- `step: (Mut It) [E] -> Emitted T | Finished`
-- `f: (T) [E] -> U`
+- `src: It(i)`
+- `step: (Mut It(i)) [E] -> Emitted (T in e) | Finished`
+- `f: (T in e) [E] -> U in u`
 
 ### struct Filtering
 
 ```rust
-struct Filtering<It canbe linear, T, E> canbe Mut : Next<self, T, [E]>
+struct Filtering<It canbe linear, T, E> canbe Mut : Next<self, T in e, [E]>
 ```
 
 The iterator [`filtering`](#fn-filtering) answers: the elements of its source that a
@@ -116,28 +122,28 @@ predicate accepts.
 
 **Fields**
 
-- `src: It`
-- `step: (Mut It) [E] -> Emitted T | Finished`
-- `keep: (T) [E] -> Bool`
+- `src: It(i)`
+- `step: (Mut It(i)) [E] -> Emitted (T in e) | Finished`
+- `keep: (T in e) [E] -> Bool`
 
 ### struct Taking
 
 ```rust
-struct Taking<It canbe linear, T, E> canbe Mut : Next<self, T, [E]>
+struct Taking<It canbe linear, T, E> canbe Mut : Next<self, T in e, [E]>
 ```
 
 The iterator [`taking`](#fn-taking) answers: the first few elements of its source.
 
 **Fields**
 
-- `src: It`
-- `step: (Mut It) [E] -> Emitted T | Finished`
+- `src: It(i)`
+- `step: (Mut It(i)) [E] -> Emitted (T in e) | Finished`
 - `left: Int`
 
 ### struct TakingWhile
 
 ```rust
-struct TakingWhile<It canbe linear, T, E> canbe Mut : Next<self, T, [E]>
+struct TakingWhile<It canbe linear, T, E> canbe Mut : Next<self, T in e, [E]>
 ```
 
 The iterator [`taking_while`](#fn-taking_while) answers: the elements of its source for as
@@ -145,15 +151,15 @@ long as a predicate accepts them.
 
 **Fields**
 
-- `src: It`
-- `step: (Mut It) [E] -> Emitted T | Finished`
-- `keep: (T) [E] -> Bool`
+- `src: It(i)`
+- `step: (Mut It(i)) [E] -> Emitted (T in e) | Finished`
+- `keep: (T in e) [E] -> Bool`
 - `done: Bool`
 
 ### struct Skipping
 
 ```rust
-struct Skipping<It canbe linear, T, E> canbe Mut : Next<self, T, [E]>
+struct Skipping<It canbe linear, T, E> canbe Mut : Next<self, T in e, [E]>
 ```
 
 The iterator [`skipping`](#fn-skipping) answers: the elements of its source after the
@@ -161,14 +167,14 @@ first few.
 
 **Fields**
 
-- `src: It`
-- `step: (Mut It) [E] -> Emitted T | Finished`
+- `src: It(i)`
+- `step: (Mut It(i)) [E] -> Emitted (T in e) | Finished`
 - `left: Int`
 
 ### struct SkippingWhile
 
 ```rust
-struct SkippingWhile<It canbe linear, T, E> canbe Mut : Next<self, T, [E]>
+struct SkippingWhile<It canbe linear, T, E> canbe Mut : Next<self, T in e, [E]>
 ```
 
 The iterator [`skipping_while`](#fn-skipping_while) answers: the elements of its source from
@@ -176,9 +182,9 @@ the first one a predicate refuses.
 
 **Fields**
 
-- `src: It`
-- `step: (Mut It) [E] -> Emitted T | Finished`
-- `skip: (T) [E] -> Bool`
+- `src: It(i)`
+- `step: (Mut It(i)) [E] -> Emitted (T in e) | Finished`
+- `skip: (T in e) [E] -> Bool`
 - `started: Bool`
 
 ## Functions
@@ -215,7 +221,7 @@ fn map<T, U, [E]>(list: List<T>, f: (T) [E] -> U) [E] -> Mut List<U>
 ### fn filter
 
 ```rust
-fn filter<It canbe linear, T, [E]>(it: Mut It, keep: (T) [E] -> Bool) [E] -> Mut List<proj T> holds proj(it) => it: Mut
+fn filter<It canbe linear, T, [E]>(it: Mut It, keep: (T) [E] -> Bool) [E] -> Mut List<T> => it: Mut
 ```
 
 The elements of an iterator that a predicate accepts, in order.
@@ -239,11 +245,39 @@ let even = filter(iter(xs), (x) -> x % 2 == 0)       // [2, 4]
 - the kept elements, borrowed from the source
 
 ```rust
-fn filter<T, [E]>(list: List<T>, keep: (T) [E] -> Bool) [E] -> Mut List<proj T> holds proj(list)
+fn filter<T, [E]>(list: List<T>, keep: (T) [E] -> Bool) [E] -> Mut List<T in list>
 ```
 
-[`filter`](#fn-filter) over a list itself: `filter(xs, keep)` is `filter(iter(xs),
-keep)`, and its answer borrows from `xs`.
+[`filter`](#fn-filter) over a list itself: the elements of `list` that `keep`
+accepts, in order, as projections of `list`'s own elements.
+
+The answer is a **view** of `list`: it holds the elements themselves, not
+copies, so a change to `list`'s shape poisons it, as it would a single
+projection. Over a list of `Mut` elements each kept element is a writable
+projection, a place in `list`: a write through one writes `list`, and
+leaves the others standing. Over a list that already holds projections
+(another `filter`'s answer, say), the kept elements are those same
+projections, in the same root.
+
+```rust
+struct Player canbe Mut { name: Str, hp: Int }
+
+fn heal_the_hurt(squad: Mut List<Mut Player>) -> None {
+    let hurt = filter(squad, (p) -> p.hp < 5)    // Mut List<Mut Player in squad>
+    for p in hurt {
+        p.hp = 10                                  // writes squad's element
+    }
+}
+```
+
+**Parameters**
+
+- `list` — the list; nothing of it is copied
+- `keep` — answers `true` for an element to keep
+
+**Returns**
+
+- the kept elements, borrowed from `list`
 
 ### fn reduce
 
@@ -353,41 +387,41 @@ dropping it would leave its obligation undischarged.
 ### fn next
 
 ```rust
-fn next<It canbe linear, T, U, [E]>(m: Mut Mapping<It, T, U, [E]>) [E] -> Emitted U | Finished => m: Mut
+fn next<It canbe linear, T, U, [E]>(m: Mut Mapping<It, T, U, [E]>(?i, ?e, ?u)) [E] -> Emitted (U in ?u) | Finished => m: Mut
 ```
 
 Pulls the next element from the source and answers it mapped.
 
 ```rust
-fn next<It canbe linear, T, [E]>(t: Mut Filtering<It, T, [E]>) [E] -> Emitted T | Finished => t: Mut
+fn next<It canbe linear, T, [E]>(t: Mut Filtering<It, T, [E]>(?i, ?e)) [E] -> Emitted (T in ?e) | Finished => t: Mut
 ```
 
 Pulls elements from the source until the predicate accepts one, and
 answers it.
 
 ```rust
-fn next<It canbe linear, T, [E]>(t: Mut Taking<It, T, [E]>) [E] -> Emitted T | Finished => t: Mut
+fn next<It canbe linear, T, [E]>(t: Mut Taking<It, T, [E]>(?i, ?e)) [E] -> Emitted (T in ?e) | Finished => t: Mut
 ```
 
 Answers the source's next element, or the end once enough have been
 taken. The source is not touched after that.
 
 ```rust
-fn next<It canbe linear, T, [E]>(t: Mut TakingWhile<It, T, [E]>) [E] -> Emitted T | Finished => t: Mut
+fn next<It canbe linear, T, [E]>(t: Mut TakingWhile<It, T, [E]>(?i, ?e)) [E] -> Emitted (T in ?e) | Finished => t: Mut
 ```
 
 Answers the source's next element if the predicate accepts it, and the
 end from the first one it refuses.
 
 ```rust
-fn next<It canbe linear, T, [E]>(t: Mut Skipping<It, T, [E]>) [E] -> Emitted T | Finished => t: Mut
+fn next<It canbe linear, T, [E]>(t: Mut Skipping<It, T, [E]>(?i, ?e)) [E] -> Emitted (T in ?e) | Finished => t: Mut
 ```
 
 Discards the elements still to be skipped, if any, and answers the
 source's next element.
 
 ```rust
-fn next<It canbe linear, T, [E]>(t: Mut SkippingWhile<It, T, [E]>) [E] -> Emitted T | Finished => t: Mut
+fn next<It canbe linear, T, [E]>(t: Mut SkippingWhile<It, T, [E]>(?i, ?e)) [E] -> Emitted (T in ?e) | Finished => t: Mut
 ```
 
 On the first call, discards elements until the predicate refuses one
@@ -397,7 +431,7 @@ come.
 ### fn mapping
 
 ```rust
-fn mapping<It canbe linear, T, U, [E]>(it: It, f: (T) [E] -> U) [] -> Mut Mapping<It, T, U, [E]> => !it, !f
+fn mapping<It canbe linear, T, U, [E]>(it: It(?i), f: (T in ?e) [E] -> U in ?u) [] -> Mut Mapping<It, T, U, [E]>(?i, ?e, ?u) => !it, !f
 ```
 
 An iterator over the results of applying a function to each element of
@@ -411,15 +445,28 @@ for y in mapping(iter(xs), (x) -> x * 10) {
 }
 ```
 
+A function answering the element it is given hands out the source's own
+places, which a loop may write through:
+
+```rust
+struct Player canbe Mut { name: Str, hp: Int }
+
+fn heal(squad: Mut List<Mut Player>) -> None {
+    for p in mapping(iter(squad), (q) -> q) {
+        p.hp = 2                                     // writes squad's element
+    }
+}
+```
+
 **Parameters**
 
 - `it` — the source, which the adaptor takes over (see [`detach`](#fn-detach))
-- `f` — the function applied to each element
+- `f` — the function applied to each element; what it answers is in the adaptor's third root, the elements' when it answers the element, `None` when it answers a value of its own
 
 ### fn detach
 
 ```rust
-fn detach<It canbe linear, T, U, [E]>(it: Mapping<It, T, U, [E]>) [] -> It => !it
+fn detach<It canbe linear, T, U, [E]>(it: Mapping<It, T, U, [E]>(?i, ?e, ?u)) [] -> It(?i) => !it
 ```
 
 Ends a [`Mapping`](#struct-mapping) and answers its source, at the position it reached.
@@ -428,7 +475,7 @@ This is how a caller reads on past an adaptor, and how an adaptor over a
 source that must be closed is ended: `close(detach(m))`.
 
 ```rust
-fn detach<It canbe linear, T, [E]>(it: Filtering<It, T, [E]>) [] -> It => !it
+fn detach<It canbe linear, T, [E]>(it: Filtering<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
 ```
 
 Ends a [`Filtering`](#struct-filtering) and answers its source, at the position it reached.
@@ -437,7 +484,7 @@ This is how a caller reads on past an adaptor, and how an adaptor over a
 source that must be closed is ended: `close(detach(f))`.
 
 ```rust
-fn detach<It canbe linear, T, [E]>(it: Taking<It, T, [E]>) [] -> It => !it
+fn detach<It canbe linear, T, [E]>(it: Taking<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
 ```
 
 Ends a [`Taking`](#struct-taking) and answers its source, at the position it reached.
@@ -446,7 +493,7 @@ This is how a caller reads on past an adaptor, and how an adaptor over a
 source that must be closed is ended: `close(detach(t))`.
 
 ```rust
-fn detach<It canbe linear, T, [E]>(it: TakingWhile<It, T, [E]>) [] -> It => !it
+fn detach<It canbe linear, T, [E]>(it: TakingWhile<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
 ```
 
 Ends a [`TakingWhile`](#struct-takingwhile) and answers its source, at the position it reached.
@@ -455,7 +502,7 @@ This is how a caller reads on past an adaptor, and how an adaptor over a
 source that must be closed is ended: `close(detach(t))`.
 
 ```rust
-fn detach<It canbe linear, T, [E]>(it: Skipping<It, T, [E]>) [] -> It => !it
+fn detach<It canbe linear, T, [E]>(it: Skipping<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
 ```
 
 Ends a [`Skipping`](#struct-skipping) and answers its source, at the position it reached.
@@ -464,7 +511,7 @@ This is how a caller reads on past an adaptor, and how an adaptor over a
 source that must be closed is ended: `close(detach(s))`.
 
 ```rust
-fn detach<It canbe linear, T, [E]>(it: SkippingWhile<It, T, [E]>) [] -> It => !it
+fn detach<It canbe linear, T, [E]>(it: SkippingWhile<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
 ```
 
 Ends a [`SkippingWhile`](#struct-skippingwhile) and answers its source, at the position it
@@ -476,7 +523,7 @@ source that must be closed is ended: `close(detach(s))`.
 ### fn filtering
 
 ```rust
-fn filtering<It canbe linear, T, [E]>(it: It, keep: (T) [E] -> Bool) [] -> Mut Filtering<It, T, [E]> => !it, !keep
+fn filtering<It canbe linear, T, [E]>(it: It(?i), keep: (T in ?e) [E] -> Bool) [] -> Mut Filtering<It, T, [E]>(?i, ?e) => !it, !keep
 ```
 
 An iterator over the elements of another iterator that a predicate
@@ -497,7 +544,7 @@ for x in filtering(iter(xs), (x) -> x > 2) {
 ### fn taking
 
 ```rust
-fn taking<It canbe linear, T, [E]>(it: It, n: Int) [] -> Mut Taking<It, T, [E]> => !it
+fn taking<It canbe linear, T, [E]>(it: It(?i), n: Int) [] -> Mut Taking<It, T, [E]>(?i, ?e) => !it
 ```
 
 An iterator over the first elements of another iterator, at most a given
@@ -519,7 +566,7 @@ for x in taking(iter(xs), 2) {
 ### fn taking_while
 
 ```rust
-fn taking_while<It canbe linear, T, [E]>(it: It, keep: (T) [E] -> Bool) [] -> Mut TakingWhile<It, T, [E]> => !it, !keep
+fn taking_while<It canbe linear, T, [E]>(it: It(?i), keep: (T in ?e) [E] -> Bool) [] -> Mut TakingWhile<It, T, [E]>(?i, ?e) => !it, !keep
 ```
 
 An iterator over the elements of another iterator up to the first one a
@@ -541,7 +588,7 @@ for x in taking_while(iter(xs), (x) -> x < 4) {
 ### fn skipping
 
 ```rust
-fn skipping<It canbe linear, T, [E]>(it: It, n: Int) [] -> Mut Skipping<It, T, [E]> => !it
+fn skipping<It canbe linear, T, [E]>(it: It(?i), n: Int) [] -> Mut Skipping<It, T, [E]>(?i, ?e) => !it
 ```
 
 An iterator over the elements of another iterator after its first few.
@@ -563,7 +610,7 @@ for x in skipping(iter(xs), 2) {
 ### fn skipping_while
 
 ```rust
-fn skipping_while<It canbe linear, T, [E]>(it: It, skip: (T) [E] -> Bool) [] -> Mut SkippingWhile<It, T, [E]> => !it, !skip
+fn skipping_while<It canbe linear, T, [E]>(it: It(?i), skip: (T in ?e) [E] -> Bool) [] -> Mut SkippingWhile<It, T, [E]>(?i, ?e) => !it, !skip
 ```
 
 An iterator over the elements of another iterator from the first one a
@@ -585,7 +632,7 @@ for x in skipping_while(iter(xs), (x) -> x < 4) {
 ### fn to_list
 
 ```rust
-fn to_list<It canbe linear, T, [E]>(it: Mut It) [E] -> Mut List<proj T> holds proj(it) => it: Mut
+fn to_list<It canbe linear, T, [E]>(it: Mut It) [E] -> Mut List<T> => it: Mut
 ```
 
 Drives an iterator to its end and answers its elements as a list.
@@ -612,4 +659,32 @@ Drives an iterator to its end and answers how many elements it had.
 let xs = List(1, 2, 3, 4)
 let big = count(filtering(iter(xs), (x) -> x > 1))   // 3
 ```
+
+### fn each_mut
+
+```rust
+fn each_mut<It canbe linear, T, [E]>(it: Mut It(?i), f: (Mut T) [E] -> None) [E] -> None => it: Mut
+```
+
+Drives an iterator to its end, handing each element to `f` to change in
+place.
+
+The elements are places in what the iterator walks, so a write by `f`
+lands in the source: over `iter(squad)` it changes `squad`'s own
+elements, and over an adaptor (`taking`, `filtering`) only the elements
+the adaptor lets through. The iterator must hand out writable elements
+(a `Mut List<Mut Player>` walked, say); `f` runs once per element, in the
+iterator's order.
+
+```rust
+struct Hero canbe Mut { name: Str, hp: Int }
+
+fn heal_all(squad: Mut List<Mut Hero>) -> None {
+    each_mut(iter(squad), (h) -> { h.hp = h.hp + 10 })
+}
+```
+
+**Parameters**
+
+- `f` — called with each element, which it may write through
 

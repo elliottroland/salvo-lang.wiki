@@ -84,7 +84,7 @@ and the next slot.
 
 **Fields**
 
-- `buf: proj IntBuffer` — The buffer being walked, borrowed.
+- `buf: IntBuffer in b` — The buffer being walked, borrowed.
 - `at: Int` — The next slot to emit.
 
 ### struct LongBufferIter
@@ -98,7 +98,7 @@ and the next slot.
 
 **Fields**
 
-- `buf: proj LongBuffer` — The buffer being walked, borrowed.
+- `buf: LongBuffer in b` — The buffer being walked, borrowed.
 - `at: Int` — The next slot to emit.
 
 ## Functions
@@ -248,7 +248,7 @@ fn clear(buf: Mut LongBuffer, fill: Long) [] -> None => buf: Mut
 ### fn iter
 
 ```rust
-fn iter(buf: IntBuffer) [] -> Mut IntBufferIter
+fn iter(buf: IntBuffer) [] -> Mut IntBufferIter(buf)
 ```
 
 A fresh iterator over the buffer's slots, in order.
@@ -263,7 +263,7 @@ let total = reduce(iter(b), 0, (acc, x) -> acc + x)   // 6
 ```
 
 ```rust
-fn iter(buf: LongBuffer) [] -> Mut LongBufferIter
+fn iter(buf: LongBuffer) [] -> Mut LongBufferIter(buf)
 ```
 
 [`iter`](#fn-iter) over a `LongBuffer`.
@@ -271,14 +271,14 @@ fn iter(buf: LongBuffer) [] -> Mut LongBufferIter
 ### fn next
 
 ```rust
-fn next(p: Mut IntBufferIter) [] -> Emitted Int | Finished => p: Mut
+fn next(p: Mut IntBufferIter(?b)) [] -> Emitted Int | Finished => p: Mut
 ```
 
 Answers the next slot's value and moves past it, or the end once every
 slot has been emitted.
 
 ```rust
-fn next(p: Mut LongBufferIter) [] -> Emitted Long | Finished => p: Mut
+fn next(p: Mut LongBufferIter(?b)) [] -> Emitted Long | Finished => p: Mut
 ```
 
 Answers the next slot's value of a `LongBuffer` walk and moves past it,

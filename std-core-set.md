@@ -22,11 +22,13 @@ for name in seen {
 }
 ```
 
-**Elements must be hashable.** `Int`, `Long`, `Str`, `Char` and `Bool` are;
-`Double` and `Float` are not, since floating-point equality would not mean
-the same on both backends. A struct becomes an element type by having a
-`hash` and an `eq`: write `: Hashed<self> by auto` on it, or write the two
-functions yourself (see the Comparison and Hashing topic). A set may also
+**Elements need a `hash` and an `eq`.** A type is an element type exactly
+when the two exist for it where the set's type is written. `Int`, `Long`,
+`Str`, `Char` and `Bool` have them, and so do a `List`, a tuple of up to six
+parts, a `Set` and a `Map` whose parts do; `Double` and `Float` have no
+`hash`. A struct or a named union becomes an element type by having the
+two: write `: Hashed<self> by auto` on it, or write the two functions
+yourself (see the Comparison and Hashing topic). A set may also
 be kept by functions you name, `Mut Set(hash = my_hash, eq = my_eq)`; they
 become part of its type, so two sets kept differently do not mix.
 
@@ -38,6 +40,15 @@ duplicates.
 **No obligations.** A set cannot hold linear values (values that must be
 used exactly once): adding an element equal to one already there would
 drop one of the two.
+
+**Elements are never writable.** `Set<T !canbe Mut>`: an element is not a
+`Mut` value or a writable place into another value, holds none inside it
+(`Set<List<Mut Player>>` is refused; write `Set<List<Player>>`), and its
+struct declares no field `Mut`, since a write would change its hash while
+the set holds it. A set of read-only views is fine,
+and a change to what they view ends the set; to key by something that
+changes, key by `copy(…)` of it or by an index. A generic function over a
+`Set<T>` writes `T !canbe Mut` too.
 
 ## Contents
 
@@ -56,6 +67,7 @@ drop one of the two.
 | fn | [`size`](#fn-size) | The number of elements in the set. |
 | fn | [`to_str`](#fn-to_str) | The text form of a set, `{1, 2, 3}` in insertion order: what `"${s}"` prints. |
 | fn | [`eq`](#fn-eq) | Whether two sets hold the same elements, in any order: what `a == b` means for sets. |
+| fn | [`hash`](#fn-hash) | The hash of a set, from its elements' hashes in any order: it agrees with a set's `==`, which ignores order, so a `Set<Set<Int>>` or a `Map<Set<Str>, V>` is keyed by its contents. |
 | fn | [`to_list`](#fn-to_list) | The elements of a set as a new list, in insertion order. |
 | fn | [`snapshot_at`](#fn-snapshot_at) | Reads an element **owned** out of a snapshot an iterator owns: how [`SetIter`](#struct-setiter) and `MapKeyIter` emit their elements. |
 | fn | [`iter`](#fn-iter) | A fresh iterator over the set's elements, in insertion order. |
@@ -66,7 +78,7 @@ drop one of the two.
 ### type Set
 
 ```rust
-platform type Set<T> canbe Mut : Iter<self, SetIter<T>, T>
+platform type Set<T !canbe Mut> canbe Mut : Iter<self, SetIter<T>, T>
 ```
 
 A set of elements of type `T`, each held at most once, kept in insertion
@@ -126,7 +138,7 @@ let unique = to_list(Set(3, 1, 3))       // a Distinct List<Int>: [3, 1]
 ### fn Set
 
 ```rust
-fn Set<T>(...elems: T[]) [] -> Set<T>(?hash, ?eq) => !elems
+fn Set<T !canbe Mut>(...elems: Array<T>) [] -> Set<T>(?hash, ?eq) => !elems
 ```
 
 Builds a set of the elements written; with none, an empty set.
@@ -142,7 +154,7 @@ let names = Set("ada", "grace", "ada")   // {ada, grace}
 ```
 
 ```rust
-fn Mut Set<T>(...elems: T[]) [] -> Mut Set<T>(?hash, ?eq) => !elems
+fn Mut Set<T !canbe Mut>(...elems: Array<T>) [] -> Mut Set<T>(?hash, ?eq) => !elems
 ```
 
 [`Set`](#type-set), answering a mutable set: `Mut Set()` is an empty set to fill.
@@ -155,7 +167,7 @@ add(seen, "ada")
 ### fn set_by
 
 ```rust
-fn set_by<T, [E]>(size: Int, init: (Int) [E] -> T) [E] -> Set<T>(?hash, ?eq)
+fn set_by<T !canbe Mut, [E]>(size: Int, init: (Int) [E] -> T) [E] -> Set<T>(?hash, ?eq)
 ```
 
 Builds a set from a given number of elements, each computed from its
@@ -171,7 +183,7 @@ let evens = set_by(3, (i) -> i * 2)      // {0, 2, 4}
 ### fn mut_set_by
 
 ```rust
-fn mut_set_by<T, [E]>(size: Int, init: (Int) [E] -> T) [E] -> Mut Set<T>(?hash, ?eq)
+fn mut_set_by<T !canbe Mut, [E]>(size: Int, init: (Int) [E] -> T) [E] -> Mut Set<T>(?hash, ?eq)
 ```
 
 [`set_by`](#fn-set_by), answering a mutable set.
@@ -179,7 +191,7 @@ fn mut_set_by<T, [E]>(size: Int, init: (Int) [E] -> T) [E] -> Mut Set<T>(?hash, 
 ### fn to_set
 
 ```rust
-fn to_set<T>(list: List<T>) [] -> Set<T>(?hash, ?eq)
+fn to_set<T !canbe Mut>(list: List<T>) [] -> Set<T>(?hash, ?eq)
 ```
 
 The elements of a list as a set, in order of first appearance.
@@ -193,7 +205,7 @@ let unique = to_set(List(3, 1, 3, 2))    // {3, 1, 2}
 ### fn add
 
 ```rust
-fn add<T>(set: Mut Set<T>(?hash, ?eq), elem: T) [] -> Bool => set: Mut, !elem
+fn add<T !canbe Mut>(set: Mut Set<T>(?hash, ?eq), elem: T) [] -> Bool => set: Mut, !elem
 ```
 
 Adds an element to the set, answering whether it was new.
@@ -211,7 +223,7 @@ let again = add(seen, "ada")             // false
 ### fn remove
 
 ```rust
-fn remove<T>(set: Mut Set<T>(?hash, ?eq), elem: T) [] -> Bool => set: Mut
+fn remove<T !canbe Mut>(set: Mut Set<T>(?hash, ?eq), elem: T) [] -> Bool => set: Mut
 ```
 
 Removes an element from the set, answering whether it was there.
@@ -227,7 +239,7 @@ let had = remove(seen, "ada")            // true; seen is {grace}
 ### fn contains
 
 ```rust
-fn contains<T>(set: Set<T>(?hash, ?eq), elem: T) [] -> Bool
+fn contains<T !canbe Mut>(set: Set<T>(?hash, ?eq), elem: T) [] -> Bool
 ```
 
 Whether the set holds an element equal to a value.
@@ -235,7 +247,7 @@ Whether the set holds an element equal to a value.
 ### fn size
 
 ```rust
-fn size<T>(set: Set<T>) [] -> Int
+fn size<T !canbe Mut>(set: Set<T>) [] -> Int
 ```
 
 The number of elements in the set.
@@ -243,7 +255,7 @@ The number of elements in the set.
 ### fn to_str
 
 ```rust
-fn to_str<T>(set: Set<T>, to_str: (T) -> Str) [] -> Str
+fn to_str<T !canbe Mut>(set: Set<T>, to_str: (T) -> Str) [] -> Str
 ```
 
 The text form of a set, `{1, 2, 3}` in insertion order: what `"${s}"`
@@ -254,7 +266,7 @@ Each element is rendered by its own `to_str`, found at the call site.
 ### fn eq
 
 ```rust
-fn eq<T>(a: Set<T>(?hash, ?eq), b: Set<T>(?hash, ?eq)) [] -> Bool
+fn eq<T !canbe Mut>(a: Set<T>(?hash, ?eq), b: Set<T>(?hash, ?eq)) [] -> Bool
 ```
 
 Whether two sets hold the same elements, in any order: what `a == b`
@@ -264,10 +276,26 @@ means for sets.
 let same = Set(1, 2) == Set(2, 1)        // true
 ```
 
+### fn hash
+
+```rust
+fn hash<T !canbe Mut>(value: Set<T>(?hash, ?eq)) [] -> Long
+```
+
+The hash of a set, from its elements' hashes in any order: it agrees with
+a set's `==`, which ignores order, so a `Set<Set<Int>>` or a
+`Map<Set<Str>, V>` is keyed by its contents.
+
+The elements hash by the set's own `hash`, and the sum wraps on overflow.
+
+```rust
+let same = hash(Set(1, 2)) == hash(Set(2, 1))   // true
+```
+
 ### fn to_list
 
 ```rust
-fn to_list<T>(set: Set<T>) [] -> List<T> as Distinct
+fn to_list<T !canbe Mut>(set: Set<T>) [] -> List<T> as Distinct
 ```
 
 The elements of a set as a new list, in insertion order.
@@ -291,7 +319,7 @@ Reads an element **owned** out of a snapshot an iterator owns: how
 ### fn iter
 
 ```rust
-fn iter<T>(set: Set<T>) [] -> Mut SetIter<T>
+fn iter<T !canbe Mut>(set: Set<T>) [] -> Mut SetIter<T>
 ```
 
 A fresh iterator over the set's elements, in insertion order.

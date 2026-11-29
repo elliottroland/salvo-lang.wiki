@@ -48,9 +48,6 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`array_by`](std-core-array#fn-array_by) | function | [`std.core.array`](std-core-array) | Builds an array of `size` elements, each made from its index by a function, which is called once per index, in order from `0`. |
 | [`array_of`](std-core-array#fn-array_of) | function | [`std.core.array`](std-core-array) | Builds an array from its arguments, in order. |
 | [`ArrayIter`](std-core-array#struct-arrayiter) | struct | [`std.core.array`](std-core-array) | The iterator [`iter`](std-core-array#fn-iter) answers over an array: the array, borrowed, and the position of the next element. |
-| [`at`](std-core-deque#fn-at) | function | [`std.core.deque`](std-core-deque) | A handle to the element at an index from the front, through which it can be changed in place, or `None` when the index is out of range. |
-| [`at`](std-core-list#fn-at) | function | [`std.core.list`](std-core-list) | A handle to the element at an index, through which it can be changed in place, or `None` when the index is out of range. |
-| [`at`](std-core-map#fn-at) | function | [`std.core.map`](std-core-map) | A handle to the value stored under a key, through which it can be changed in place, or `None` when the key is absent. |
 | [`attempt_rng`](std-test-property#fn-attempt_rng) | function | [`std.test.property`](std-test-property) | The randomness of the run [`next_attempt`](std-test-property#fn-next_attempt) readied: a live source seeded for this run, or the draws a replay replays. |
 | [`await_answer`](std-runtime#fn-await_answer) | function | [`std.runtime`](std-runtime) | Waits for the answer to the token minted with `wid`, and answers it: the second half of `waitfor`. |
 
@@ -158,6 +155,9 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`derive_seed`](std-test-property#fn-derive_seed) | function | [`std.test.property`](std-test-property) | A property's own seed: the run's, mixed with the test's id, so that running one test with a filter draws what the full run drew. |
 | [`detach`](std-core-checked#fn-detach) | function | [`std.core.checked`](std-core-checked) | Settles the obligation and answers the value inside, for a caller that means to act on it. |
 | [`detach`](std-core-seq#fn-detach) | function | [`std.core.seq`](std-core-seq) | Ends a [`Mapping`](std-core-seq#struct-mapping) and answers its source, at the position it reached. |
+| [`Disjoint`](std-core-ref#qualifier-disjoint) | qualifier | [`std.core.ref`](std-core-ref) | The claim that a projection does not overlap one particular other one: `d is Disjoint(a)`, bound to `a`. |
+| [`disjoint`](std-core-array#fn-disjoint) | function | [`std.core.array`](std-core-array) | Whether two slices share no element: the test `Disjoint` runs for array slices. |
+| [`disjoint`](std-core-ref#fn-disjoint) | function | [`std.core.ref`](std-core-ref) | Whether two writable projections name **different elements**: the test `Disjoint` runs for two projections of elements, by identity rather than contents. |
 | [`Distinct`](std-core-set#qualifier-distinct) | qualifier | [`std.core.set`](std-core-set) | The claim that a list holds no duplicates. |
 | [`divide`](std-core-basic#fn-divide) | function | [`std.core.basic`](std-core-basic) | Divides `a` by `b`: what `a / b` calls. |
 | [`Double`](std-core-basic#type-double) | type | [`std.core.basic`](std-core-basic) | A 64-bit floating-point number, the type of a literal with a decimal point such as `1.5`. |
@@ -179,6 +179,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 
 | Name | Kind | Module | Summary |
 |---|---|---|---|
+| [`each_mut`](std-core-seq#fn-each_mut) | function | [`std.core.seq`](std-core-seq) | Drives an iterator to its end, handing each element to `f` to change in place. |
 | [`Eff`](std-core-actor#type-eff) | type | [`std.core.actor`](std-core-actor) | The address of a running actor: what `spawn` answers, and the only way to reach the actor. |
 | [`elapsed`](std-time#fn-elapsed) | function | [`std.time`](std-time) | How long ago `since` was on the monotonic clock: `between(since, tick())`, the shape almost every measurement takes. |
 | [`Elected`](std-net#handler-elected) | handler | [`std.net`](std-net) | The router that sends every message to the member of `group` on the leader's node, as the [`Leader`](std-net#effect-leader) in scope answers it. |
@@ -189,7 +190,6 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`ends_with`](std-core-string#fn-ends_with) | function | [`std.core.string`](std-core-string) | Whether `str` ends with `suffix`. |
 | [`EndToken`](std-args-lex#struct-endtoken) | struct | [`std.args.lex`](std-args-lex) | The first `--` on the line: the end of the options. |
 | [`enter_virtual`](std-runtime#fn-enter_virtual) | function | [`std.runtime`](std-runtime) | Enters the virtual runtime, with randomness from `seed`: what an actor test runs on. |
-| [`entries`](std-core-map#fn-entries) | function | [`std.core.map`](std-core-map) | Walks a map's entries in insertion order, each a key and value borrowed from the map. |
 | [`enumerate`](std-core-list#fn-enumerate) | function | [`std.core.list`](std-core-list) | Walks a list front to back, pairing each element with its index. |
 | [`enumerate_rev`](std-core-list#fn-enumerate_rev) | function | [`std.core.list`](std-core-list) | The pairs of [`enumerate`](std-core-list#fn-enumerate), back to front: from the last index down to 0. |
 | [`Enumerated`](std-core-list#struct-enumerated) | struct | [`std.core.list`](std-core-list) | An element of a list together with its index: what [`enumerate`](std-core-list#fn-enumerate) and [`enumerate_rev`](std-core-list#fn-enumerate_rev) emit. |
@@ -240,6 +240,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`Field`](std-core-comptime#struct-field) | struct | [`std.core.comptime`](std-core-comptime) | One field of a [`Struct`](std-core-comptime#struct-struct), as `[for field in T.fields]` binds it. |
 | [`file_name`](std-fs-path#fn-file_name) | function | [`std.fs.path`](std-fs-path) | The last segment of `p`, or `None` for `/` and the empty path. |
 | [`FileInfo`](std-fs#struct-fileinfo) | struct | [`std.fs`](std-fs) | What `metadata` reports about a path: its `size` in bytes, and `is_dir`, whether it is a directory. |
+| [`fill`](std-core-array#fn-fill) | function | [`std.core.array`](std-core-array) | Replaces every element of an array with a copy of one value, in place. |
 | [`fill_from`](std-stream#fn-fill_from) | function | [`std.stream`](std-stream) | Appends everything left in a stream to a buffer, answering how many bytes that was. |
 | [`filter`](std-core-comptime#fn-filter) | function | [`std.core.comptime`](std-core-comptime) | The elements of `xs` for which `keep` answers true, in order. |
 | [`filter`](std-core-seq#fn-filter) | function | [`std.core.seq`](std-core-seq) | The elements of an iterator that a predicate accepts, in order. |
@@ -252,7 +253,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`finished`](std-core-iterator#fn-finished) | function | [`std.core.iterator`](std-core-iterator) | The end of a sequence, as a `next` answers it. |
 | [`Fired`](std-time#struct-fired) | struct | [`std.time`](std-time) | What a [`Timer`](std-time#effect-timer) sends when a wait is over. |
 | [`first`](std-core-array#fn-first) | function | [`std.core.array`](std-core-array) | The first element of an array, borrowed from it, or `None` when it is empty. |
-| [`first`](std-core-deque#fn-first) | function | [`std.core.deque`](std-core-deque) | The front element, borrowed, or `None` when the deque is empty. |
+| [`first`](std-core-deque#fn-first) | function | [`std.core.deque`](std-core-deque) | The front element, or `None` when the deque is empty. |
 | [`first`](std-core-list#fn-first) | function | [`std.core.list`](std-core-list) | The first element, borrowed, or `None` when the list is empty. |
 | [`first_key`](std-core-sorted#fn-first_key) | function | [`std.core.sorted`](std-core-sorted) | The first key in the map's order, the smallest, or `None` when the map is empty. |
 | [`Flaky`](std-test#struct-flaky) | struct | [`std.test`](std-test) | A test that failed, and failed to fail again when replayed: something besides what the test controls decided it. |
@@ -279,11 +280,12 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`Gen`](std-test-random#struct-gen) | struct | [`std.test.random`](std-test-random) | How to make random values of a type: a function from an [`Rng`](std-test-random#struct-rng) to a value, drawing from it alone. |
 | [`gen`](std-test-random#fn-gen) | function | [`std.test.random`](std-test-random) | `Int`s: small ones mostly, `0`, `1`, `-1` and both extremes one draw in eight; `0` for a zero draw. |
 | [`Generic`](std-core-comptime#struct-generic) | struct | [`std.core.comptime`](std-core-comptime) | A type parameter of the struct being stamped, such as the `T` of `Wrapper<T>`: opaque to the comptime fn, like a [`Basic`](std-core-comptime#struct-basic). |
+| [`Get`](std-core-list#fns-get) | function group | [`std.core.list`](std-core-list) | The accessor a generic algorithm needs to reach an element in place: given a container and a position, a projection of the element there. |
 | [`get`](std-core-array#fn-get) | function | [`std.core.array`](std-core-array) | The element at `index`, or `None` when the index is out of range (negative, or not less than the size). |
 | [`get`](std-core-buffer#fn-get) | function | [`std.core.buffer`](std-core-buffer) | The value in a slot, or `None` when the index is out of range at either end. |
 | [`get`](std-core-bytes#fn-get) | function | [`std.core.bytes`](std-core-bytes) | The byte at `index`, or `None` when `index` is outside the buffer. |
 | [`get`](std-core-comptime#fn-get) | function | [`std.core.comptime`](std-core-comptime) | The element of `xs` at index `i`, from zero, or `None` past its end. |
-| [`get`](std-core-deque#fn-get) | function | [`std.core.deque`](std-core-deque) | The element at an index from the front, borrowed, or `None` when the index is out of range. |
+| [`get`](std-core-deque#fn-get) | function | [`std.core.deque`](std-core-deque) | The element at an index from the front, or `None` when the index is out of range. |
 | [`get`](std-core-list#fn-get) | function | [`std.core.list`](std-core-list) | The element at an index, or `None` when the index is out of range. |
 | [`get`](std-core-map#fn-get) | function | [`std.core.map`](std-core-map) | The value stored under a key, or `None` when the key is absent. |
 | [`get`](std-core-sorted#fn-get) | function | [`std.core.sorted`](std-core-sorted) | The value stored under a key, borrowed, or `None` when the key is absent. |
@@ -296,6 +298,8 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 |---|---|---|---|
 | [`hash`](std-core-auto#fn-hash) | function | [`std.core.auto`](std-core-auto) | The hash of a struct value, folding its fields' own hashes in declaration order with `mix_hash`. |
 | [`hash`](std-core-compare#fn-hash) | function | [`std.core.compare`](std-core-compare) | The hash of a basic value or a string, computed by the host. |
+| [`hash`](std-core-map#fn-hash) | function | [`std.core.map`](std-core-map) | The hash of a map, from its entries' hashes in any order: it agrees with a map's `==`, which ignores order, so a map can be a key. |
+| [`hash`](std-core-set#fn-hash) | function | [`std.core.set`](std-core-set) | The hash of a set, from its elements' hashes in any order: it agrees with a set's `==`, which ignores order, so a `Set<Set<Int>>` or a `Map<Set<Str>, V>` is keyed by its contents. |
 | [`Hashed`](std-core-compare#fns-hashed) | function group | [`std.core.compare`](std-core-compare) | What a `Set` element or a `Map` key needs: a `hash` and an `eq` that agree. |
 | [`Heap`](std-heap#qualifier-heap) | qualifier | [`std.heap`](std-heap) | The claim that a list is arranged as a binary heap under the ordering `cmp`. |
 | [`heap_of`](std-heap#fn-heap_of) | function | [`std.heap`](std-heap) | Makes an empty heap, a list that trivially has the heap property. |
@@ -355,7 +359,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`iter`](std-core-bytes#fn-iter) | function | [`std.core.bytes`](std-core-bytes) | A fresh iterator over the bytes of `data`, in order. |
 | [`iter`](std-core-deque#fn-iter) | function | [`std.core.deque`](std-core-deque) | A fresh iterator over the deque, front to back. |
 | [`iter`](std-core-list#fn-iter) | function | [`std.core.list`](std-core-list) | A fresh iterator over the list, front to back. |
-| [`iter`](std-core-map#fn-iter) | function | [`std.core.map`](std-core-map) | A fresh iterator over the map's keys, in insertion order. |
+| [`iter`](std-core-map#fn-iter) | function | [`std.core.map`](std-core-map) | A fresh iterator over the map's entries, in insertion order: what `for` over a map walks. |
 | [`iter`](std-core-set#fn-iter) | function | [`std.core.set`](std-core-set) | A fresh iterator over the set's elements, in insertion order. |
 | [`iter`](std-core-sorted#fn-iter) | function | [`std.core.sorted`](std-core-sorted) | A fresh iterator over the set's elements, in order. |
 | [`iter`](std-core-string#fn-iter) | function | [`std.core.string`](std-core-string) | A fresh iterator over the characters of `str`, in order. |
@@ -375,8 +379,8 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`key`](std-net-shard#fn-key) | function | [`std.net.shard`](std-net-shard) | The key of message `m`: the hash of its member's [`ShardKey`](std-net-shard#qualifier-shardkey) argument, or `None` when the member marks none. |
 | [`key_hash`](std-net#fn-key_hash) | function | [`std.net`](std-net) | The hash of `k`'s wire encoding, the same on both backends and every node: what [`Sharded`](std-net#handler-sharded) reduces to a member, through a `key` fn `std.net.shard` stamps. |
 | [`KeyOf`](std-core-map#qualifier-keyof) | qualifier | [`std.core.map`](std-core-map) | The claim that a key is present in one particular map. |
-| [`keys`](std-core-map#fn-keys) | function | [`std.core.map`](std-core-map) | The keys, in insertion order, as a new list. |
-| [`keys`](std-core-sorted#fn-keys) | function | [`std.core.sorted`](std-core-sorted) | The keys of the map as a new list, in order. |
+| [`keys`](std-core-map#fn-keys) | function | [`std.core.map`](std-core-map) | Walks a map's keys, in insertion order. |
+| [`keys`](std-core-sorted#fn-keys) | function | [`std.core.sorted`](std-core-sorted) | Walks the map's keys, in order. |
 | [`kill_actor`](std-runtime#fn-kill_actor) | function | [`std.runtime`](std-runtime) | Kills the actor at `addr` with `reason`, with no activation: a proxy whose node has left. |
 | [`Kind`](std-core-comptime#type-kind) | type | [`std.core.comptime`](std-core-comptime) | Every kind of type: what a [`Type`](std-core-comptime#struct-type)'s `.kind` is, as `field.type.kind` reads it for a field's type. |
 
@@ -384,7 +388,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 
 | Name | Kind | Module | Summary |
 |---|---|---|---|
-| [`last`](std-core-deque#fn-last) | function | [`std.core.deque`](std-core-deque) | The back element, borrowed, or `None` when the deque is empty. |
+| [`last`](std-core-deque#fn-last) | function | [`std.core.deque`](std-core-deque) | The back element, or `None` when the deque is empty. |
 | [`last`](std-core-list#fn-last) | function | [`std.core.list`](std-core-list) | The last element, borrowed, or `None` when the list is empty. |
 | [`last_index_of`](std-core-list#fn-last_index_of) | function | [`std.core.list`](std-core-list) | The index of the last element equal to a value, or `None`. |
 | [`last_index_of`](std-core-string#fn-last_index_of) | function | [`std.core.string`](std-core-string) | The index of the last occurrence of `needle` in `str`, or `None` when it does not occur. |
@@ -431,9 +435,9 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`map_by`](std-core-map#fn-map_by) | function | [`std.core.map`](std-core-map) | Builds a map from a given number of entries, each computed from its index. |
 | [`map_not_null`](std-test-random#fn-map_not_null) | function | [`std.test.random`](std-test-random) | The values of `g` that `f` turns into something, turned: a draw `f` answers `None` for is drawn again. |
 | [`map_to`](std-core-seq#fn-map_to) | function | [`std.core.seq`](std-core-seq) | Applies a function to every element of an iterator and adds the results to a collection you provide, which it hands back. |
-| [`MapEntriesIter`](std-core-map#struct-mapentriesiter) | struct | [`std.core.map`](std-core-map) | The iterator [`entries`](std-core-map#fn-entries) answers: the map, borrowed, and the next slot to look at. |
-| [`MapEntry`](std-core-map#struct-mapentry) | struct | [`std.core.map`](std-core-map) | One entry of a map, as [`entries`](std-core-map#fn-entries) emits it: the key and the value, both borrowed from the map. |
-| [`MapKeyIter`](std-core-map#struct-mapkeyiter) | struct | [`std.core.map`](std-core-map) | The iterator [`iter`](std-core-map#fn-iter) answers: a copy of a map's keys, owned by the iterator, and a position in it. |
+| [`MapEntriesIter`](std-core-map#struct-mapentriesiter) | struct | [`std.core.map`](std-core-map) | The iterator [`iter`](std-core-map#fn-iter) answers: the map, borrowed, and the next slot to look at. |
+| [`MapEntry`](std-core-map#struct-mapentry) | struct | [`std.core.map`](std-core-map) | One entry of a map, as a walk over the map emits it: the key and the value, both borrowed from the map. |
+| [`MapKeyIter`](std-core-map#struct-mapkeyiter) | struct | [`std.core.map`](std-core-map) | The iterator [`keys`](std-core-map#fn-keys) answers: a copy of a map's keys, owned by the iterator, and a position in it. |
 | [`Mapping`](std-core-seq#struct-mapping) | struct | [`std.core.seq`](std-core-seq) | The iterator [`mapping`](std-core-seq#fn-mapping) answers: the elements of its source, each passed through a function as it is reached. |
 | [`mapping`](std-core-seq#fn-mapping) | function | [`std.core.seq`](std-core-seq) | An iterator over the results of applying a function to each element of another iterator. |
 | [`MapValuesIter`](std-core-map#struct-mapvaluesiter) | struct | [`std.core.map`](std-core-map) | The iterator [`values`](std-core-map#fn-values) answers: the map, borrowed, and the next slot to look at. |
@@ -497,6 +501,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`next`](std-core-range#fn-next) | function | [`std.core.range`](std-core-range) | Advances a range: its current value, or the end once it has reached or passed [`RangeIter`](std-core-range#struct-rangeiter)'s `end`. |
 | [`next`](std-core-seq#fn-next) | function | [`std.core.seq`](std-core-seq) | Pulls the next element from the source and answers it mapped. |
 | [`next`](std-core-set#fn-next) | function | [`std.core.set`](std-core-set) | Answers the element at the iterator's position and moves past it, or the end once every element has been emitted. |
+| [`next`](std-core-sorted#fn-next) | function | [`std.core.sorted`](std-core-sorted) | Answers the next entry and moves past it, or the end once every entry has been emitted. |
 | [`next`](std-core-string#fn-next) | function | [`std.core.string`](std-core-string) | Answers the character at the iterator's position and moves past it, or answers the end once every character has been emitted. |
 | [`next`](std-stream#fn-next) | function | [`std.stream`](std-stream) | A [`Lines`](std-stream#struct-lines) iterator's step: the next line, or the end of the sequence. |
 | [`next_attempt`](std-test-property#fn-next_attempt) | function | [`std.test.property`](std-test-property) | Whether there is another run to make, readying it: a live run, a shrinking replay, or the final replay. |
@@ -515,7 +520,6 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`NonEmpty`](std-core-nonempty#qualifier-nonempty) | qualifier | [`std.core.nonempty`](std-core-nonempty) | The claim that a value holds at least one element: `size(value) > 0`. |
 | [`NotADirectory`](std-fs#struct-notadirectory) | struct | [`std.fs`](std-fs) | A part of the path that had to be a directory is not one, such as a file passed to `list_dir`. |
 | [`NotFound`](std-fs#struct-notfound) | struct | [`std.fs`](std-fs) | Nothing exists at the path. |
-| [`NotSame`](std-core-ref#qualifier-notsame) | qualifier | [`std.core.ref`](std-core-ref) | The claim that a handle names a **different element** from one particular other handle: `d is NotSame(a)`, bound to `a`. |
 | [`now_nanos`](std-runtime#fn-now_nanos) | function | [`std.runtime`](std-runtime) | The monotonic clock, in nanoseconds: the timeline `time.tick()` reads, so a timer's deadline and a reading agree. |
 | [`Number`](std-core-basic#type-number) | type | [`std.core.basic`](std-core-basic) | Any of the four numeric types. |
 
@@ -602,6 +606,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`Random`](std-random#effect-random) | effect | [`std.random`](std-random) | A source of random numbers. |
 | [`random_double`](std-runtime#fn-random_double) | function | [`std.runtime`](std-runtime) | A uniform double in [0, 1): what `random.DefaultRandom` answers. |
 | [`range`](std-core-range#fn-range) | function | [`std.core.range`](std-core-range) | The `Int`s from `start` (inclusive) towards `end` (exclusive), `step` apart. |
+| [`range_step`](std-core-array#fn-range_step) | function | [`std.core.array`](std-core-array) | The run of an array's elements from one index up to (not including) another: what the range step `array[from..to]` means. |
 | [`RangeIter`](std-core-range#struct-rangeiter) | struct | [`std.core.range`](std-core-range) | The iterator a [`range`](std-core-range#fn-range) call answers: the bound, the step, and the value the next turn emits. |
 | [`RawFs`](std-fs-host#effect-rawfs) | effect | [`std.fs.host`](std-fs-host) | The host's filesystem in plain values: the layer under [`DefaultFs`](std-fs-host#handler-defaultfs). |
 | [`RawStreams`](std-stream-host#effect-rawstreams) | effect | [`std.stream.host`](std-stream-host) | The operations of [`Streams`](std-stream#effect-streams) in plain values, over the host's stream table: a stream is its `Long` handle, and a failure is a [`StreamError`](std-stream#type-streamerror) that may be dropped. |
@@ -620,7 +625,6 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`Receiving`](std-net#handler-receiving) | handler | [`std.net`](std-net) | The runtime's incoming side: an [`Inbound`](std-net#effect-inbound) actor that hands each arriving frame to the runtime, which finds the actor, reply or proxy it is for. |
 | [`record`](std-test-property#fn-record) | function | [`std.test.property`](std-test-property) | Records how the run [`next_attempt`](std-test-property#fn-next_attempt) readied went: its failure, or `None`; the draws it made; and, on the final replay, its parameters as text. |
 | [`reduce`](std-core-seq#fn-reduce) | function | [`std.core.seq`](std-core-seq) | Folds an iterator into a single value: starting from an initial value, each element is combined with the result so far. |
-| [`Ref`](std-core-list#fns-ref) | function group | [`std.core.list`](std-core-list) | The accessor a generic algorithm needs to change an element in place: given a container and a position, a handle to the element there. |
 | [`register_bytes`](std-runtime-streams#fn-register_bytes) | function | [`std.runtime.streams`](std-runtime-streams) | Registers a readable stream over bytes in memory and answers its handle: what `Streams.from_bytes` mints on the host. |
 | [`register_in`](std-runtime-streams#fn-register_in) | function | [`std.runtime.streams`](std-runtime-streams) | Registers a readable host stream and answers its handle. |
 | [`register_out`](std-runtime-streams#fn-register_out) | function | [`std.runtime.streams`](std-runtime-streams) | Registers a writable host stream and answers its handle. |
@@ -659,6 +663,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`RestrictedFs`](std-fs-restricted#handler-restrictedfs) | handler | [`std.fs.restricted`](std-fs-restricted) | Confines the filesystem bound before it to the directory `root`: every path is taken relative to `root`, and one that would leave it is refused as `Err PathEscapes`. |
 | [`retired_worker_count`](std-runtime#fn-retired_worker_count) | function | [`std.runtime`](std-runtime) | How many worker threads have returned from retired pools. |
 | [`rev_indices`](std-core-index#fn-rev_indices) | function | [`std.core.index`](std-core-index) | Every index of a list, back to front, from `size(list) - 1` down to `0`, each carrying the claim that it is in range, as for [`indices`](std-core-index#fn-indices). |
+| [`reverse`](std-core-array#fn-reverse) | function | [`std.core.array`](std-core-array) | Reverses the order of an array's elements, in place. |
 | [`reverse`](std-core-list#fn-reverse) | function | [`std.core.list`](std-core-list) | Reverses the list in place. |
 | [`reversed`](std-core-deque#fn-reversed) | function | [`std.core.deque`](std-core-deque) | Walks a deque back to front, borrowing it. |
 | [`reversed`](std-core-list#fn-reversed) | function | [`std.core.list`](std-core-list) | Walks a list back to front, borrowing it. |
@@ -703,7 +708,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`size`](std-core-bytes#fn-size) | function | [`std.core.bytes`](std-core-bytes) | The number of bytes in `data`. |
 | [`size`](std-core-comptime#fn-size) | function | [`std.core.comptime`](std-core-comptime) | The number of elements of `xs`. |
 | [`size`](std-core-deque#fn-size) | function | [`std.core.deque`](std-core-deque) | The number of elements in the deque. |
-| [`size`](std-core-list#fn-size) | function | [`std.core.list`](std-core-list) | The number of elements in the list. |
+| [`size`](std-core-list#fn-size) | function | [`std.core.list`](std-core-list) | The number of elements in the list, in O(1), a list of places included. |
 | [`size`](std-core-map#fn-size) | function | [`std.core.map`](std-core-map) | The number of entries in the map. |
 | [`size`](std-core-set#fn-size) | function | [`std.core.set`](std-core-set) | The number of elements in the set. |
 | [`size`](std-core-sorted#fn-size) | function | [`std.core.sorted`](std-core-sorted) | The number of elements in the set. |
@@ -712,12 +717,16 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`skipping`](std-core-seq#fn-skipping) | function | [`std.core.seq`](std-core-seq) | An iterator over the elements of another iterator after its first few. |
 | [`skipping_while`](std-core-seq#fn-skipping_while) | function | [`std.core.seq`](std-core-seq) | An iterator over the elements of another iterator from the first one a predicate refuses, that one included. |
 | [`SkippingWhile`](std-core-seq#struct-skippingwhile) | struct | [`std.core.seq`](std-core-seq) | The iterator [`skipping_while`](std-core-seq#fn-skipping_while) answers: the elements of its source from the first one a predicate refuses. |
+| [`slice`](std-core-array#fn-slice) | function | [`std.core.array`](std-core-array) | A slice of an array: the elements from one index up to (not including) another, viewed in place, as `array[from..to]` is. |
 | [`slice`](std-core-bytes#fn-slice) | function | [`std.core.bytes`](std-core-bytes) | The bytes from `start` (inclusive) to `end` (exclusive), or `None` when that range does not lie within the buffer. |
+| [`slice`](std-core-list#fn-slice) | function | [`std.core.list`](std-core-list) | A slice of a list: the elements from one index up to (not including) another, viewed in place as an array. |
 | [`snapshot_at`](std-core-set#fn-snapshot_at) | function | [`std.core.set`](std-core-set) | Reads an element **owned** out of a snapshot an iterator owns: how [`SetIter`](std-core-set#struct-setiter) and `MapKeyIter` emit their elements. |
+| [`sort`](std-core-array#fn-sort) | function | [`std.core.array`](std-core-array) | Puts an array's elements in the order an ordering gives, in place. |
 | [`sort`](std-core-list#fn-sort) | function | [`std.core.list`](std-core-list) | A sorted copy of a list, carrying the claim that it is sorted and by which ordering. |
 | [`Sorted`](std-core-list#qualifier-sorted) | qualifier | [`std.core.list`](std-core-list) | The claim that a list's elements are in order, under a named ordering. |
 | [`SortedMap`](std-core-sorted#type-sortedmap) | type | [`std.core.sorted`](std-core-sorted) | A map from keys of type `K` to values of type `V`, kept in the order of its keys. |
 | [`SortedMap`](std-core-sorted#fn-sortedmap) | function | [`std.core.sorted`](std-core-sorted) | Builds a sorted map from entries written as pairs; with none, an empty map. |
+| [`SortedMapEntriesIter`](std-core-sorted#struct-sortedmapentriesiter) | struct | [`std.core.sorted`](std-core-sorted) | The iterator a sorted map's [`iter`](std-core-sorted#fn-iter) answers: the map, borrowed, and the position of the next entry. |
 | [`SortedSet`](std-core-sorted#type-sortedset) | type | [`std.core.sorted`](std-core-sorted) | A set of elements of type `T`, each held at most once, kept in the order of the set's ordering. |
 | [`SortedSet`](std-core-sorted#fn-sortedset) | function | [`std.core.sorted`](std-core-sorted) | Builds a sorted set of the elements written; with none, an empty set. |
 | [`Span`](std-core-string#struct-span) | struct | [`std.core.string`](std-core-string) | A half-open range of indexes: `start` inclusive, `end` exclusive. |
@@ -725,7 +734,9 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`spawn_body`](std-runtime#fn-spawn_body) | function | [`std.runtime`](std-runtime) | Adds an actor to the table and answers its index: `body` runs its activations on `pool`, and its mailbox holds `bound` messages. |
 | [`spawn_inert`](std-runtime#fn-spawn_inert) | function | [`std.runtime`](std-runtime) | Adds an actor that drops whatever it is sent, and answers its index: the table entry a proxy, or the one shared entry for forged addresses, stands on. |
 | [`Spec`](std-args#struct-spec) | struct | [`std.args`](std-args) | What a command accepts: its name and description, its options, positionals, groups and sub-commands. |
+| [`Split`](std-core-array#struct-split) | struct | [`std.core.array`](std-core-array) | Two halves of one array, each a writable slice of it, proven not to overlap: what [`split_at`](std-core-array#fn-split_at) answers. |
 | [`split`](std-core-string#fn-split) | function | [`std.core.string`](std-core-string) | Splits `str` around every occurrence of `sep`, and answers the parts in order, without the separators. |
+| [`split_at`](std-core-array#fn-split_at) | function | [`std.core.array`](std-core-array) | Splits an array into the run before an index and the run from it on, as two writable slices proven apart. |
 | [`split_last`](std-core-string#fn-split_last) | function | [`std.core.string`](std-core-string) | `str` split at the last `sep`: what comes before it and what comes after it, or `None` when `sep` does not occur. |
 | [`split_once`](std-core-string#fn-split_once) | function | [`std.core.string`](std-core-string) | `str` split at the first `sep`: what comes before it and what comes after it, or `None` when `sep` does not occur. |
 | [`start_thread`](std-runtime#fn-start_thread) | function | [`std.runtime`](std-runtime) | Runs `body` on a new **daemon** thread, one that does not keep the program alive. |
@@ -743,9 +754,9 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`Streams`](std-stream#effect-streams) | effect | [`std.stream`](std-stream) | Every operation on a stream: reading, writing, closing, and reading without blocking. |
 | [`StrIter`](std-core-string#struct-striter) | struct | [`std.core.string`](std-core-string) | The iterator [`iter`](std-core-string#fn-iter) answers: a string and a position in it. |
 | [`Struct`](std-core-comptime#struct-struct) | struct | [`std.core.comptime`](std-core-comptime) | A struct type: its name, its fields in declaration order, and what it declares about itself. |
-| [`sub_list`](std-core-list#fn-sub_list) | function | [`std.core.list`](std-core-list) | A copy of the elements from one index up to (not including) another, as a new list. |
 | [`Subcommand`](std-args#qualifier-subcommand) | qualifier | [`std.args`](std-args) | Makes a field a sub-command: its type is a union of command structs, each deriving `FromArgs`, and the first word of the line names the one it holds. |
-| [`substr`](std-core-string#fn-substr) | function | [`std.core.string`](std-core-string) | The characters of `str` from `start` (inclusive) to `end` (exclusive), or `None` when that range does not lie within the string. |
+| [`substr`](std-core-string#fn-substr) | function | [`std.core.string`](std-core-string) | The characters of `str` from `start` (inclusive) to `end` (exclusive), as a slice of `str`, or `None` when that range does not lie within the string. |
+| [`swap`](std-core-array#fn-swap) | function | [`std.core.array`](std-core-array) | Exchanges two elements of an array in place. |
 | [`swap`](std-core-list#fn-swap) | function | [`std.core.list`](std-core-list) | Exchanges two elements of a list, at indices proven in range. |
 
 ## T
@@ -794,6 +805,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`to_nanos`](std-time#fn-to_nanos) | function | [`std.time`](std-time) | `d` in nanoseconds. |
 | [`to_seconds`](std-time#fn-to_seconds) | function | [`std.time`](std-time) | `d` in whole seconds, truncated toward zero. |
 | [`to_set`](std-core-set#fn-to_set) | function | [`std.core.set`](std-core-set) | The elements of a list as a set, in order of first appearance. |
+| [`to_str`](std-core-array#fn-to_str) | function | [`std.core.array`](std-core-array) | The elements of an array as text, `[1, 2, 3]`, each written with its own type's `to_str`, found at the call site. |
 | [`to_str`](std-core-auto#fn-to_str) | function | [`std.core.auto`](std-core-auto) | The text of a struct value in the shape of its literal, `Point { x: 1, y: 2 }`, identical on both backends. |
 | [`to_str`](std-core-basic#fn-to_str) | function | [`std.core.basic`](std-core-basic) | The text of a basic value, as interpolation writes it: `to_str(42)` is `"42"`, `to_str(true)` is `"true"`, `to_str('a')` is `"a"`. |
 | [`to_str`](std-core-buffer#fn-to_str) | function | [`std.core.buffer`](std-core-buffer) | The text form of a buffer, its slots in order as a list prints them, `[1, 2, 3]`: what `"${buf}"` prints. |
@@ -842,7 +854,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`UnknownOption`](std-args#struct-unknownoption) | struct | [`std.args`](std-args) | An option the command does not have: `--prot`, or `-x`. |
 | [`unpark`](std-runtime#fn-unpark) | function | [`std.runtime`](std-runtime) | Wakes the thread `p` belongs to, or, if it is not parked, makes its next park return at once. |
 | [`Unreachable`](std-net#struct-unreachable) | struct | [`std.net`](std-net) | Nobody could be reached at the endpoint. |
-| [`update`](std-core-list#fn-update) | function | [`std.core.list`](std-core-list) | Changes the element at an index proven in range, in place, by handing its handle to a function. |
+| [`update`](std-core-list#fn-update) | function | [`std.core.list`](std-core-list) | Changes the element at an index proven in range, in place, by handing a writable projection of it to a function. |
 | [`usage`](std-args#fn-usage) | function | [`std.args`](std-args) | A command's usage line: `Usage: serve [OPTIONS] --port <PORT> <files>...`. |
 
 ## V

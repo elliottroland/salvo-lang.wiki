@@ -97,7 +97,7 @@ buffer rather than copying it.
 
 **Fields**
 
-- `data: proj Bytes` — The buffer being walked.
+- `data: Bytes in d` — The buffer being walked.
 - `at: Int` — The index of the next byte to emit.
 
 ## Functions
@@ -105,7 +105,7 @@ buffer rather than copying it.
 ### fn bytes_of
 
 ```rust
-fn bytes_of(...elems: Byte[]) [] -> Bytes
+fn bytes_of(...elems: Array<Byte>) [] -> Bytes
 ```
 
 A buffer holding `elems`, in order. This is the constructor for a fixed
@@ -119,7 +119,7 @@ println(to_hex(magic))                       // 7f454c46
 ### fn mut_bytes
 
 ```rust
-fn mut_bytes(...parts: Bytes[]) [] -> Mut Bytes
+fn mut_bytes(...parts: Array<Bytes>) [] -> Mut Bytes
 ```
 
 A buffer to fill, holding `parts` concatenated in order. `mut_bytes()` is
@@ -293,7 +293,7 @@ let hex = to_hex(bytes_of(to_byte(0), to_byte(255), to_byte(200)))   // "00ffc8"
 ### fn iter
 
 ```rust
-fn iter(data: Bytes) [] -> Mut BytesIter
+fn iter(data: Bytes) [] -> Mut BytesIter(data)
 ```
 
 A fresh iterator over the bytes of `data`, in order. This is what lets a
@@ -302,7 +302,7 @@ A fresh iterator over the bytes of `data`, in order. This is what lets a
 ### fn next
 
 ```rust
-fn next(p: Mut BytesIter) [] -> Emitted Byte | Finished => p: Mut
+fn next(p: Mut BytesIter(?d)) [] -> Emitted Byte | Finished => p: Mut
 ```
 
 Answers the byte at the iterator's position and moves past it, or answers

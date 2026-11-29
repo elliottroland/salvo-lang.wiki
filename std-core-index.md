@@ -73,7 +73,7 @@ index the next turn emits, and the direction.
 
 **Fields**
 
-- `list: proj List<T>` — The list whose indices are emitted, borrowed.
+- `list: List<T> in l` — The list whose indices are emitted, borrowed.
 - `at: Int` — The index the next turn emits.
 - `step: Int` — `1` front to back, `-1` back to front.
 
@@ -103,7 +103,7 @@ too.
 ### fn indices
 
 ```rust
-fn indices<T>(list: List<T>) [] -> Mut IndicesIter<T>
+fn indices<T>(list: List<T>) [] -> Mut IndicesIter<T>(list)
 ```
 
 Every index of a list, front to back, each carrying the claim that it is
@@ -125,7 +125,7 @@ for i in indices(xs) {
 ### fn next
 
 ```rust
-fn next<T>(p: Mut IndicesIter<T>) [] -> Emitted (Idx(p.list) Int) | Finished => p: Mut
+fn next<T>(p: Mut IndicesIter<T>(?l)) [] -> Emitted (Idx(p.list) Int) | Finished => p: Mut
 ```
 
 Advances: the next index, proven in range, or the end.
@@ -133,7 +133,7 @@ Advances: the next index, proven in range, or the end.
 ### fn rev_indices
 
 ```rust
-fn rev_indices<T>(list: List<T>) [] -> Mut IndicesIter<T>
+fn rev_indices<T>(list: List<T>) [] -> Mut IndicesIter<T>(list)
 ```
 
 Every index of a list, back to front, from `size(list) - 1` down to `0`,

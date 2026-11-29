@@ -169,8 +169,7 @@ The hash of a basic value or a string, computed by the host.
 
 The same value hashes differently on the two backends; what holds
 everywhere is that equal values hash equal. `Double` and `Float` have no
-hash: a float is not a total order and `NaN` equals nothing, so a float
-has no business as a key.
+hash, so they are no `Set` elements or `Map` keys.
 
 ```rust
 fn hash(value: Long) [] -> Long
@@ -205,6 +204,28 @@ compares element by element.
 - `hash` — found at the call site: the hash of one element
 
 ```rust
+fn hash<T>(value: T?, hash: (T) -> Long) [] -> Long
+```
+
+The hash of a possibly-absent value: `0` for `None`, and the value's own
+`hash` when it is present. It agrees with the `==` of two optionals, so an
+`Int?` or a `Str?` is a `Set` element or a `Map` key like its type.
+
+A present value that also hashes to `0` shares the bucket with `None`,
+which costs a comparison and nothing else: `eq` tells the two apart.
+
+```rust
+let seen = Mut Set<Int?>()
+add(seen, None)
+add(seen, 3)
+let has_none = contains(seen, None)                  // true
+```
+
+**Parameters**
+
+- `hash` — found at the call site: the hash of a present value
+
+```rust
 fn hash<A, B>(value: (A, B), hash: (A) -> Long, hash: (B) -> Long) [] -> Long
 ```
 
@@ -215,6 +236,24 @@ fn hash<A, B, C>(value: (A, B, C), hash: (A) -> Long, hash: (B) -> Long, hash: (
 ```
 
 The hash of a triple, from its elements' own hashes.
+
+```rust
+fn hash<A, B, C, D>(value: (A, B, C, D), hash: (A) -> Long, hash: (B) -> Long, hash: (C) -> Long, hash: (D) -> Long) [] -> Long
+```
+
+The hash of a 4-tuple, from its parts' own hashes.
+
+```rust
+fn hash<A, B, C, D, E>(value: (A, B, C, D, E), hash: (A) -> Long, hash: (B) -> Long, hash: (C) -> Long, hash: (D) -> Long, hash: (E) -> Long) [] -> Long
+```
+
+The hash of a 5-tuple, from its parts' own hashes.
+
+```rust
+fn hash<A, B, C, D, E, F>(value: (A, B, C, D, E, F), hash: (A) -> Long, hash: (B) -> Long, hash: (C) -> Long, hash: (D) -> Long, hash: (E) -> Long, hash: (F) -> Long) [] -> Long
+```
+
+The hash of a 6-tuple, from its parts' own hashes.
 
 ### fn mix_hash
 

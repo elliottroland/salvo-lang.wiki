@@ -3,7 +3,7 @@
 Module **`std.core.map`**
 
 Maps from keys to values, which remember the order their keys were first
-added: iterating, printing and comparing a map visit its keys in that
+added: iterating, printing and comparing a map visit its entries in that
 order, the same on every backend.
 
 A `Map<K, V>` is a hash table kept in insertion order, like Java's
@@ -18,34 +18,49 @@ put(ages, "ada", 37)                     // replaces the value; ada stays first
 let ada = get(ages, "ada") ?: 0          // 37
 let gone = remove(ages, "grace")         // 45, moved out
 println("${ages}")                       // {ada: 37, linus: 28}
-for name in ages {
-    let age = get(ages, name)
-    if age is Int {
-        println("${name} is ${age}")     // ada is 37, then linus is 28
-    }
+for { key: name, value: age } in ages {
+    println("${name} is ${age}")         // ada is 37, then linus is 28
 }
 ```
+
+**Iterating walks the entries.** `for e in m` visits a [`MapEntry`](#struct-mapentry) per
+entry, its key and value borrowed from the map, so walking a map copies
+nothing; a pattern takes the two apart, `for { key, value } in m`. Walk
+[`keys`](#fn-keys) for the keys alone and [`values`](#fn-values) for the values alone. While a walk
+over the entries or the values lives, the map cannot change; [`keys`](#fn-keys) walks
+a copy, so a loop over it may.
 
 **Entries are written as pairs.** `Map("ada": 36)` is `Map(("ada", 36))`:
 the `key: value` sugar builds the pair. A key repeated among the entries
 keeps the position of its first appearance and the value of its last.
 
-**Keys must be hashable.** `Int`, `Long`, `Str`, `Char` and `Bool` are;
-`Double` and `Float` are not, since floating-point equality would not mean
-the same on both backends. A struct becomes a key type by having a `hash`
-and an `eq`: write `: Hashed<self> by auto` on it, or write the two
-functions yourself (see the Comparison and Hashing topic). A map may also
+**Keys need a `hash` and an `eq`.** A type is a key type exactly when the
+two exist for it where the map's type is written. `Int`, `Long`, `Str`,
+`Char` and `Bool` have them, and so do a `List`, a tuple of up to six parts,
+a `Set` and a `Map` whose parts do; `Double` and `Float` have no `hash`. A
+struct or a named union becomes a key type by having the two: write
+`: Hashed<self> by auto` on it, or write the two functions yourself (see
+the Comparison and Hashing topic). A map may also
 be keyed by functions you name, `Mut Map(hash = my_hash, eq = my_eq)`;
 they become part of its type, so two maps keyed differently do not mix.
 
-**Reads borrow, writes move.** [`get`](#fn-get) answers a read-only view of the value
-in the map, so reading copies nothing; write `copy(get(m, k))` to keep one
-of your own, and use [`at`](#fn-at) to change a value in place. [`put`](#fn-put) and [`replace`](#fn-replace)
+**Keys are never writable.** `Map<K !canbe Mut, V>`: a key is not a `Mut`
+value or a writable place into another value, holds none inside it
+(`Map<List<Mut Player>, Int>` is refused), and its struct declares no field
+`Mut`, since a write would change its hash while the map holds it; a value
+may be anything. Key by `copy(…)`
+of a changing value, or by an index. A generic function over a `Map<K, V>`
+writes `K !canbe Mut` too.
+
+**Reads project, writes move.** [`get`](#fn-get) answers a projection of the value in
+the map, so reading copies nothing, and a value of type `Mut X` may be
+changed in place through it; write `copy(get(m, k))` to keep one of your
+own. [`put`](#fn-put) and [`replace`](#fn-replace)
 move the key and value into the map; [`remove`](#fn-remove) moves the value back out,
 and only reads the key you pass.
 
 **Proven keys.** `k is KeyOf(m)` tests that a key is present in one
-particular map; with the claim in its type, [`get`](#fn-get) and [`at`](#fn-at) answer the value
+particular map; with the claim in its type, [`get`](#fn-get) answers the value
 itself. [`put`](#fn-put) keeps the claim, since writing never removes a key; any other
 change to the map gives it up.
 
@@ -70,9 +85,9 @@ drop one of the two.
 | | Name | Summary |
 |---|---|---|
 | type | [`Map`](#type-map) | A map from keys of type `K` to values of type `V`, kept in insertion order. |
-| struct | [`MapKeyIter`](#struct-mapkeyiter) | The iterator [`iter`](#fn-iter) answers: a copy of a map's keys, owned by the iterator, and a position in it. |
-| struct | [`MapEntry`](#struct-mapentry) | One entry of a map, as [`entries`](#fn-entries) emits it: the key and the value, both borrowed from the map. |
-| struct | [`MapEntriesIter`](#struct-mapentriesiter) | The iterator [`entries`](#fn-entries) answers: the map, borrowed, and the next slot to look at. |
+| struct | [`MapKeyIter`](#struct-mapkeyiter) | The iterator [`keys`](#fn-keys) answers: a copy of a map's keys, owned by the iterator, and a position in it. |
+| struct | [`MapEntry`](#struct-mapentry) | One entry of a map, as a walk over the map emits it: the key and the value, both borrowed from the map. |
+| struct | [`MapEntriesIter`](#struct-mapentriesiter) | The iterator [`iter`](#fn-iter) answers: the map, borrowed, and the next slot to look at. |
 | struct | [`MapValuesIter`](#struct-mapvaluesiter) | The iterator [`values`](#fn-values) answers: the map, borrowed, and the next slot to look at. |
 | qualifier | [`KeyOf`](#qualifier-keyof) | The claim that a key is present in one particular map. |
 | fn | [`Map`](#fn-map) | Builds a map from entries written as pairs, in order; with none, an empty map. |
@@ -80,7 +95,6 @@ drop one of the two.
 | fn | [`mut_map_by`](#fn-mut_map_by) | [`map_by`](#fn-map_by), answering a mutable map. |
 | fn | [`to_map`](#fn-to_map) | Builds a map from a list of `(key, value)` pairs, in list order. |
 | fn | [`get`](#fn-get) | The value stored under a key, or `None` when the key is absent. |
-| fn | [`at`](#fn-at) | A handle to the value stored under a key, through which it can be changed in place, or `None` when the key is absent. |
 | fn | [`put`](#fn-put) | Stores a value under a key, replacing any value already there. |
 | fn | [`replace`](#fn-replace) | Stores a value under a key and answers the value that was there, or `None` for a new key. |
 | fn | [`remove`](#fn-remove) | Removes the entry under a key and answers its value, or `None` when there was none. |
@@ -89,10 +103,10 @@ drop one of the two.
 | fn | [`drain`](#fn-drain) | Consumes the map and hands every value to a function, in insertion order. |
 | fn | [`to_str`](#fn-to_str) | The text form of a map, `{a: 1, b: 2}` in insertion order: what `"${m}"` prints. |
 | fn | [`eq`](#fn-eq) | Whether two maps hold the same keys with equal values, in any order: what `a == b` means for maps. |
-| fn | [`keys`](#fn-keys) | The keys, in insertion order, as a new list. |
-| fn | [`iter`](#fn-iter) | A fresh iterator over the map's keys, in insertion order. |
+| fn | [`hash`](#fn-hash) | The hash of a map, from its entries' hashes in any order: it agrees with a map's `==`, which ignores order, so a map can be a key. |
+| fn | [`keys`](#fn-keys) | Walks a map's keys, in insertion order. |
 | fn | [`next`](#fn-next) | Answers the key at the iterator's position and moves past it, or the end once every key has been emitted. |
-| fn | [`entries`](#fn-entries) | Walks a map's entries in insertion order, each a key and value borrowed from the map. |
+| fn | [`iter`](#fn-iter) | A fresh iterator over the map's entries, in insertion order: what `for` over a map walks. |
 | fn | [`values`](#fn-values) | Walks a map's values in insertion order, each borrowed from the map. |
 
 ## Types
@@ -100,7 +114,7 @@ drop one of the two.
 ### type Map
 
 ```rust
-platform type Map<K, V canbe linear> canbe Mut : Iter<self, MapKeyIter<K>, K>
+platform type Map<K !canbe Mut, V canbe linear> canbe Mut : Iter<self, MapEntriesIter<K, V>, MapEntry<K, V>>
 ```
 
 A map from keys of type `K` to values of type `V`, kept in insertion
@@ -111,7 +125,7 @@ order.
 functions the keys are hashed and compared by; nobody writes it for the
 usual case, where it is the key type's own. Two maps are `==` when they
 hold equal values under the same keys; a map prints as `{a: 1, b: 2}`;
-`for k in m` walks its keys.
+`for { key, value } in m` walks its entries.
 
 ```rust
 let empty: Map<Str, Int> = Map()
@@ -125,11 +139,11 @@ println("${size(ages)} ${ages}")         // 2 {ada: 36, grace: 45}
 struct MapKeyIter<K> canbe Mut : Next<self, K>
 ```
 
-The iterator [`iter`](#fn-iter) answers: a copy of a map's keys, owned by the
+The iterator [`keys`](#fn-keys) answers: a copy of a map's keys, owned by the
 iterator, and a position in it.
 
 A hash map has no index to walk, so the iterator walks a snapshot, as a
-set's does.
+set's does. A sorted map's [`keys`](#fn-keys) answers one too.
 
 **Fields**
 
@@ -142,34 +156,45 @@ set's does.
 struct MapEntry<K, V>
 ```
 
-One entry of a map, as [`entries`](#fn-entries) emits it: the key and the value, both
-borrowed from the map.
+One entry of a map, as a walk over the map emits it: the key and the
+value, both borrowed from the map.
 
-Walking the entries therefore copies nothing.
+Walking the entries therefore copies nothing. A sorted map's walk emits
+the same struct.
+
+```rust
+let ages = Map("ada": 36, "grace": 45)
+for e in ages {
+    println("${e.key}: ${e.value}")      // ada: 36, then grace: 45
+}
+for { key: name, value: age } in ages {
+    println("${name} is ${age}")         // ada is 36, then grace is 45
+}
+```
 
 **Fields**
 
-- `key: proj K` — The entry's key, borrowed.
-- `value: proj V` — The entry's value, borrowed.
+- `key: K in m` — The entry's key, borrowed.
+- `value: V in m` — The entry's value, borrowed.
 
 ### struct MapEntriesIter
 
 ```rust
-struct MapEntriesIter<K, V> canbe Mut : Next<self, MapEntry<K, V>>
+struct MapEntriesIter<K !canbe Mut, V> canbe Mut : Next<self, MapEntry<K, V>(l)>
 ```
 
-The iterator [`entries`](#fn-entries) answers: the map, borrowed, and the next slot to
+The iterator [`iter`](#fn-iter) answers: the map, borrowed, and the next slot to
 look at.
 
 **Fields**
 
-- `map: proj Map<K, V>` — The map being walked, borrowed.
+- `map: Map<K, V> in l` — The map being walked, borrowed.
 - `at: Int` — The next slot to look at.
 
 ### struct MapValuesIter
 
 ```rust
-struct MapValuesIter<K, V> canbe Mut : Next<self, proj V>
+struct MapValuesIter<K !canbe Mut, V> canbe Mut : Next<self, V in l>
 ```
 
 The iterator [`values`](#fn-values) answers: the map, borrowed, and the next slot to
@@ -177,7 +202,7 @@ look at.
 
 **Fields**
 
-- `map: proj Map<K, V>` — The map being walked, borrowed.
+- `map: Map<K, V> in l` — The map being walked, borrowed.
 - `at: Int` — The next slot to look at.
 
 ## Qualifiers
@@ -192,7 +217,7 @@ The claim that a key is present in one particular map.
 
 `k is KeyOf(m)` tests it, by [`contains_key`](#fn-contains_key). The claim is about `m`
 itself: `KeyOf(m) Str` and `KeyOf(m2) Str` are different facts. With it,
-[`get`](#fn-get) and [`at`](#fn-at) answer the value itself. Writing with [`put`](#fn-put) keeps every
+[`get`](#fn-get) answers the value itself. Writing with [`put`](#fn-put) keeps every
 `KeyOf` claim on the map, since it never removes a key; any other change
 to the map gives them up. See the Dependent Qualifiers topic.
 
@@ -210,7 +235,7 @@ if k is KeyOf(m) {
 ### fn Map
 
 ```rust
-fn Map<K, V canbe linear>(...entries: (K, V)[]) [] -> Map<K, V>(?hash, ?eq) => !entries
+fn Map<K !canbe Mut, V canbe linear>(...entries: Array<(K, V)>) [] -> Map<K, V>(?hash, ?eq) => !entries
 ```
 
 Builds a map from entries written as pairs, in order; with none, an
@@ -229,7 +254,7 @@ let twice = Map("a": 1, "b": 2, "a": 3)  // {a: 3, b: 2}
 ```
 
 ```rust
-fn Mut Map<K, V canbe linear>(...entries: (K, V)[]) [] -> Mut Map<K, V>(?hash, ?eq) => !entries
+fn Mut Map<K !canbe Mut, V canbe linear>(...entries: Array<(K, V)>) [] -> Mut Map<K, V>(?hash, ?eq) => !entries
 ```
 
 [`Map`](#type-map), answering a mutable map: `Mut Map()` is an empty map to fill.
@@ -242,7 +267,7 @@ put(seen, "a", 1)
 ### fn map_by
 
 ```rust
-fn map_by<K, V canbe linear, [E]>(size: Int, init: (Int) [E] -> (K, V)) [E] -> Map<K, V>(?hash, ?eq)
+fn map_by<K !canbe Mut, V canbe linear, [E]>(size: Int, init: (Int) [E] -> (K, V)) [E] -> Map<K, V>(?hash, ?eq)
 ```
 
 Builds a map from a given number of entries, each computed from its index.
@@ -258,7 +283,7 @@ let squares = map_by(3, (i) -> (i, i * i))   // {0: 0, 1: 1, 2: 4}
 ### fn mut_map_by
 
 ```rust
-fn mut_map_by<K, V canbe linear, [E]>(size: Int, init: (Int) [E] -> (K, V)) [E] -> Mut Map<K, V>(?hash, ?eq)
+fn mut_map_by<K !canbe Mut, V canbe linear, [E]>(size: Int, init: (Int) [E] -> (K, V)) [E] -> Mut Map<K, V>(?hash, ?eq)
 ```
 
 [`map_by`](#fn-map_by), answering a mutable map.
@@ -266,7 +291,7 @@ fn mut_map_by<K, V canbe linear, [E]>(size: Int, init: (Int) [E] -> (K, V)) [E] 
 ### fn to_map
 
 ```rust
-fn to_map<K, V>(pairs: List<(K, V)>) [] -> Map<K, V>(?hash, ?eq)
+fn to_map<K !canbe Mut, V>(pairs: List<(K, V)>) [] -> Map<K, V>(?hash, ?eq)
 ```
 
 Builds a map from a list of `(key, value)` pairs, in list order.
@@ -279,7 +304,7 @@ let m = to_map(pairs)                    // {a: 1, b: 2}
 ```
 
 ```rust
-fn to_map<T, K, V, [E]>(items: List<T>, entry: (T) [E] -> (K, V)) [E] -> Map<K, V>(?hash, ?eq)
+fn to_map<T, K !canbe Mut, V, [E]>(items: List<T>, entry: (T) [E] -> (K, V)) [E] -> Map<K, V>(?hash, ?eq)
 ```
 
 [`to_map`](#fn-to_map) from a list of anything, with a function saying what key and
@@ -293,16 +318,17 @@ let lengths = to_map(words, (w) -> (w, size(w)))   // {pear: 4, fig: 3}
 ### fn get
 
 ```rust
-fn get<K, V>(map: Map<K, V>(?hash, ?eq), key: K) [] -> proj(map) V?
+fn get<K !canbe Mut, V>(map: Map<K, V>(?hash, ?eq), key: K) [] -> (V in map)?
 ```
 
 The value stored under a key, or `None` when the key is absent.
 
-The value is borrowed: a read-only view of the map's own value, so
-reading copies nothing. Write `copy(get(m, k))` to keep one of your own,
-and use [`at`](#fn-at) to change it in place. The key is only read. A key proven
-present (`k is KeyOf(m)`) picks the overload below, which answers the
-value itself.
+The value is the map's own: a projection of its place, so reading copies
+nothing, and when the value type is `Mut X` assigning through it changes
+the value in place. Write `copy(get(m, k))` to keep one of your own. The
+key is only read. Adding or removing an entry ends the projection. A key
+proven present (`k is KeyOf(m)`) picks the overload below, which answers
+the value itself.
 
 ```rust
 let ages = Map("ada": 36)
@@ -311,47 +337,27 @@ let bob = get(ages, "bob")               // None
 ```
 
 ```rust
-fn get<K, V>(map: Map<K, V>(?hash, ?eq), key: KeyOf(map) K) [] -> proj(map) V
-```
-
-[`get`](#fn-get) at a key proven present: answers the value itself, with no `None` to
-handle.
-
-### fn at
-
-```rust
-fn at<K, V>(map: Map<K, V>(?hash, ?eq), key: K) [] -> ref(map) V?
-```
-
-A handle to the value stored under a key, through which it can be changed
-in place, or `None` when the key is absent.
-
-[`get`](#fn-get) reads and `at` handles. A handle is a position in the map: a write
-through it moves nothing, while adding or removing an entry ends it. The
-handle is writable when the value type is `Mut X`.
-
-```rust
 struct Item canbe Mut {
     qty: Int
 }
 
 fn restock(stock: Map<Str, Mut Item>) -> None {
-    let item = at(stock, "pear") ?: return
+    let item = get(stock, "pear") ?: return
     item.qty = item.qty + 10             // the map's own item changes
 }
 ```
 
 ```rust
-fn at<K, V>(map: Map<K, V>(?hash, ?eq), key: KeyOf(map) K) [] -> ref(map) V
+fn get<K !canbe Mut, V>(map: Map<K, V>(?hash, ?eq), key: KeyOf(map) K) [] -> V in map
 ```
 
-[`at`](#fn-at) at a key proven present: answers the handle itself, with no `None`
-to handle.
+[`get`](#fn-get) at a key proven present: answers the value itself, with no `None` to
+handle.
 
 ### fn put
 
 ```rust
-fn put<K, V>(map: Mut Map<K, V>(?hash, ?eq), key: K, value: V) [] -> None => map: Mut, !key, !value
+fn put<K !canbe Mut, V>(map: Mut Map<K, V>(?hash, ?eq), key: K, value: V) [] -> None => map: Mut, !key, !value
 ```
 
 Stores a value under a key, replacing any value already there.
@@ -372,7 +378,7 @@ put(m, "b", 3)                           // {b: 3, a: 2}
 ### fn replace
 
 ```rust
-fn replace<K, V canbe linear>(map: Mut Map<K, V>(?hash, ?eq), key: K, value: V) [] -> V? => map: Mut, !key, !value
+fn replace<K !canbe Mut, V canbe linear>(map: Mut Map<K, V>(?hash, ?eq), key: K, value: V) [] -> V? => map: Mut, !key, !value
 ```
 
 Stores a value under a key and answers the value that was there, or
@@ -390,7 +396,7 @@ let new = replace(m, "b", 3)             // None
 ### fn remove
 
 ```rust
-fn remove<K, V canbe linear>(map: Mut Map<K, V>(?hash, ?eq), key: K) [] -> V? => map: Mut
+fn remove<K !canbe Mut, V canbe linear>(map: Mut Map<K, V>(?hash, ?eq), key: K) [] -> V? => map: Mut
 ```
 
 Removes the entry under a key and answers its value, or `None` when there
@@ -408,7 +414,7 @@ let a = remove(m, "a")                   // 1; m is {b: 2}
 ### fn contains_key
 
 ```rust
-fn contains_key<K, V>(map: Map<K, V>(?hash, ?eq), key: K) [] -> Bool
+fn contains_key<K !canbe Mut, V>(map: Map<K, V>(?hash, ?eq), key: K) [] -> Bool
 ```
 
 Whether the map holds an entry under a key.
@@ -419,7 +425,7 @@ same question and lets [`get`](#fn-get) answer the value itself.
 ### fn size
 
 ```rust
-fn size<K, V canbe linear>(map: Map<K, V>) [] -> Int
+fn size<K !canbe Mut, V canbe linear>(map: Map<K, V>) [] -> Int
 ```
 
 The number of entries in the map.
@@ -427,7 +433,7 @@ The number of entries in the map.
 ### fn drain
 
 ```rust
-fn drain<K, V canbe linear, [E]>(map: Map<K, V>, each: (V) [E] -> None) [E] -> None => !map =>[each] !x
+fn drain<K !canbe Mut, V canbe linear, [E]>(map: Map<K, V>, each: (V) [E] -> None) [E] -> None => !map =>[each] !x
 ```
 
 Consumes the map and hands every value to a function, in insertion order.
@@ -452,7 +458,7 @@ fn redeem_all(by_name: Map<Str, Ticket>) [Console] -> None => !by_name {
 ### fn to_str
 
 ```rust
-fn to_str<K, V>(map: Map<K, V>(?hash, ?eq), to_str: (K) -> Str, to_str: (V) -> Str) [] -> Str
+fn to_str<K !canbe Mut, V>(map: Map<K, V>(?hash, ?eq), to_str: (K) -> Str, to_str: (V) -> Str) [] -> Str
 ```
 
 The text form of a map, `{a: 1, b: 2}` in insertion order: what `"${m}"`
@@ -464,7 +470,7 @@ site.
 ### fn eq
 
 ```rust
-fn eq<K, V>(a: Map<K, V>(?hash, ?eq), b: Map<K, V>(?hash, ?eq), eq: (V, V) -> Bool) [] -> Bool
+fn eq<K !canbe Mut, V>(a: Map<K, V>(?hash, ?eq), b: Map<K, V>(?hash, ?eq), eq: (V, V) -> Bool) [] -> Bool
 ```
 
 Whether two maps hold the same keys with equal values, in any order:
@@ -477,39 +483,43 @@ Keys are compared by the maps' own `hash` and `eq`, values by their type's
 let same = Map("a": 1, "b": 2) == Map("b": 2, "a": 1)   // true
 ```
 
+### fn hash
+
+```rust
+fn hash<K !canbe Mut, V>(value: Map<K, V>(?hash, ?eq), hash: (V) -> Long) [] -> Long
+```
+
+The hash of a map, from its entries' hashes in any order: it agrees with a
+map's `==`, which ignores order, so a map can be a key.
+
+A key hashes by the map's own `hash`, a value by its type's, found at the
+call site; the sum wraps on overflow.
+
+```rust
+let same = hash(Map("a": 1, "b": 2)) == hash(Map("b": 2, "a": 1))   // true
+```
+
+**Parameters**
+
+- `hash` — found at the call site: the hash of one value
+
 ### fn keys
 
 ```rust
-fn keys<K, V>(map: Map<K, V>) [] -> List<K>
+fn keys<K !canbe Mut, V canbe linear>(map: Map<K, V>) [] -> Mut MapKeyIter<K>
 ```
 
-The keys, in insertion order, as a new list.
+Walks a map's keys, in insertion order.
+
+The iterator walks a copy of the keys taken when it is made (O(n) once),
+so the map may change while the walk goes on, which suits a loop that
+removes entries.
 
 ```rust
-let m = Map("b": 1, "a": 2)
-let ks = keys(m)                         // [b, a]
-```
-
-### fn iter
-
-```rust
-fn iter<K, V>(map: Map<K, V>) [] -> Mut MapKeyIter<K>
-```
-
-A fresh iterator over the map's keys, in insertion order.
-
-A `for` loop over a map walks the same keys, and a value is reached with
-[`get`](#fn-get). The iterator walks a copy of the keys taken when it is made (O(n)
-once), so changing the map while walking it does not change what the walk
-visits. To walk keys and values together, use [`entries`](#fn-entries); for the values
-alone, [`values`](#fn-values).
-
-```rust
-let scores = Map("ada": 3, "grace": 5)
-for k in iter(scores) {
-    let v = get(scores, k)
-    if v is Int {
-        println("${k}: ${v}")            // ada: 3, then grace: 5
+let stock = Mut Map("pear": 0, "fig": 2)
+for name in stock.keys() {
+    if get(stock, name) == 0 {
+        let _ = remove(stock, name)      // stock is {fig: 2}
     }
 }
 ```
@@ -524,39 +534,42 @@ Answers the key at the iterator's position and moves past it, or the end
 once every key has been emitted.
 
 ```rust
-fn next<K, V>(p: Mut MapEntriesIter<K, V>) [] -> Emitted MapEntry<K, V> | Finished holds proj(p) => p: Mut
+fn next<K !canbe Mut, V>(p: Mut MapEntriesIter<K, V>(?l)) [] -> Emitted MapEntry<K, V>(?l) | Finished => p: Mut
 ```
 
 Answers the next entry and moves past it, or the end once every entry has
 been emitted.
 
 ```rust
-fn next<K, V>(p: Mut MapValuesIter<K, V>) [] -> Emitted (proj(p) V) | Finished => p: Mut
+fn next<K !canbe Mut, V>(p: Mut MapValuesIter<K, V>(?l)) [] -> Emitted (V in ?l) | Finished => p: Mut
 ```
 
 Answers the next value and moves past it, or the end once every value has
 been emitted.
 
-### fn entries
+### fn iter
 
 ```rust
-fn entries<K, V>(map: Map<K, V>) [] -> Mut MapEntriesIter<K, V>
+fn iter<K !canbe Mut, V>(map: Map<K, V>) [] -> Mut MapEntriesIter<K, V>(map)
 ```
 
-Walks a map's entries in insertion order, each a key and value borrowed
-from the map.
+A fresh iterator over the map's entries, in insertion order: what `for`
+over a map walks.
+
+Each entry is a [`MapEntry`](#struct-mapentry), its key and value borrowed from the map, so
+the walk copies nothing, and the map cannot change while the iterator
+lives. For the keys alone, use [`keys`](#fn-keys); for the values alone, [`values`](#fn-values).
 
 ```rust
-let ages = Map("ada": 36, "grace": 45)
-for e in entries(ages) {
-    println("${e.key}: ${e.value}")      // ada: 36, then grace: 45
-}
+let scores = Map("ada": 3, "grace": 5)
+let walk = iter(scores)
+let first = next(walk)                   // the entry ada: 3
 ```
 
 ### fn values
 
 ```rust
-fn values<K, V>(map: Map<K, V>) [] -> Mut MapValuesIter<K, V>
+fn values<K !canbe Mut, V>(map: Map<K, V>) [] -> Mut MapValuesIter<K, V>(map)
 ```
 
 Walks a map's values in insertion order, each borrowed from the map.

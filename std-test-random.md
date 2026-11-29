@@ -242,7 +242,7 @@ since it cannot make values; draw closer to what `f` accepts.
 ### fn one_of
 
 ```rust
-fn one_of<T>(...gs: Gen<T>[]) [] -> Gen<T> => !gs
+fn one_of<T>(...gs: Array<Gen<T>>) [] -> Gen<T> => !gs
 ```
 
 One of `gs`, chosen evenly, then drawn from: the first for a zero draw.
@@ -256,7 +256,7 @@ let g: Gen<Int> = one_of(map(low, (n) -> n + 0), map(high, (n) -> n + 0))
 ### fn weighted
 
 ```rust
-fn weighted<T>(...gs: (Int, Gen<T>)[]) [] -> Gen<T> => !gs
+fn weighted<T>(...gs: Array<(Int, Gen<T>)>) [] -> Gen<T> => !gs
 ```
 
 One of `gs`, chosen by weight, then drawn from: `weighted((9, common),

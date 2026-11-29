@@ -95,7 +95,7 @@ push(h, 3)
 ```
 
 ```rust
-fn heap_of<T>(first: T, ...elems: T[]) -> Heap<T>(?cmp) NonEmpty Mut List<T> => !first, !elems
+fn heap_of<T>(first: T, ...elems: Array<T>) -> Heap<T>(?cmp) NonEmpty Mut List<T> => !first, !elems
 ```
 
 [`heap_of`](#fn-heap_of) with elements: a heap of them, known non-empty.
@@ -132,7 +132,7 @@ fn heapify<T>(list: NonEmpty Mut List<T>) -> None => list: NonEmpty Mut Heap
 ### fn peek
 
 ```rust
-fn peek<T>(heap: Heap List<T>) -> proj(heap) T?
+fn peek<T>(heap: Heap List<T>) -> (T in heap)?
 ```
 
 The smallest element under the heap's ordering, borrowed, or `None` when
@@ -149,7 +149,7 @@ let four = peek(h)                       // 4, an Int
 ```
 
 ```rust
-fn peek<T>(heap: NonEmpty Heap List<T>) -> proj(heap) T
+fn peek<T>(heap: NonEmpty Heap List<T>) -> T in heap
 ```
 
 [`peek`](#fn-peek) of a heap known non-empty: answers the element itself.

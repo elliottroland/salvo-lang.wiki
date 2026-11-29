@@ -20,7 +20,15 @@ let prices = Mut SortedMap("pear": 3, "apple": 2)
 put(prices, "fig", 5)
 println("${prices}")                     // {apple: 2, fig: 5, pear: 3}
 let cheapest = first_key(prices)         // "apple"
+for { key: fruit, value: price } in prices {
+    println("${fruit}: ${price}")        // apple: 2, then fig: 5, then pear: 3
+}
 ```
+
+**Iterating walks the entries in order.** A sorted set yields its
+elements; a sorted map yields a `MapEntry` per entry, its key and value
+borrowed from the map, as a `Map` does. A sorted map's [`keys`](#fn-keys) walks the
+keys alone.
 
 **Separate types, not a claim on `Set` or `Map`.** Sortedness changes how
 a collection behaves, and a qualifier can be dropped on the way into a
@@ -29,14 +37,22 @@ quietly lose the property a caller relied on. (A `Sorted List`, in
 `std.core.list`, is a claim about an ordinary list, which any change but
 `add_sorted` gives up.)
 
-**Keys must be orderable.** `Int`, `Long`, `Str`, `Char` and `Bool` are, and
-so are a `List` or tuple of orderable things, compared element by element.
-A struct becomes orderable by having a `cmp`: write
-`: Ordered<self> by auto` on it, or write the function yourself (see the
-Comparison and Hashing topic). `Double` and `Float` are not orderable,
-having no total order on both backends, and neither is a union, since
+**Keys need a `cmp`.** A type is a key type exactly when one exists for it
+where the container's type is written. `Int`, `Long`, `Str`, `Char`,
+`Bool`, `Double` and `Float` have one, and so do a `List` or a tuple of up
+to six parts whose parts do, compared part by part. Floats compare by IEEE,
+so a `NaN` ties with the first key the search meets (`add` finds it
+there; a constructor or `put` replaces it), the same on every backend. A
+struct or a named union becomes a key type by having a `cmp`:
+write `: Ordered<self> by auto` on it, or write the function yourself (see
+the Comparison and Hashing topic). An anonymous union has none, since
 comparing values of different types has no obvious meaning. Strings order
 by code point on both backends.
+
+**Keys are never writable.** `SortedSet<T !canbe Mut>` and `SortedMap<K
+!canbe Mut, V>`: a key neither is nor holds a `Mut` value or a writable
+place (nor a struct with a `Mut` field), since a write would change its
+place in the order while the container holds it. Key by a copy, or an index.
 
 **One member per tie.** Two keys are the same member when the ordering
 answers 0 for them; equality plays no part. A set sorted by age keeps one
@@ -65,6 +81,7 @@ fn example() -> None {
 |---|---|---|
 | type | [`SortedSet`](#type-sortedset) | A set of elements of type `T`, each held at most once, kept in the order of the set's ordering. |
 | type | [`SortedMap`](#type-sortedmap) | A map from keys of type `K` to values of type `V`, kept in the order of its keys. |
+| struct | [`SortedMapEntriesIter`](#struct-sortedmapentriesiter) | The iterator a sorted map's [`iter`](#fn-iter) answers: the map, borrowed, and the position of the next entry. |
 | fn | [`SortedSet`](#fn-sortedset) | Builds a sorted set of the elements written; with none, an empty set. |
 | fn | [`add`](#fn-add) | Adds an element to the set, answering whether it was new. |
 | fn | [`remove`](#fn-remove) | Removes an element from the set, answering whether it was there. |
@@ -81,15 +98,16 @@ fn example() -> None {
 | fn | [`contains_key`](#fn-contains_key) | Whether the map holds an entry under a key. |
 | fn | [`first_key`](#fn-first_key) | The first key in the map's order, the smallest, or `None` when the map is empty. |
 | fn | [`last_key`](#fn-last_key) | The last key in the map's order, the largest, or `None` when the map is empty. |
-| fn | [`keys`](#fn-keys) | The keys of the map as a new list, in order. |
+| fn | [`keys`](#fn-keys) | Walks the map's keys, in order. |
 | fn | [`eq`](#fn-eq) | Whether two sorted sets hold the same members under their ordering: what `a == b` means for sorted sets. |
+| fn | [`next`](#fn-next) | Answers the next entry and moves past it, or the end once every entry has been emitted. |
 
 ## Types
 
 ### type SortedSet
 
 ```rust
-platform type SortedSet<T> canbe Mut : Iter<self, SetIter<T>, T>
+platform type SortedSet<T !canbe Mut> canbe Mut : Iter<self, SetIter<T>, T>
 ```
 
 A set of elements of type `T`, each held at most once, kept in the order
@@ -108,7 +126,7 @@ let ranks = SortedSet(30, 10, 20, 10)    // {10, 20, 30}
 ### type SortedMap
 
 ```rust
-platform type SortedMap<K, V> canbe Mut : Iter<self, MapKeyIter<K>, K>
+platform type SortedMap<K !canbe Mut, V> canbe Mut : Iter<self, SortedMapEntriesIter<K, V>, MapEntry<K, V>>
 ```
 
 A map from keys of type `K` to values of type `V`, kept in the order of
@@ -118,19 +136,33 @@ its keys.
 what [`put`](#fn-put) and [`remove`](#fn-remove) take. The `(?cmp)` slot is the ordering of the
 keys; nobody writes it for the usual case, where it is the key type's own.
 Two sorted maps are `==` when they hold equal values under the same keys;
-a sorted map prints as `{a: 1, b: 2}`, in key order; `for k in m` walks
-its keys in order.
+a sorted map prints as `{a: 1, b: 2}`, in key order; `for { key, value }
+in m` walks its entries in key order.
 
 ```rust
 let prices = SortedMap("pear": 3, "apple": 2)   // {apple: 2, pear: 3}
 ```
+
+### struct SortedMapEntriesIter
+
+```rust
+struct SortedMapEntriesIter<K !canbe Mut, V> canbe Mut : Next<self, MapEntry<K, V>(m)>
+```
+
+The iterator a sorted map's [`iter`](#fn-iter) answers: the map, borrowed, and the
+position of the next entry.
+
+**Fields**
+
+- `map: SortedMap<K, V> in m` — The map being walked, borrowed.
+- `at: Int` — The position of the next entry.
 
 ## Functions
 
 ### fn SortedSet
 
 ```rust
-fn SortedSet<T>(...elems: T[]) [] -> SortedSet<T>(?cmp) => !elems
+fn SortedSet<T !canbe Mut>(...elems: Array<T>) [] -> SortedSet<T>(?cmp) => !elems
 ```
 
 Builds a sorted set of the elements written; with none, an empty set.
@@ -146,7 +178,7 @@ let empty: SortedSet<Str> = SortedSet()
 ```
 
 ```rust
-fn Mut SortedSet<T>(...elems: T[]) [] -> Mut SortedSet<T>(?cmp) => !elems
+fn Mut SortedSet<T !canbe Mut>(...elems: Array<T>) [] -> Mut SortedSet<T>(?cmp) => !elems
 ```
 
 [`SortedSet`](#type-sortedset), answering a mutable set: `Mut SortedSet()` is an empty set to
@@ -155,7 +187,7 @@ fill.
 ### fn add
 
 ```rust
-fn add<T>(set: Mut SortedSet<T>(?cmp), elem: T) [] -> Bool => set: Mut, !elem
+fn add<T !canbe Mut>(set: Mut SortedSet<T>(?cmp), elem: T) [] -> Bool => set: Mut, !elem
 ```
 
 Adds an element to the set, answering whether it was new.
@@ -172,7 +204,7 @@ let again = add(s, 1)                    // false
 ### fn remove
 
 ```rust
-fn remove<T>(set: Mut SortedSet<T>(?cmp), elem: T) [] -> Bool => set: Mut
+fn remove<T !canbe Mut>(set: Mut SortedSet<T>(?cmp), elem: T) [] -> Bool => set: Mut
 ```
 
 Removes an element from the set, answering whether it was there.
@@ -180,7 +212,7 @@ Removes an element from the set, answering whether it was there.
 The element you pass is only read, so you keep it.
 
 ```rust
-fn remove<K, V>(map: Mut SortedMap<K, V>(?cmp), key: K) [] -> V? => map: Mut
+fn remove<K !canbe Mut, V>(map: Mut SortedMap<K, V>(?cmp), key: K) [] -> V? => map: Mut
 ```
 
 Removes the entry under a key and answers its value, or `None` when there
@@ -191,7 +223,7 @@ The value is moved out; the key you pass is only read.
 ### fn contains
 
 ```rust
-fn contains<T>(set: SortedSet<T>(?cmp), elem: T) [] -> Bool
+fn contains<T !canbe Mut>(set: SortedSet<T>(?cmp), elem: T) [] -> Bool
 ```
 
 Whether the set holds an element that ties with a value under its
@@ -202,13 +234,13 @@ O(log n).
 ### fn size
 
 ```rust
-fn size<T>(set: SortedSet<T>) [] -> Int
+fn size<T !canbe Mut>(set: SortedSet<T>) [] -> Int
 ```
 
 The number of elements in the set.
 
 ```rust
-fn size<K, V>(map: SortedMap<K, V>) [] -> Int
+fn size<K !canbe Mut, V>(map: SortedMap<K, V>) [] -> Int
 ```
 
 The number of entries in the map.
@@ -216,7 +248,7 @@ The number of entries in the map.
 ### fn min
 
 ```rust
-fn min<T>(set: SortedSet<T>) [] -> T?
+fn min<T !canbe Mut>(set: SortedSet<T>) [] -> T?
 ```
 
 The first element in the set's order, the smallest, or `None` when the
@@ -235,7 +267,7 @@ if ranked is NonEmpty {
 ```
 
 ```rust
-fn min<T>(set: NonEmpty SortedSet<T>) [] -> T
+fn min<T !canbe Mut>(set: NonEmpty SortedSet<T>) [] -> T
 ```
 
 [`min`](#fn-min) of a set known non-empty: answers the element itself.
@@ -246,7 +278,7 @@ type carries `NonEmpty`.
 ### fn max
 
 ```rust
-fn max<T>(set: SortedSet<T>) [] -> T?
+fn max<T !canbe Mut>(set: SortedSet<T>) [] -> T?
 ```
 
 The last element in the set's order, the largest, or `None` when the set
@@ -256,7 +288,7 @@ O(1). Like [`min`](#fn-min), it has an overload for a `NonEmpty` set that answer
 the element itself.
 
 ```rust
-fn max<T>(set: NonEmpty SortedSet<T>) [] -> T
+fn max<T !canbe Mut>(set: NonEmpty SortedSet<T>) [] -> T
 ```
 
 [`max`](#fn-max) of a set known non-empty: answers the element itself.
@@ -264,7 +296,7 @@ fn max<T>(set: NonEmpty SortedSet<T>) [] -> T
 ### fn to_list
 
 ```rust
-fn to_list<T>(set: SortedSet<T>) [] -> List<T>
+fn to_list<T !canbe Mut>(set: SortedSet<T>) [] -> List<T>
 ```
 
 The elements of the set as a new list, in order.
@@ -272,7 +304,7 @@ The elements of the set as a new list, in order.
 ### fn to_str
 
 ```rust
-fn to_str<T>(set: SortedSet<T>, to_str: (T) -> Str) [] -> Str
+fn to_str<T !canbe Mut>(set: SortedSet<T>, to_str: (T) -> Str) [] -> Str
 ```
 
 The text form of a sorted set, `{1, 2, 3}` in order: what `"${s}"`
@@ -281,7 +313,7 @@ prints.
 Each element is rendered by its own `to_str`, found at the call site.
 
 ```rust
-fn to_str<K, V>(map: SortedMap<K, V>(?cmp), to_str: (K) -> Str, to_str: (V) -> Str) [] -> Str
+fn to_str<K !canbe Mut, V>(map: SortedMap<K, V>(?cmp), to_str: (K) -> Str, to_str: (V) -> Str) [] -> Str
 ```
 
 The text form of a sorted map, `{a: 1, b: 2}` in key order: what
@@ -290,7 +322,7 @@ The text form of a sorted map, `{a: 1, b: 2}` in key order: what
 ### fn iter
 
 ```rust
-fn iter<T>(set: SortedSet<T>) [] -> Mut SetIter<T>
+fn iter<T !canbe Mut>(set: SortedSet<T>) [] -> Mut SetIter<T>
 ```
 
 A fresh iterator over the set's elements, in order.
@@ -300,29 +332,27 @@ iterator walks a copy of the elements taken when it is made, so changing
 the set while walking it does not change what the walk visits.
 
 ```rust
-fn iter<K, V>(map: SortedMap<K, V>) [] -> Mut MapKeyIter<K>
+fn iter<K !canbe Mut, V>(map: SortedMap<K, V>) [] -> Mut SortedMapEntriesIter<K, V>(map)
 ```
 
-A fresh iterator over the map's keys, in order.
+A fresh iterator over the map's entries, in key order: what `for` over a
+sorted map walks.
 
-A `for` loop over the map walks the same keys, and a value is reached with
-[`get`](#fn-get), as for a `Map`. The iterator walks a copy of the keys taken when it
-is made.
+Each entry is a `MapEntry`, its key and value borrowed from the map, so
+the walk copies nothing, and the map cannot change while the iterator
+lives. For the keys alone, use [`keys`](#fn-keys).
 
 ```rust
 let prices = SortedMap("pear": 3, "apple": 2)
-for k in iter(prices) {
-    let p = get(prices, k)
-    if p is Int {
-        println("${k}: ${p}")            // apple: 2, then pear: 3
-    }
+for e in prices {
+    println("${e.key}: ${e.value}")      // apple: 2, then pear: 3
 }
 ```
 
 ### fn SortedMap
 
 ```rust
-fn SortedMap<K, V>(...entries: (K, V)[]) [] -> SortedMap<K, V>(?cmp) => !entries
+fn SortedMap<K !canbe Mut, V>(...entries: Array<(K, V)>) [] -> SortedMap<K, V>(?cmp) => !entries
 ```
 
 Builds a sorted map from entries written as pairs; with none, an empty
@@ -337,7 +367,7 @@ let prices = SortedMap("pear": 3, "apple": 2, "pear": 4)   // {apple: 2, pear: 4
 ```
 
 ```rust
-fn Mut SortedMap<K, V>(...entries: (K, V)[]) [] -> Mut SortedMap<K, V>(?cmp) => !entries
+fn Mut SortedMap<K !canbe Mut, V>(...entries: Array<(K, V)>) [] -> Mut SortedMap<K, V>(?cmp) => !entries
 ```
 
 [`SortedMap`](#type-sortedmap), answering a mutable map: `Mut SortedMap()` is an empty map
@@ -346,7 +376,7 @@ to fill.
 ### fn get
 
 ```rust
-fn get<K, V>(map: SortedMap<K, V>(?cmp), key: K) [] -> proj(map) V?
+fn get<K !canbe Mut, V>(map: SortedMap<K, V>(?cmp), key: K) [] -> (V in map)?
 ```
 
 The value stored under a key, borrowed, or `None` when the key is absent.
@@ -362,7 +392,7 @@ let pear = get(prices, "pear") ?: 0      // 3
 ### fn put
 
 ```rust
-fn put<K, V>(map: Mut SortedMap<K, V>(?cmp), key: K, value: V) [] -> None => map: Mut, !key, !value
+fn put<K !canbe Mut, V>(map: Mut SortedMap<K, V>(?cmp), key: K, value: V) [] -> None => map: Mut, !key, !value
 ```
 
 Stores a value under a key, replacing any value already there.
@@ -373,7 +403,7 @@ afterwards.
 ### fn contains_key
 
 ```rust
-fn contains_key<K, V>(map: SortedMap<K, V>(?cmp), key: K) [] -> Bool
+fn contains_key<K !canbe Mut, V>(map: SortedMap<K, V>(?cmp), key: K) [] -> Bool
 ```
 
 Whether the map holds an entry under a key.
@@ -383,7 +413,7 @@ O(log n).
 ### fn first_key
 
 ```rust
-fn first_key<K, V>(map: SortedMap<K, V>) [] -> K?
+fn first_key<K !canbe Mut, V>(map: SortedMap<K, V>) [] -> K?
 ```
 
 The first key in the map's order, the smallest, or `None` when the map is
@@ -399,7 +429,7 @@ let cheapest = first_key(prices)         // "apple", a Str: prices is non-empty
 ```
 
 ```rust
-fn first_key<K, V>(map: NonEmpty SortedMap<K, V>) [] -> K
+fn first_key<K !canbe Mut, V>(map: NonEmpty SortedMap<K, V>) [] -> K
 ```
 
 [`first_key`](#fn-first_key) of a map known non-empty: answers the key itself.
@@ -407,7 +437,7 @@ fn first_key<K, V>(map: NonEmpty SortedMap<K, V>) [] -> K
 ### fn last_key
 
 ```rust
-fn last_key<K, V>(map: SortedMap<K, V>) [] -> K?
+fn last_key<K !canbe Mut, V>(map: SortedMap<K, V>) [] -> K?
 ```
 
 The last key in the map's order, the largest, or `None` when the map is
@@ -416,7 +446,7 @@ empty.
 O(1). Like [`first_key`](#fn-first_key), it has an overload for a `NonEmpty` map.
 
 ```rust
-fn last_key<K, V>(map: NonEmpty SortedMap<K, V>) [] -> K
+fn last_key<K !canbe Mut, V>(map: NonEmpty SortedMap<K, V>) [] -> K
 ```
 
 [`last_key`](#fn-last_key) of a map known non-empty: answers the key itself.
@@ -424,26 +454,45 @@ fn last_key<K, V>(map: NonEmpty SortedMap<K, V>) [] -> K
 ### fn keys
 
 ```rust
-fn keys<K, V>(map: SortedMap<K, V>) [] -> List<K>
+fn keys<K !canbe Mut, V>(map: SortedMap<K, V>) [] -> Mut MapKeyIter<K>
 ```
 
-The keys of the map as a new list, in order.
+Walks the map's keys, in order.
+
+The iterator walks a copy of the keys taken when it is made (O(n) once),
+as a `Map`'s [`keys`](#fn-keys) does, so the map may change while the walk goes on.
+
+```rust
+let prices = SortedMap("pear": 3, "apple": 2)
+for fruit in prices.keys() {
+    println(fruit)                       // apple, then pear
+}
+```
 
 ### fn eq
 
 ```rust
-fn eq<T>(a: SortedSet<T>(?cmp), b: SortedSet<T>(?cmp)) [] -> Bool
+fn eq<T !canbe Mut>(a: SortedSet<T>(?cmp), b: SortedSet<T>(?cmp)) [] -> Bool
 ```
 
 Whether two sorted sets hold the same members under their ordering: what
 `a == b` means for sorted sets.
 
 ```rust
-fn eq<K, V>(a: SortedMap<K, V>(?cmp), b: SortedMap<K, V>(?cmp), eq: (V, V) -> Bool) [] -> Bool
+fn eq<K !canbe Mut, V>(a: SortedMap<K, V>(?cmp), b: SortedMap<K, V>(?cmp), eq: (V, V) -> Bool) [] -> Bool
 ```
 
 Whether two sorted maps hold the same keys, under their ordering, with
 equal values: what `a == b` means for sorted maps.
 
 Values compare by their type's `==`, found at the call site.
+
+### fn next
+
+```rust
+fn next<K !canbe Mut, V>(p: Mut SortedMapEntriesIter<K, V>(?m)) [] -> Emitted MapEntry<K, V>(?m) | Finished => p: Mut
+```
+
+Answers the next entry and moves past it, or the end once every entry has
+been emitted.
 

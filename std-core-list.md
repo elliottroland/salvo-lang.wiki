@@ -26,14 +26,16 @@ change; `Mut List(1, 2, 3)` builds one that [`add`](#fn-add), [`insert_at`](#fn-
 [`remove_first`](#fn-remove_first) and the other mutators accept. Whether the *elements* can be
 changed in place is a separate question, answered by the element type: a
 `List<Mut Counter>` has a fixed length, but each counter can be changed
-through [`at`](#fn-at) or [`update`](#fn-update).
+through [`get`](#fn-get) or [`update`](#fn-update).
 
-**Reads borrow, writes move.** [`get`](#fn-get), [`first`](#fn-first), [`last`](#fn-last) and a `for` loop
-answer the list's own element as a read-only view: nothing is copied, and
-the view can live no longer than the list. Write `copy(get(xs, i))` to
-keep a value of your own. Putting an element in ([`add`](#fn-add), [`insert_at`](#fn-insert_at), the
-constructors) moves it into the list, and taking one out ([`remove_first`](#fn-remove_first),
-[`remove_at`](#fn-remove_at), [`remove_range`](#fn-remove_range)) moves it back out to you.
+**Reads project, writes move.** [`get`](#fn-get), [`first`](#fn-first), [`last`](#fn-last) and a `for` loop
+answer the list's own element as a projection: nothing is copied, the
+projection can live no longer than the list keeps its shape, and it may be
+written through exactly when the element type is `Mut X`. Write
+`copy(get(xs, i))` to keep a value of your own. Putting an element in
+([`add`](#fn-add), [`insert_at`](#fn-insert_at), the constructors) moves it into the list, and taking
+one out ([`remove_first`](#fn-remove_first), [`remove_at`](#fn-remove_at), [`remove_range`](#fn-remove_range)) moves it back out to
+you.
 
 **Indices answer rather than fail.** Indices count from 0, and a negative
 index is out of range rather than counted from the back. Out of range, a
@@ -48,7 +50,7 @@ they can answer outright instead of with an optional:
   is known non-empty, and [`first`](#fn-first) then answers the element itself.
   `xs is NonEmpty` tests it; removing an element gives it up.
 - `Idx(xs) Int`: an index proven in range for `xs`, by `i is Idx(xs)` or by
-  walking `indices(xs)`. With one, [`get`](#fn-get) and [`at`](#fn-at) answer the element
+  walking `indices(xs)`. With one, [`get`](#fn-get) answers the element
   itself, and [`swap`](#fn-swap), [`replace`](#fn-replace) and [`update`](#fn-update) cannot miss. Adding,
   swapping and writing in place keep the proof; removing gives it up.
 - [`Sorted`](#qualifier-sorted): established by [`sort`](#fn-sort) and [`mut_sort`](#fn-mut_sort), kept by [`add_sorted`](#fn-add_sorted),
@@ -108,7 +110,7 @@ fn redeem_all() [use] -> None {
 | struct | [`Enumerated`](#struct-enumerated) | An element of a list together with its index: what [`enumerate`](#fn-enumerate) and [`enumerate_rev`](#fn-enumerate_rev) emit. |
 | struct | [`ListEnumerateIter`](#struct-listenumerateiter) | The iterator [`enumerate`](#fn-enumerate) and [`enumerate_rev`](#fn-enumerate_rev) answer: the list, borrowed, the index of the next element, and the direction. |
 | qualifier | [`Sorted`](#qualifier-sorted) | The claim that a list's elements are in order, under a named ordering. |
-| fns | [`Ref`](#fns-ref) | The accessor a generic algorithm needs to change an element in place: given a container and a position, a handle to the element there. |
+| fns | [`Get`](#fns-get) | The accessor a generic algorithm needs to reach an element in place: given a container and a position, a projection of the element there. |
 | fn | [`List`](#fn-list) | Builds a list of the elements written, in order; with none, an empty list. |
 | fn | [`append`](#fn-append) | Moves every element of an array onto the end of a list, in order, spending the array. |
 | fn | [`list_by`](#fn-list_by) | Builds a list of a given size, each element computed from its index. |
@@ -116,8 +118,7 @@ fn redeem_all() [use] -> None {
 | fn | [`get`](#fn-get) | The element at an index, or `None` when the index is out of range. |
 | fn | [`swap`](#fn-swap) | Exchanges two elements of a list, at indices proven in range. |
 | fn | [`replace`](#fn-replace) | Writes a value at an index proven in range and answers the element it displaced. |
-| fn | [`at`](#fn-at) | A handle to the element at an index, through which it can be changed in place, or `None` when the index is out of range. |
-| fn | [`update`](#fn-update) | Changes the element at an index proven in range, in place, by handing its handle to a function. |
+| fn | [`update`](#fn-update) | Changes the element at an index proven in range, in place, by handing a writable projection of it to a function. |
 | fn | [`add`](#fn-add) | Adds an element at the end of the list, moving it in. |
 | fn | [`remove_first`](#fn-remove_first) | Takes the first element out of the list, or answers `None` when it is empty. |
 | fn | [`remove_at`](#fn-remove_at) | Takes the element at an index out of the list, or answers `None` when the index is out of range. |
@@ -126,14 +127,14 @@ fn redeem_all() [use] -> None {
 | fn | [`drain`](#fn-drain) | Consumes the list and hands every element to a function, in order. |
 | fn | [`remove_last`](#fn-remove_last) | Takes the last element out of the list, or answers `None` when it is empty. |
 | fn | [`first`](#fn-first) | The first element, borrowed, or `None` when the list is empty. |
-| fn | [`size`](#fn-size) | The number of elements in the list. |
+| fn | [`size`](#fn-size) | The number of elements in the list, in O(1), a list of places included. |
 | fn | [`last`](#fn-last) | The last element, borrowed, or `None` when the list is empty. |
 | fn | [`is_empty`](#fn-is_empty) | Whether the list has no elements. |
 | fn | [`remove_front`](#fn-remove_front) | Takes the first elements out of the list, a given number of them, and answers them as a new list, in order. |
 | fn | [`remove_back`](#fn-remove_back) | Takes the last elements out of the list, a given number of them, and answers them as a new list, in order. |
 | fn | [`remove_front_while`](#fn-remove_front_while) | Takes elements off the front of the list for as long as a predicate accepts them, and answers them as a new list, in order. |
 | fn | [`remove_back_while`](#fn-remove_back_while) | Takes elements off the back of the list for as long as a predicate accepts them, and answers them as a new list, in list order. |
-| fn | [`sub_list`](#fn-sub_list) | A copy of the elements from one index up to (not including) another, as a new list. |
+| fn | [`slice`](#fn-slice) | A slice of a list: the elements from one index up to (not including) another, viewed in place as an array. |
 | fn | [`find_first`](#fn-find_first) | The index of the first element a predicate accepts, or `None`. |
 | fn | [`find_last`](#fn-find_last) | The index of the last element a predicate accepts, or `None`. |
 | fn | [`index_of`](#fn-index_of) | The index of the first element equal to a value, or `None`. |
@@ -162,7 +163,7 @@ fn redeem_all() [use] -> None {
 ### type List
 
 ```rust
-platform type List<T canbe linear> canbe Mut : Iter<self, ListIter<T>, T>
+platform type List<T canbe linear> canbe Mut : Iter<self, ListIter<T>(self), T in self>
 ```
 
 An ordered, growable sequence of elements, read by index from 0.
@@ -183,7 +184,7 @@ println("${names} ${seen}")              // [ada, grace] [linus]
 ### struct ListIter
 
 ```rust
-struct ListIter<T> canbe Mut : Next<self, proj T>
+struct ListIter<T> canbe Mut : Next<self, T in l>
 ```
 
 The iterator [`iter`](#fn-iter) answers: a list, borrowed, and a position in it.
@@ -193,13 +194,13 @@ protocol.
 
 **Fields**
 
-- `items: proj List<T>` — The list being walked, borrowed.
+- `items: List<T> in l` — The list being walked, borrowed.
 - `at: Int` — The index of the next element to emit.
 
 ### struct ListReversedIter
 
 ```rust
-struct ListReversedIter<T> canbe Mut : Next<self, proj T>
+struct ListReversedIter<T> canbe Mut : Next<self, T in l>
 ```
 
 The iterator [`reversed`](#fn-reversed) answers: the list, borrowed, and the index of the
@@ -207,7 +208,7 @@ next element to emit, counting down.
 
 **Fields**
 
-- `items: proj List<T>` — The list being walked, borrowed.
+- `items: List<T> in l` — The list being walked, borrowed.
 - `at: Int` — The index of the next element to emit; `-1` is the end.
 
 ### struct Enumerated
@@ -225,12 +226,12 @@ value's own.
 **Fields**
 
 - `index: Int` — The element's index in the list.
-- `elem: proj T` — The element, borrowed.
+- `elem: T in l` — The element, borrowed.
 
 ### struct ListEnumerateIter
 
 ```rust
-struct ListEnumerateIter<T> canbe Mut : Next<self, Enumerated<T>>
+struct ListEnumerateIter<T> canbe Mut : Next<self, Enumerated<T>(l)>
 ```
 
 The iterator [`enumerate`](#fn-enumerate) and [`enumerate_rev`](#fn-enumerate_rev) answer: the list, borrowed,
@@ -238,7 +239,7 @@ the index of the next element, and the direction.
 
 **Fields**
 
-- `items: proj List<T>` — The list being walked, borrowed.
+- `items: List<T> in l` — The list being walked, borrowed.
 - `at: Int` — The index of the next element to emit.
 - `step: Int` — `1` front to back, `-1` back to front.
 
@@ -287,35 +288,36 @@ fn example() -> None {
 
 ## Function groups
 
-### fns Ref
+### fns Get
 
 ```rust
-fns Ref<C, L, T> {
-    fn at(c: C, l: L) -> ref(c) Mut T?
+fns Get<C, L, T> {
+    fn get(c: C, l: L) -> (T in c)?
 }
 ```
 
-The accessor a generic algorithm needs to change an element in place:
-given a container and a position, a handle to the element there.
+The accessor a generic algorithm needs to reach an element in place:
+given a container and a position, a projection of the element there.
 
-A function that asks for `?Ref<C, L, T>` stays generic over what a
+A function that asks for `?Get<C, L, T>` stays generic over what a
 position is (an index for a list, a key for a map, a cursor for a
 structure of your own), and the caller, which knows the concrete
-container, supplies `at`. The [`Next`](std-core-iterator#fns-next) group does the same for elements;
-this one does it for places.
+container, supplies `get`. The projection is writable when `T` is a `Mut`
+type. The [`Next`](std-core-iterator#fns-next) group does the same for elements; this one does it for
+places.
 
 ```rust
 struct Counter canbe Mut {
     n: Int
 }
 
-fn bump_at<C, L>(c: C, l: L, ?Ref<C, L, Counter>) -> None {
-    let counter = at(c, l) ?: return
+fn bump_at<C, L>(c: C, l: L, ?Get<C, L, Mut Counter>) -> None {
+    let counter = get(c, l) ?: return
     counter.n = counter.n + 1
 }
 
 fn bump_first(counters: List<Mut Counter>) -> None {
-    bump_at(counters, 0)                 // `at` is the list's
+    bump_at(counters, 0)                 // `get` is the list's
 }
 ```
 
@@ -348,7 +350,7 @@ let more = List(0, ...array_of(4, 5))    // [0, 4, 5]
 ```
 
 ```rust
-fn List<T canbe linear>(first: T, ...rest: T[]) [] -> NonEmpty List<T> => !first, !rest
+fn List<T canbe linear>(first: T, ...rest: Array<T>) [] -> NonEmpty List<T> => !first, !rest
 ```
 
 [`List`](#type-list) with at least one element: the answer is known non-empty.
@@ -370,7 +372,7 @@ let seven = first(xs)                    // 7, an Int: add made xs NonEmpty
 ```
 
 ```rust
-fn Mut List<T canbe linear>(first: T, ...rest: T[]) [] -> NonEmpty Mut List<T> => !first, !rest
+fn Mut List<T canbe linear>(first: T, ...rest: Array<T>) [] -> NonEmpty Mut List<T> => !first, !rest
 ```
 
 `Mut List` with at least one element: the answer is known non-empty.
@@ -378,7 +380,7 @@ fn Mut List<T canbe linear>(first: T, ...rest: T[]) [] -> NonEmpty Mut List<T> =
 ### fn append
 
 ```rust
-fn append<T canbe linear>(list: Mut List<T>, items: T[]) [] -> None => list: Mut, !items
+fn append<T canbe linear>(list: Mut List<T>, items: Array<T>) [] -> None => list: Mut, !items
 ```
 
 Moves every element of an array onto the end of a list, in order,
@@ -430,25 +432,54 @@ fn mut_list_by<T, [E]>(size: Int, init: (Int) [E] -> T) [E] -> Mut List<T>
 ### fn get
 
 ```rust
-fn get<T canbe linear>(list: List<T>, index: Int) [] -> proj(list) T?
+fn get<T canbe linear>(list: List<T>, index: Int) [] -> (T in list)?
 ```
 
 The element at an index, or `None` when the index is out of range.
 
-The element is borrowed: a read-only view of the list's own element, so
-nothing is copied. Write `copy(get(xs, i))` to keep a value of your own,
-and use [`at`](#fn-at) to change the element in place. An index proven in range
-(`i is Idx(xs)`) picks the overload below, which answers the element
-itself.
+The element is the list's own, not a copy: the result is a projection of
+the place `list[index]`. Reading it reads the list's element; when the
+element type is `Mut X` (a `List<Mut Counter>`), assigning through it
+changes the element in place. Write `copy(get(xs, i))` to keep a value of
+your own. Reshaping the list (`add`, `remove`, `sort`, …) ends the
+projection; see the Projections topic for using two at once. An index
+proven in range (`i is Idx(xs)`) picks the overload below, which answers
+the element itself. It costs O(1).
+
+Over a list of places, such as [filter](seq.sv#fn-filter) answers over a
+list of `Mut` elements, the element is itself a place in the value the
+list's elements are in, and writing through it changes that value; it
+still costs O(1).
 
 ```rust
 let xs = List(10, 20, 30)
-let second = get(xs, 1)                  // 10, as an Int?
+let second = get(xs, 1)                  // 20, as an Int?
 let n = get(xs, 7) ?: 0                  // 0: out of range
 ```
 
 ```rust
-fn get<T canbe linear>(list: List<T>, index: Idx(list) Int) [] -> proj(list) T
+struct Counter canbe Mut {
+    n: Int
+}
+
+fn bump_second(counters: List<Mut Counter>) -> None {
+    let c = get(counters, 1) ?: return
+    c.n = c.n + 1                        // the list's own counter changes
+}
+```
+
+```rust
+struct Player canbe Mut { hp: Int }
+
+fn heal_second(squad: List<Mut Player>) -> None {
+    let hurt = filter(squad, (p) -> p.hp < 5)
+    let p = get(hurt, 1) ?: return
+    p.hp = 10                            // the squad's own player changes
+}
+```
+
+```rust
+fn get<T canbe linear>(list: List<T>, index: Idx(list) Int) [] -> T in list
 ```
 
 [`get`](#fn-get) at an index proven in range: answers the element itself, with no
@@ -539,48 +570,14 @@ if i is Idx(xs) {
 
 - the element that was at `index`, moved out
 
-### fn at
-
-```rust
-fn at<T canbe linear>(list: List<T>, index: Int) [] -> ref(list) T?
-```
-
-A handle to the element at an index, through which it can be changed in
-place, or `None` when the index is out of range.
-
-[`get`](#fn-get) reads and `at` handles: a handle is a position in the list, and
-assigning to its fields changes the element where it is, with nothing
-copied out or put back. The handle is writable when the element type is
-`Mut X`, as in a `List<Mut Counter>`. Changing an element through it moves
-nothing; reshaping the list (adding or removing) ends the handle. See the
-Mutable Handles topic for using two handles at once.
-
-```rust
-struct Counter canbe Mut {
-    n: Int
-}
-
-fn bump_second(counters: List<Mut Counter>) -> None {
-    let c = at(counters, 1) ?: return
-    c.n = c.n + 1                        // the list's own counter changes
-}
-```
-
-```rust
-fn at<T canbe linear>(list: List<T>, index: Idx(list) Int) [] -> ref(list) T
-```
-
-[`at`](#fn-at) at an index proven in range: answers the handle itself, with no
-`None` to handle.
-
 ### fn update
 
 ```rust
 fn update<T, [E]>(list: List<Mut T>, index: Idx(list) Int, f: (Mut T) [E] -> None) [E] -> None
 ```
 
-Changes the element at an index proven in range, in place, by handing its
-handle to a function.
+Changes the element at an index proven in range, in place, by handing a
+writable projection of it to a function.
 
 Nothing is copied, moved out or put back. A write in place moves no
 boundary, so every `Idx` claim on the list survives, and a run of updates
@@ -602,7 +599,7 @@ fn bump_first(counters: List<Mut Counter>) -> None {
 **Parameters**
 
 - `index` — the position, proven in range by `Idx(list)`
-- `f` — receives the element's handle and changes it
+- `f` — receives a writable projection of the element and changes it
 
 ### fn add
 
@@ -757,7 +754,7 @@ let three = remove_last(xs)              // 3; xs is [1, 2]
 ### fn first
 
 ```rust
-fn first<T canbe linear>(list: List<T>) [] -> proj(list) T?
+fn first<T canbe linear>(list: List<T>) [] -> (T in list)?
 ```
 
 The first element, borrowed, or `None` when the list is empty.
@@ -773,7 +770,7 @@ let one = first(ys)                      // 1, an Int
 ```
 
 ```rust
-fn first<T canbe linear>(list: NonEmpty List<T>) [] -> proj(list) T
+fn first<T canbe linear>(list: NonEmpty List<T>) [] -> T in list
 ```
 
 [`first`](#fn-first) of a list known non-empty: answers the element itself.
@@ -784,12 +781,12 @@ fn first<T canbe linear>(list: NonEmpty List<T>) [] -> proj(list) T
 fn size<T canbe linear>(list: List<T>) [] -> Int
 ```
 
-The number of elements in the list.
+The number of elements in the list, in O(1), a list of places included.
 
 ### fn last
 
 ```rust
-fn last<T canbe linear>(list: List<T>) [] -> proj(list) T?
+fn last<T canbe linear>(list: List<T>) [] -> (T in list)?
 ```
 
 The last element, borrowed, or `None` when the list is empty.
@@ -867,24 +864,57 @@ let xs = Mut List(7, 3, 8, 9)
 let big = remove_back_while(xs, (x: Int) -> x > 5)      // [8, 9]; xs is [7, 3]
 ```
 
-### fn sub_list
+### fn slice
 
 ```rust
-fn sub_list<T>(list: List<T>, from: Int, to: Int, copy: (T) -> T) [] -> Mut List<T>
+fn slice<T>(list: List<T>, from: Int, to: Int) [] -> Array<T> in list
 ```
 
-A copy of the elements from one index up to (not including) another, as
-a new list.
+A slice of a list: the elements from one index up to (not including)
+another, viewed in place as an array.
 
-The range is clamped to the list, so a bound out of range copies what
-there is, and an empty range copies nothing. Each element is copied with
-its type's `copy`, found at the call site.
+Nothing is copied: element `i` of the slice is the list's element
+`from + i`. A slice is an `Array`, so it has a fixed size and every
+function over arrays takes it; it lives until the list changes shape.
+Bounds outside `0 <= from <= to <= size` trap. A copy of its own is
+`copy(slice(xs, from, to))`.
 
 ```rust
 let xs = List(1, 2, 3, 4)
-let mid = sub_list(xs, 1, 3)             // [2, 3]
-let all = sub_list(xs, -2, 99)           // [1, 2, 3, 4]
+let mid = slice(xs, 1, 3)                // [2, 3]
+println(size(mid))                       // 2
 ```
+
+```rust
+fn slice<T>(list: Mut List<T>, from: Int, to: Int) [] -> Mut Array<T> in list
+```
+
+[`slice`](#fn-slice) of a `Mut` list: the slice may be written through, and its
+elements replaced and rearranged ([`std.core.array`](std-core-array)'s [`swap`](#fn-swap), [`sort`](#fn-sort),
+[`reverse`](#fn-reverse), [`fill`](std-core-array#fn-fill)), which changes the list; it can never be resized.
+
+```rust
+let xs = Mut List(4, 3, 2, 1)
+sort(slice(xs, 0, 2))                    // xs: [3, 4, 2, 1]
+```
+
+```rust
+fn slice<T>(list: List<T>) [] -> Array<T> in list
+```
+
+The whole list as a slice: how a function written over `Array<T>` is
+handed a list, at no cost.
+
+```rust
+let xs = Mut List(3, 1, 2)
+sort(slice(xs))                          // xs: [1, 2, 3]
+```
+
+```rust
+fn slice<T>(list: Mut List<T>) [] -> Mut Array<T> in list
+```
+
+[`slice`](#fn-slice) of the whole of a `Mut` list, which may be written through.
 
 ### fn find_first
 
@@ -1031,7 +1061,7 @@ reverse(xs)                              // [3, 2, 1]
 ### fn iter
 
 ```rust
-fn iter<T>(list: List<T>) [] -> Mut ListIter<T>
+fn iter<T>(list: List<T>) [] -> Mut ListIter<T>(list)
 ```
 
 A fresh iterator over the list, front to back.
@@ -1050,21 +1080,21 @@ for x in taking(iter(xs), 2) {
 ### fn next
 
 ```rust
-fn next<T>(p: Mut ListIter<T>) [] -> Emitted (proj(p) T) | Finished => p: Mut
+fn next<T>(p: Mut ListIter<T>(?l)) [] -> Emitted (T in ?l) | Finished => p: Mut
 ```
 
 Answers the element at the iterator's position and moves past it, or the
 end once the position is past the last element.
 
 ```rust
-fn next<T>(p: Mut ListReversedIter<T>) [] -> Emitted (proj(p) T) | Finished => p: Mut
+fn next<T>(p: Mut ListReversedIter<T>(?l)) [] -> Emitted (T in ?l) | Finished => p: Mut
 ```
 
 Answers the element at the walk's position and moves one back, or the
 end once the first element has been emitted.
 
 ```rust
-fn next<T>(p: Mut ListEnumerateIter<T>) [] -> Emitted Enumerated<T> | Finished holds proj(p) => p: Mut
+fn next<T>(p: Mut ListEnumerateIter<T>(?l)) [] -> Emitted Enumerated<T>(?l) | Finished => p: Mut
 ```
 
 Answers the next element with its index and moves on, or the end. The
@@ -1073,7 +1103,7 @@ emitted pair borrows the list.
 ### fn reversed
 
 ```rust
-fn reversed<T>(list: List<T>) [] -> Mut ListReversedIter<T>
+fn reversed<T>(list: List<T>) [] -> Mut ListReversedIter<T>(list)
 ```
 
 Walks a list back to front, borrowing it.
@@ -1093,7 +1123,7 @@ for x in reversed(xs) {
 ### fn enumerate
 
 ```rust
-fn enumerate<T>(list: List<T>) [] -> Mut ListEnumerateIter<T>
+fn enumerate<T>(list: List<T>) [] -> Mut ListEnumerateIter<T>(list)
 ```
 
 Walks a list front to back, pairing each element with its index.
@@ -1111,7 +1141,7 @@ for pair in enumerate(xs) {
 ### fn enumerate_rev
 
 ```rust
-fn enumerate_rev<T>(list: List<T>) [] -> Mut ListEnumerateIter<T>
+fn enumerate_rev<T>(list: List<T>) [] -> Mut ListEnumerateIter<T>(list)
 ```
 
 The pairs of [`enumerate`](#fn-enumerate), back to front: from the last index down to 0.

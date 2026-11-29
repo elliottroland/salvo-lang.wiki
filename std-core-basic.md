@@ -401,7 +401,7 @@ let wrapped = to_int(to_byte(to_int(b) + 100))       // 44
 ### fn copy
 
 ```rust
-fn copy<T>(value: proj T) [] -> T
+fn copy<T>(value: T in ?root) [] -> T
 ```
 
 Duplicates a value. The argument is left as it was, and the answer is a
@@ -410,7 +410,9 @@ new, independent value: changing one never changes the other.
 Salvo moves values rather than sharing them, so `copy` is how a program
 keeps a value and also hands it on, or stores an element it was only
 lent. A linear value (one that must be used exactly once) cannot be
-copied.
+copied. A copy of a view (a struct declaring roots) is a view of the
+same places: it holds the borrows the view holds, so a write to one of
+those places ends the copy as it ends the view.
 
 ```rust
 let a = Mut List(1, 2)
@@ -518,8 +520,12 @@ fn cmp(a: Float, b: Float) [] -> Int
 Compares two floats by IEEE comparison: `-1` when `a < b`, `1` when
 `a > b`, and `0` otherwise, so a `NaN` ties with everything.
 
-That is not a total order, which is why a float cannot be the element of a
-sorted collection.
+It is what a `SortedSet<Double>` is kept by and what `sort` orders a list
+of floats by. That is no total order: a `NaN` ties with the first element
+a sorted set's search meets, so `add` finds it already there and a
+constructor or `put` replaces that element, and sorting a list that holds
+one leaves it wherever the merge puts it. All of it happens the same way on
+every backend.
 
 ```rust
 fn cmp(a: Double, b: Double) [] -> Int
@@ -537,6 +543,27 @@ fn cmp<A, B, C>(a: (A, B, C), b: (A, B, C), cmp: (A, A) -> Int, cmp: (B, B) -> I
 ```
 
 Orders two triples lexicographically, part by part, each by its own
+type's `cmp`.
+
+```rust
+fn cmp<A, B, C, D>(a: (A, B, C, D), b: (A, B, C, D), cmp: (A, A) -> Int, cmp: (B, B) -> Int, cmp: (C, C) -> Int, cmp: (D, D) -> Int) [] -> Int
+```
+
+Orders two 4-tuples lexicographically, part by part, each by its own
+type's `cmp`.
+
+```rust
+fn cmp<A, B, C, D, E>(a: (A, B, C, D, E), b: (A, B, C, D, E), cmp: (A, A) -> Int, cmp: (B, B) -> Int, cmp: (C, C) -> Int, cmp: (D, D) -> Int, cmp: (E, E) -> Int) [] -> Int
+```
+
+Orders two 5-tuples lexicographically, part by part, each by its own
+type's `cmp`.
+
+```rust
+fn cmp<A, B, C, D, E, F>(a: (A, B, C, D, E, F), b: (A, B, C, D, E, F), cmp: (A, A) -> Int, cmp: (B, B) -> Int, cmp: (C, C) -> Int, cmp: (D, D) -> Int, cmp: (E, E) -> Int, cmp: (F, F) -> Int) [] -> Int
+```
+
+Orders two 6-tuples lexicographically, part by part, each by its own
 type's `cmp`.
 
 ### fn eq
@@ -573,6 +600,31 @@ fn eq(a: Bool, b: Bool) [] -> Bool
 ```
 
 ```rust
+fn eq<T>(a: T?, b: T?, eq: (T, T) -> Bool) -> Bool
+```
+
+Whether two possibly-absent values are equal: both `None`, or both
+present and equal by their type's own `eq`. What `a == b` calls when an
+operand can be `None`.
+
+A `None` equals only `None`, so comparing a `Str?` with a `Str` needs no
+narrowing first. When both operands are certainly present, the type's own
+`eq` is the more specific overload and is what `==` calls.
+
+```rust
+let text = "a false start"
+let word = substr(text, 2, 7)                       // a slice of text
+let found = "false" == word                          // true
+let none: Int? = None
+let both = none == None                              // true
+let mixed = none == 3                                // false
+```
+
+**Parameters**
+
+- `eq` — found at the call site: the equality of present values
+
+```rust
 fn eq<A, B>(a: (A, B), b: (A, B), eq: (A, A) -> Bool, eq: (B, B) -> Bool) [] -> Bool
 ```
 
@@ -598,6 +650,27 @@ fn eq<A, B, C>(a: (A, B, C), b: (A, B, C), eq: (A, A) -> Bool, eq: (B, B) -> Boo
 
 Whether two triples are equal: every part equal, each by its own type's
 `eq`.
+
+```rust
+fn eq<A, B, C, D>(a: (A, B, C, D), b: (A, B, C, D), eq: (A, A) -> Bool, eq: (B, B) -> Bool, eq: (C, C) -> Bool, eq: (D, D) -> Bool) [] -> Bool
+```
+
+Whether two 4-tuples are equal: every part equal, each by its own
+type's `eq`.
+
+```rust
+fn eq<A, B, C, D, E>(a: (A, B, C, D, E), b: (A, B, C, D, E), eq: (A, A) -> Bool, eq: (B, B) -> Bool, eq: (C, C) -> Bool, eq: (D, D) -> Bool, eq: (E, E) -> Bool) [] -> Bool
+```
+
+Whether two 5-tuples are equal: every part equal, each by its own
+type's `eq`.
+
+```rust
+fn eq<A, B, C, D, E, F>(a: (A, B, C, D, E, F), b: (A, B, C, D, E, F), eq: (A, A) -> Bool, eq: (B, B) -> Bool, eq: (C, C) -> Bool, eq: (D, D) -> Bool, eq: (E, E) -> Bool, eq: (F, F) -> Bool) [] -> Bool
+```
+
+Whether two 6-tuples are equal: every part equal, each by its own
+type's `eq`.
 
 ### fn plus
 

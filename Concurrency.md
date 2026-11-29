@@ -61,6 +61,13 @@ The pieces:
   mailbox waits.
 - **The state** is the actor's alone and its members run one at a time, so
   the serialization *is* the mutual exclusion.
+- **A message's arguments move to the actor.** Every parameter of a
+  `send fn` is consumed (`=> !p`; keeping one is an error), so the sender
+  gives up what it sends. A `Mut` parameter is allowed for that reason: the
+  value moves, and the receiver owns it alone and may write it, as in
+  `send fn birthday(p: Mut Person, out: Reply<Str>) => !p, !out`. What
+  cannot cross is a value holding a function or a `proj` view, since the
+  sender would still share it.
 - **A [`Reply<T>`](std-core-actor#type-reply)** is how a member
   answers. It is [linear](Linear-Types): every path must
   [`send`](std-core-actor#fn-send) to it exactly once or hand

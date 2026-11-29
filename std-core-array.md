@@ -2,14 +2,25 @@
 
 Module **`std.core.array`**
 
-Arrays: fixed-size sequences, written `T[]`.
+Arrays: fixed-size sequences, written `Array<T>`, and slices of them.
 
 An array is built once, with [`array_of`](#fn-array_of) or [`array_by`](#fn-array_by), and never grows or
 shrinks; its elements are read with `arr[i]` (from `0`) and walked with
-`for`, both built into the language. Arrays exist mainly for variadic parameters: a
-function declared `fn sum(...xs: Int[])` receives its arguments as an
-array, and `sum(...arr)` passes one on. For an ordinary sequence, use a
-`List`, which also has the larger library.
+`for`, both built into the language. A `Mut Array<T>` may also have its
+elements replaced and rearranged (`arr[i] = v`, [`swap`](#fn-swap), [`sort`](#fn-sort),
+[`reverse`](#fn-reverse), [`fill`](#fn-fill)), but still never resized: an array has no `add` and no
+`remove`. Arrays are also what a variadic parameter receives: a function
+declared `fn sum(...xs: Array<Int>)` gets its arguments as an array, and
+`sum(...arr)` passes one on.
+
+An array is also the type of a **slice**: a run of consecutive elements
+of an array or a list, seen as one value without copying it. The range
+step `arr[from..to]` and [`slice`](#fn-slice) answer one, a projection of the place it
+views (`Array<T> in xs`, or `Mut Array<T> in xs` from a `Mut`
+root): `slice(xs)[i]` is the element `xs[from + i]` itself, a write
+through a `Mut` slice is a write to its root, and a function written over
+`Array<T>` takes a whole array, a slice of one, and a slice of a list
+alike.
 
 ```rust
 let squares = array_by(4, (i: Int) -> i * i)        // [0, 1, 4, 9]
@@ -20,10 +31,24 @@ for n in names {
 }
 let third: Int? = get(squares, 2)                    // 4
 let tenth: Int? = get(squares, 9)                    // None
+
+let scores = Mut List(3, 9, 4, 7, 1)
+let middle = slice(scores, 1, 4)                     // [9, 4, 7], no copy
+sort(middle)                                         // scores: [3, 4, 7, 9, 1]
 ```
 
 **No literal.** There is no array literal: `List(1, 2)` builds a list,
 not an array, so [`array_of`](#fn-array_of) is the constructor.
+
+**A slice lives as long as its root keeps its shape.** Any change to the
+shape of the array or list a slice views (an `add`, a `remove`, a
+reassignment) ends the slice, as it ends every projection of the root;
+a write through it does not. Two slices into one root are assumed to
+overlap until a `Disjoint` test proves them apart.
+
+**Out of range is a trap.** A range step or [`slice`](#fn-slice) whose bounds are not
+`0 <= from <= to <= size` stops the program, as a subscript out of range
+does: `salvo: index out of range at <module>:<line>:<col>`.
 
 **Arrays of linear values.** An array may hold linear values (values that
 must be used exactly once, such as open files), and then the array owes
@@ -36,6 +61,7 @@ longer holds; [`drain`](#fn-drain) is how such an array ends.
 | | Name | Summary |
 |---|---|---|
 | struct | [`ArrayIter`](#struct-arrayiter) | The iterator [`iter`](#fn-iter) answers over an array: the array, borrowed, and the position of the next element. |
+| struct | [`Split`](#struct-split) | Two halves of one array, each a writable slice of it, proven not to overlap: what [`split_at`](#fn-split_at) answers. |
 | fn | [`array_of`](#fn-array_of) | Builds an array from its arguments, in order. |
 | fn | [`array_by`](#fn-array_by) | Builds an array of `size` elements, each made from its index by a function, which is called once per index, in order from `0`. |
 | fn | [`size`](#fn-size) | The number of elements in an array. |
@@ -44,13 +70,22 @@ longer holds; [`drain`](#fn-drain) is how such an array ends.
 | fn | [`iter`](#fn-iter) | A new iterator over an array's elements, front to back. |
 | fn | [`next`](#fn-next) | Advances the iterator: the element at its position, or the end of the array. |
 | fn | [`drain`](#fn-drain) | Consumes an array and hands each element to `each`, in order. |
+| fn | [`range_step`](#fn-range_step) | The run of an array's elements from one index up to (not including) another: what the range step `array[from..to]` means. |
+| fn | [`slice`](#fn-slice) | A slice of an array: the elements from one index up to (not including) another, viewed in place, as `array[from..to]` is. |
+| fn | [`disjoint`](#fn-disjoint) | Whether two slices share no element: the test `Disjoint` runs for array slices. |
+| fn | [`swap`](#fn-swap) | Exchanges two elements of an array in place. |
+| fn | [`sort`](#fn-sort) | Puts an array's elements in the order an ordering gives, in place. |
+| fn | [`reverse`](#fn-reverse) | Reverses the order of an array's elements, in place. |
+| fn | [`fill`](#fn-fill) | Replaces every element of an array with a copy of one value, in place. |
+| fn | [`split_at`](#fn-split_at) | Splits an array into the run before an index and the run from it on, as two writable slices proven apart. |
+| fn | [`to_str`](#fn-to_str) | The elements of an array as text, `[1, 2, 3]`, each written with its own type's `to_str`, found at the call site. |
 
 ## Types
 
 ### struct ArrayIter
 
 ```rust
-struct ArrayIter<T> canbe Mut : Next<self, proj T>
+struct ArrayIter<T> canbe Mut : Next<self, T in l>
 ```
 
 The iterator [`iter`](#fn-iter) answers over an array: the array, borrowed, and the
@@ -60,15 +95,42 @@ It is the array form of [`std.core.list`](std-core-list)'s [`ListIter`](std-core
 
 **Fields**
 
-- `items: proj (T[])` — The array being walked, borrowed.
+- `items: Array<T> in l` — The array being walked, borrowed.
 - `at: Int` — The index of the next element to emit.
+
+### struct Split
+
+```rust
+struct Split<T>
+```
+
+Two halves of one array, each a writable slice of it, proven not to
+overlap: what [`split_at`](#fn-split_at) answers.
+
+The type states the claim: `right` is `Disjoint(left)`, so both halves
+may be written at once, by turns or by one call, and destructuring keeps
+the claim between the names it binds. A `Split<T>(a)` looks into its root
+`a` for as long as it lives: a change to the shape of `a` ends it, and a
+write through either half is a write to `a`.
+
+```rust
+let xs = array_of(4, 1, 3, 2)
+let { left, right } = split_at(xs, size(xs) / 2)
+sort(left)                                           // xs: [1, 4, 3, 2]
+sort(right)                                          // xs: [1, 4, 2, 3]
+```
+
+**Fields**
+
+- `left: Mut Array<T> in a`
+- `right: Disjoint(left) Mut Array<T> in a`
 
 ## Functions
 
 ### fn array_of
 
 ```rust
-fn array_of<T canbe linear>(...elems: T[]) [] -> T[] => !elems
+fn array_of<T canbe linear>(...elems: Array<T>) [] -> Mut Array<T> => !elems
 ```
 
 Builds an array from its arguments, in order.
@@ -84,7 +146,7 @@ let primes = array_of(2, 3, 5, 7)
 ### fn array_by
 
 ```rust
-fn array_by<T, [E]>(size: Int, init: (Int) [E] -> T) [E] -> T[]
+fn array_by<T, [E]>(size: Int, init: (Int) [E] -> T) [E] -> Mut Array<T>
 ```
 
 Builds an array of `size` elements, each made from its index by a
@@ -102,7 +164,7 @@ let doubled = array_by(3, (i: Int) -> i * 2)        // [0, 2, 4]
 ### fn size
 
 ```rust
-fn size<T canbe linear>(array: T[]) [] -> Int
+fn size<T canbe linear>(array: Array<T>) [] -> Int
 ```
 
 The number of elements in an array.
@@ -110,7 +172,7 @@ The number of elements in an array.
 ### fn get
 
 ```rust
-fn get<T>(array: T[], index: Int) [] -> proj(array) T?
+fn get<T>(array: Array<T>, index: Int) [] -> (T in array)?
 ```
 
 The element at `index`, or `None` when the index is out of range
@@ -121,7 +183,7 @@ The element is borrowed from the array, not copied.
 ### fn first
 
 ```rust
-fn first<T>(array: T[]) [] -> proj(array) T?
+fn first<T>(array: Array<T>) [] -> (T in array)?
 ```
 
 The first element of an array, borrowed from it, or `None` when it is
@@ -130,7 +192,7 @@ empty.
 ### fn iter
 
 ```rust
-fn iter<T>(array: T[]) [] -> Mut ArrayIter<T>
+fn iter<T>(array: Array<T>) [] -> Mut ArrayIter<T>(array)
 ```
 
 A new iterator over an array's elements, front to back. The array is
@@ -147,7 +209,7 @@ let big = count(filtering(iter(xs), (x) -> x > 2))   // 2
 ### fn next
 
 ```rust
-fn next<T>(p: Mut ArrayIter<T>) [] -> Emitted (proj(p) T) | Finished => p: Mut
+fn next<T>(p: Mut ArrayIter<T>(?l)) [] -> Emitted (T in ?l) | Finished => p: Mut
 ```
 
 Advances the iterator: the element at its position, or the end of the
@@ -156,7 +218,7 @@ array.
 ### fn drain
 
 ```rust
-fn drain<T canbe linear, [E]>(items: T[], each: (T) [E] -> None) [E] -> None => !items =>[each] !x
+fn drain<T canbe linear, [E]>(items: Array<T>, each: (T) [E] -> None) [E] -> None => !items =>[each] !x
 ```
 
 Consumes an array and hands each element to `each`, in order. This is how
@@ -168,7 +230,7 @@ the elements it did not reach would then be owed by nobody: [`drain`](#fn-drain)
 always reaches all of them.
 
 ```rust
-fn print_all(...xs: Int[]) [Console] -> None => !xs {
+fn print_all(...xs: Array<Int>) [Console] -> None => !xs {
     drain(xs, (x: Int) -> println("${x}"))
 }
 ```
@@ -177,4 +239,190 @@ fn print_all(...xs: Int[]) [Console] -> None => !xs {
 
 - `items` — the array, moved into the call
 - `each` — consumes one element; its effects are the call's
+
+### fn range_step
+
+```rust
+fn range_step<T>(array: Array<T>, from: Int, to: Int) [] -> Array<T> in array
+```
+
+The run of an array's elements from one index up to (not including)
+another: what the range step `array[from..to]` means.
+
+The answer is a projection of the run, not a copy: its element `i` is the
+array's element `from + i`. Bounds outside `0 <= from <= to <= size` trap.
+The step is spelled `array[from..to]`; [`slice`](#fn-slice) is the same as a function.
+
+```rust
+let xs = array_of(1, 2, 3, 4)
+let mid = xs[1..3]                                   // [2, 3]
+```
+
+```rust
+fn range_step<T>(array: Mut Array<T>, from: Int, to: Int) [] -> Mut Array<T> in array
+```
+
+[`range_step`](#fn-range_step) over a `Mut` array: the run may be written through.
+
+```rust
+let xs = array_of(1, 2, 3, 4)
+let tail = xs[2..4]
+tail[0] = 9                                          // xs: [1, 2, 9, 4]
+```
+
+### fn slice
+
+```rust
+fn slice<T>(array: Array<T>, from: Int, to: Int) [] -> Array<T> in array
+```
+
+A slice of an array: the elements from one index up to (not including)
+another, viewed in place, as `array[from..to]` is.
+
+Bounds outside `0 <= from <= to <= size` trap.
+
+```rust
+let xs = array_of(5, 6, 7)
+let front = slice(xs, 0, 2)                          // [5, 6]
+```
+
+```rust
+fn slice<T>(array: Mut Array<T>, from: Int, to: Int) [] -> Mut Array<T> in array
+```
+
+[`slice`](#fn-slice) over a `Mut` array: the slice may be written through.
+
+```rust
+fn slice<T>(array: Array<T>) [] -> Array<T> in array
+```
+
+The whole array as a slice: what a function over a slice is handed to
+work on every element.
+
+```rust
+fn slice<T>(array: Mut Array<T>) [] -> Mut Array<T> in array
+```
+
+[`slice`](#fn-slice) of the whole of a `Mut` array, which may be written through.
+
+### fn disjoint
+
+```rust
+fn disjoint<T>(a: Array<T>, b: Array<T>) [] -> Bool
+```
+
+Whether two slices share no element: the test `Disjoint` runs for array
+slices.
+
+Two slices of one array or list are disjoint when their ranges do not
+overlap; an empty slice overlaps nothing; slices of different roots never
+overlap. Proving two `Mut` slices disjoint is what lets a program write
+through both.
+
+```rust
+let xs = array_of(1, 2, 3, 4, 5)
+let a = xs[0..3]
+let b = xs[3..5]
+let c = xs[2..4]
+println(disjoint(a, b))                              // true
+println(disjoint(a, c))                              // false: they share xs[2]
+```
+
+### fn swap
+
+```rust
+fn swap<T>(array: Mut Array<T>, i: Int, j: Int) [] -> None => array: Mut
+```
+
+Exchanges two elements of an array in place. Either index out of range
+traps.
+
+```rust
+let xs = array_of(1, 2, 3)
+swap(xs, 0, 2)                                       // [3, 2, 1]
+```
+
+### fn sort
+
+```rust
+fn sort<T>(array: Mut Array<T>) [] -> None => array: Mut
+```
+
+Puts an array's elements in the order an ordering gives, in place.
+
+The ordering is the element type's `cmp`, found at the call site, or the
+one passed as `cmp = ...`. The sort is stable: equal elements keep their
+order, on both backends. On a slice it sorts that run of its root.
+
+```rust
+let xs = Mut List(5, 3, 8, 1)
+sort(slice(xs, 0, 3))                                // xs: [3, 5, 8, 1]
+```
+
+### fn reverse
+
+```rust
+fn reverse<T>(array: Mut Array<T>) [] -> None => array: Mut
+```
+
+Reverses the order of an array's elements, in place.
+
+```rust
+let xs = array_of(1, 2, 3)
+reverse(xs)                                          // [3, 2, 1]
+```
+
+### fn fill
+
+```rust
+fn fill<T>(array: Mut Array<T>, value: T, copy: (T) -> T) [] -> None => array: Mut
+```
+
+Replaces every element of an array with a copy of one value, in place.
+
+Each element is its own copy, made with the type's `copy` found at the
+call site, so filling an array of `Mut` structs gives it separate ones.
+
+```rust
+let xs = array_of(1, 2, 3)
+fill(xs, 0)                                          // [0, 0, 0]
+```
+
+### fn split_at
+
+```rust
+fn split_at<T>(xs: Mut Array<T>, at: Int) [] -> Split<T>(xs) => xs: Mut
+```
+
+Splits an array into the run before an index and the run from it on, as
+two writable slices proven apart.
+
+`left` is `xs[0..at]` and `right` is `xs[at..size(xs)]`, both views of
+`xs` with nothing copied. An index outside the array is clamped: a
+negative one splits at 0 and one past the end at `size(xs)`, so one half
+is empty, as `split_at(xs, 0)` and `split_at(xs, size(xs))` are.
+
+```rust
+let xs = array_of(1, 2, 3, 4, 5)
+let { left, right } = split_at(xs, 2)                // right: Disjoint(left)
+fill(left, 0)                                        // xs: [0, 0, 3, 4, 5]
+reverse(right)                                       // xs: [0, 0, 5, 4, 3]
+```
+
+**Parameters**
+
+- `at` — where `right` starts, clamped to `0..size(xs)`
+
+### fn to_str
+
+```rust
+fn to_str<T>(array: Array<T>, to_str: (T) -> Str) [] -> Str
+```
+
+The elements of an array as text, `[1, 2, 3]`, each written with its own
+type's `to_str`, found at the call site.
+
+```rust
+println(to_str(array_of(1, 2, 3)))                   // [1, 2, 3]
+```
 
