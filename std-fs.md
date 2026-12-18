@@ -38,9 +38,9 @@ import std.stream.host
 fn count_lines(name: Str) [Fs] -> Int => name {
     let all = read_lines(path(name))
     when all {
-        is Ok { return size(all) }
-        is Err {
-            ignore(all)
+        is Ok all_ok { return size(all_ok) }
+        is Err all_err {
+            ignore(all_err)
             return 0
         }
     }
@@ -53,8 +53,8 @@ fn main() [use] -> None {
     use HostRawFs()
     use DefaultFs()
     let wrote = write_str(path("notes.txt"), "alpha\nbeta\n")
-    if wrote is Err {
-        println("cannot write: ${detach(wrote)}")
+    if wrote is Err wrote_err {
+        println("cannot write: ${detach(wrote_err)}")
         return None
     }
     println("${count_lines("notes.txt")} lines")       // 2 lines
@@ -74,17 +74,18 @@ test "a written file reads back" {
     let wrote = write_str(path("data/a.txt"), "hello")
     expect(wrote is Ok, "wrote the file")
     let back = read_to_str(path("data/a.txt"))
-    if back is Ok {
-        expect_eq(back, "hello")
-    } else {
-        ignore(back)
+    if back is Ok back_ok {
+        let text: Str = back_ok
+        expect_eq(text, "hello")
+    } elif back is Err back_err {
+        ignore(back_err)
         throw(Failure { message: "read failed" })
     }
 }
 ```
 
-**Errors must be looked at.** Every operation that can fail answers `Ok
-value | Err Checked<FsError>`, and nothing is thrown. A `Checked` error is
+**Errors must be looked at.** Every operation that can fail answers a
+`Result<value, Checked<FsError>>`, and nothing is thrown. A `Checked` error is
 linear: the compiler refuses a program that drops it unread. Acknowledge
 one with `ignore(e)`, take the plain [`FsError`](#type-fserror) out with `detach(e)` to
 print or store it, or narrow the result to its `Ok` arm, which shows
@@ -149,8 +150,8 @@ message.
 
 ```rust
 fn describe(e: FsError) [] -> Str => e {
-    if e is NotFound {
-        return "missing: ${e.path}"
+    if e is NotFound e_notfound {
+        return "missing: ${e_notfound.path}"
     }
     return to_str(e)
 }
@@ -267,16 +268,16 @@ whether it is a directory.
 
 ```rust
 effect Fs {
-    fn open_read(path: Path) -> Ok InStream | Err Checked<FsError>
-    fn open_read_at(path: Path, offset: Long) -> Ok InStream | Err Checked<FsError>
-    fn open_write(path: Path) -> Ok OutStream | Err Checked<FsError>
-    fn open_append(path: Path) -> Ok OutStream | Err Checked<FsError>
+    fn open_read(path: Path) -> Result<InStream, Checked<FsError>>
+    fn open_read_at(path: Path, offset: Long) -> Result<InStream, Checked<FsError>>
+    fn open_write(path: Path) -> Result<OutStream, Checked<FsError>>
+    fn open_append(path: Path) -> Result<OutStream, Checked<FsError>>
     fn exists(path: Path) -> Bool
-    fn metadata(path: Path) -> Ok FileInfo | Err Checked<FsError>
-    fn list_dir(path: Path) -> Ok List<Str> | Err Checked<FsError>
-    fn create_dirs(path: Path) -> Ok None | Err Checked<FsError>
-    fn delete(path: Path) -> Ok None | Err Checked<FsError>
-    fn rename_path(from: Path, to: Path) -> Ok None | Err Checked<FsError>
+    fn metadata(path: Path) -> Result<FileInfo, Checked<FsError>>
+    fn list_dir(path: Path) -> Result<List<Str>, Checked<FsError>>
+    fn create_dirs(path: Path) -> Result<None, Checked<FsError>>
+    fn delete(path: Path) -> Result<None, Checked<FsError>>
+    fn rename_path(from: Path, to: Path) -> Result<None, Checked<FsError>>
 }
 ```
 
@@ -302,32 +303,35 @@ import std.stream
 
 fn first_line(file: Path) [Fs] -> Str? => file {
     let opened = open_read(file)
-    if opened is Err {
-        ignore(opened)
-        return None
+    when opened {
+        is Err opened_err {
+            ignore(opened_err)
+            return None
+        }
+        is Ok s {
+            let line = read_line(s)
+            let closed = close(s)
+            if closed is Err closed_err {
+                ignore(closed_err)
+            }
+            return line
+        }
     }
-    let s: InStream = opened
-    let line = read_line(s)
-    let closed = close(s)
-    if closed is Err {
-        ignore(closed)
-    }
-    return line
 }
 ```
 
 **Members**
 
-- `fn open_read(path: Path) -> Ok InStream | Err Checked<FsError>` — Opens a file for reading from its start, answering a stream that must be closed.
-- `fn open_read_at(path: Path, offset: Long) -> Ok InStream | Err Checked<FsError>` — Opens a file for reading from a byte offset. Streams only move forward, so this is how a reader starts again further on.
-- `fn open_write(path: Path) -> Ok OutStream | Err Checked<FsError>` — Opens a file for writing, creating it, or replacing what is there if it exists.
-- `fn open_append(path: Path) -> Ok OutStream | Err Checked<FsError>` — Opens a file for writing at its end, creating it if it does not exist.
+- `fn open_read(path: Path) -> Result<InStream, Checked<FsError>>` — Opens a file for reading from its start, answering a stream that must be closed.
+- `fn open_read_at(path: Path, offset: Long) -> Result<InStream, Checked<FsError>>` — Opens a file for reading from a byte offset. Streams only move forward, so this is how a reader starts again further on.
+- `fn open_write(path: Path) -> Result<OutStream, Checked<FsError>>` — Opens a file for writing, creating it, or replacing what is there if it exists.
+- `fn open_append(path: Path) -> Result<OutStream, Checked<FsError>>` — Opens a file for writing at its end, creating it if it does not exist.
 - `fn exists(path: Path) -> Bool` — Whether anything, a file or a directory, exists at the path. It has no error: a path that cannot be reached does not exist.
-- `fn metadata(path: Path) -> Ok FileInfo | Err Checked<FsError>` — The path's size and whether it is a directory.
-- `fn list_dir(path: Path) -> Ok List<Str> | Err Checked<FsError>` — The names (not paths) of the entries directly inside a directory, read all at once; `NotADirectory` for a file.
-- `fn create_dirs(path: Path) -> Ok None | Err Checked<FsError>` — Creates the directory and every missing directory above it; succeeds when it already exists.
-- `fn delete(path: Path) -> Ok None | Err Checked<FsError>` — Deletes a file, or a directory that is empty.
-- `fn rename_path(from: Path, to: Path) -> Ok None | Err Checked<FsError>` — Renames or moves a path, replacing what is at the destination if anything is.
+- `fn metadata(path: Path) -> Result<FileInfo, Checked<FsError>>` — The path's size and whether it is a directory.
+- `fn list_dir(path: Path) -> Result<List<Str>, Checked<FsError>>` — The names (not paths) of the entries directly inside a directory, read all at once; `NotADirectory` for a file.
+- `fn create_dirs(path: Path) -> Result<None, Checked<FsError>>` — Creates the directory and every missing directory above it; succeeds when it already exists.
+- `fn delete(path: Path) -> Result<None, Checked<FsError>>` — Deletes a file, or a directory that is empty.
+- `fn rename_path(from: Path, to: Path) -> Result<None, Checked<FsError>>` — Renames or moves a path, replacing what is at the destination if anything is.
 
 ## Functions
 
@@ -344,7 +348,7 @@ A one-line description of the failure, naming the path, such as
 ### fn open_lines
 
 ```rust
-fn open_lines(path: Path) [Fs, Streams] -> Ok Mut Lines | Err Checked<FsError>
+fn open_lines(path: Path) [Fs, Streams] -> Result<Mut Lines, Checked<FsError>>
 ```
 
 Opens a file as an iterator over its lines, read as the loop asks for
@@ -362,29 +366,32 @@ import std.stream
 
 fn longest(file: Path) [Fs] -> Int => file {
     let opened = open_lines(file)
-    if opened is Err {
-        ignore(opened)
-        return 0
-    }
-    let ls = opened
-    let best = 0
-    for line in ls {
-        if size(line) > best {
-            best = size(line)
+    when opened {
+        is Err opened_err {
+            ignore(opened_err)
+            return 0
+        }
+        is Ok ls {
+            let best = 0
+            for line in ls {
+                if size(line) > best {
+                    best = size(line)
+                }
+            }
+            let closed = close(ls)
+            if closed is Err closed_err {
+                ignore(closed_err)
+            }
+            return best
         }
     }
-    let closed = close(ls)
-    if closed is Err {
-        ignore(closed)
-    }
-    return best
 }
 ```
 
 ### fn open_chunks
 
 ```rust
-fn open_chunks(path: Path, size: Int) [Fs, Streams] -> Ok Mut Chunks | Err Checked<FsError>
+fn open_chunks(path: Path, size: Int) [Fs, Streams] -> Result<Mut Chunks, Checked<FsError>>
 ```
 
 Opens a file as an iterator over its bytes, in chunks of up to `size`
@@ -401,27 +408,30 @@ import std.stream
 
 fn total_bytes(file: Path) [Fs] -> Int => file {
     let opened = open_chunks(file, 65536)
-    if opened is Err {
-        ignore(opened)
-        return 0
+    when opened {
+        is Err opened_err {
+            ignore(opened_err)
+            return 0
+        }
+        is Ok cs {
+            let n = 0
+            for chunk in cs {
+                n = n + size(chunk)
+            }
+            let closed = close(cs)
+            if closed is Err closed_err {
+                ignore(closed_err)
+            }
+            return n
+        }
     }
-    let cs = opened
-    let n = 0
-    for chunk in cs {
-        n = n + size(chunk)
-    }
-    let closed = close(cs)
-    if closed is Err {
-        ignore(closed)
-    }
-    return n
 }
 ```
 
 ### fn read_to_str
 
 ```rust
-fn read_to_str(path: Path) [Fs, Streams] -> Ok Str | Err Checked<FsError>
+fn read_to_str(path: Path) [Fs, Streams] -> Result<Str, Checked<FsError>>
 ```
 
 Reads a whole file as text. It opens the file, reads it and closes it,
@@ -438,9 +448,9 @@ import std.fs.path
 fn config(name: Str) [Fs] -> Str => name {
     let text = read_to_str(path(name))
     when text {
-        is Ok { return text }
-        is Err {
-            ignore(text)
+        is Ok text_ok { return text_ok }
+        is Err text_err {
+            ignore(text_err)
             return ""
         }
     }
@@ -454,7 +464,7 @@ fn config(name: Str) [Fs] -> Str => name {
 ### fn read_lines
 
 ```rust
-fn read_lines(path: Path) [Fs, Streams] -> Ok List<Str> | Err Checked<FsError>
+fn read_lines(path: Path) [Fs, Streams] -> Result<List<Str>, Checked<FsError>>
 ```
 
 Reads a whole file as a list of its lines, without their line endings.
@@ -471,9 +481,9 @@ import std.fs.path
 fn entries(name: Str) [Fs] -> Int => name {
     let all = read_lines(path(name))
     when all {
-        is Ok { return size(all) }
-        is Err {
-            ignore(all)
+        is Ok all_ok { return size(all_ok) }
+        is Err all_err {
+            ignore(all_err)
             return 0
         }
     }
@@ -483,7 +493,7 @@ fn entries(name: Str) [Fs] -> Int => name {
 ### fn write_str
 
 ```rust
-fn write_str(path: Path, content: Str) [Fs, Streams] -> Ok Long | Err Checked<FsError>
+fn write_str(path: Path, content: Str) [Fs, Streams] -> Result<Long, Checked<FsError>>
 ```
 
 Writes text to a file, creating it or replacing what is there, and
@@ -499,8 +509,8 @@ import std.fs.path
 fn save(note: Str) [Fs, Console] -> None => note {
     let wrote = write_str(path("note.txt"), note)
     when wrote {
-        is Ok { println("saved ${wrote} bytes") }
-        is Err { println("not saved: ${detach(wrote)}") }
+        is Ok wrote_ok { println("saved ${wrote_ok} bytes") }
+        is Err wrote_err { println("not saved: ${detach(wrote_err)}") }
     }
 }
 ```
@@ -508,7 +518,7 @@ fn save(note: Str) [Fs, Console] -> None => note {
 ### fn read_to_bytes
 
 ```rust
-fn read_to_bytes(path: Path) [Fs, Streams] -> Ok Bytes | Err Checked<FsError>
+fn read_to_bytes(path: Path) [Fs, Streams] -> Result<Bytes, Checked<FsError>>
 ```
 
 Reads a whole file as bytes, with nothing decoded: [`read_to_str`](#fn-read_to_str) for data
@@ -521,9 +531,9 @@ import std.fs.path
 fn digest_input(name: Str) [Fs] -> Str => name {
     let data = read_to_bytes(path(name))
     when data {
-        is Ok { return to_hex(data) }
-        is Err {
-            ignore(data)
+        is Ok data_ok { return to_hex(data_ok) }
+        is Err data_err {
+            ignore(data_err)
             return ""
         }
     }
@@ -533,7 +543,7 @@ fn digest_input(name: Str) [Fs] -> Str => name {
 ### fn write_bytes_to
 
 ```rust
-fn write_bytes_to(path: Path, data: Bytes) [Fs, Streams] -> Ok Long | Err Checked<FsError>
+fn write_bytes_to(path: Path, data: Bytes) [Fs, Streams] -> Result<Long, Checked<FsError>>
 ```
 
 Writes bytes to a file, creating it or replacing what is there, and
@@ -546,8 +556,8 @@ import std.fs.path
 
 fn save_header() [Fs] -> None {
     let wrote = write_bytes_to(path("header.bin"), bytes_of(to_byte(1), to_byte(2)))
-    if wrote is Err {
-        ignore(wrote)
+    if wrote is Err wrote_err {
+        ignore(wrote_err)
     }
 }
 ```
@@ -555,7 +565,7 @@ fn save_header() [Fs] -> None {
 ### fn copy_file
 
 ```rust
-fn copy_file(from: Path, to: Path) [Fs, Streams] -> Ok Long | Err Checked<FsError>
+fn copy_file(from: Path, to: Path) [Fs, Streams] -> Result<Long, Checked<FsError>>
 ```
 
 Copies the file at `from` to `to`, creating `to` or replacing what is
@@ -572,8 +582,8 @@ import std.fs.path
 
 fn backup(file: Path) [Fs] -> Bool => file {
     let copied = copy_file(file, with_extension(file, "bak"))
-    if copied is Err {
-        ignore(copied)
+    if copied is Err copied_err {
+        ignore(copied_err)
         return false
     }
     return true

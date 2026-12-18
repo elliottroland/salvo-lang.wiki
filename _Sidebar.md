@@ -4,6 +4,7 @@
 
 * [Home](Home)
 * [Data and Types](Data-and-Types)
+* [Unions](Unions)
 * [Qualifiers](Qualifiers)
 * [Effects and Handlers](Effects-and-Handlers)
 * [Collections](Collections)
@@ -78,7 +79,7 @@
 * [`std.core.list`](std-core-list)
 * [`std.core.map`](std-core-map)
 * [`std.core.nonempty`](std-core-nonempty)
-* [`std.core.other`](std-core-other)
+* [`std.core.option`](std-core-option)
 * [`std.core.range`](std-core-range)
 * [`std.core.ref`](std-core-ref)
 * [`std.core.result`](std-core-result)
@@ -86,6 +87,7 @@
 * [`std.core.set`](std-core-set)
 * [`std.core.sorted`](std-core-sorted)
 * [`std.core.string`](std-core-string)
+* [`std.core.union`](std-core-union)
 
 </details>
 

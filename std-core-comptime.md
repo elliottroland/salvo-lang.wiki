@@ -53,7 +53,7 @@ stamped.
 | | Name | Summary |
 |---|---|---|
 | struct | [`Struct`](#struct-struct) | A struct type: its name, its fields in declaration order, and what it declares about itself. |
-| struct | [`Union`](#struct-union) | A named union type (`type Source = A \| B \| None`): its declared arms, `None` included, in declaration order. |
+| struct | [`Union`](#struct-union) | A union type: a named one (`type Source = A \| B`), or one written out where a function is stamped (`fn key_eq(a: Json \| Str, b: Json \| Str) -> Bool by eq@auto`). |
 | struct | [`Tuple`](#struct-tuple) | A tuple type, such as `(Str, Int)`: its elements, in order. |
 | struct | [`FnType`](#struct-fntype) | A function type. |
 | struct | [`Basic`](#struct-basic) | A type declared `intrinsic type`, such as `Int`, `Str` or `List<T>`: there is nothing to look inside, so a comptime fn calls the functions it needs at it. |
@@ -97,12 +97,15 @@ declares about itself.
 struct Union
 ```
 
-A named union type (`type Source = A | B | None`): its declared arms,
-`None` included, in declaration order.
+A union type: a named one (`type Source = A | B`), or one written
+out where a function is stamped (`fn key_eq(a: Json | Str, b: Json | Str)
+-> Bool by eq@auto`). Its arms are as spelled there, a named union among
+them one arm (spelled out in place, in its own order, only where the set
+has a `None` arm or is an optional), `None` included.
 
 **Fields**
 
-- `name: Str` — The declared name, as a `Str` literal in each copy.
+- `name: Str?` — The declared name, as a `Str` literal in each copy, or `None` for a union written out. Tested with `[if T.name is None]`.
 - `arms: List<Arm>` — The arms: what `[for arm in T.arms]` unrolls, and what a `[when value] { [arm] { … } }` dispatches over.
 - `docs: Str?` — The doc comment above the declaration, or `None`.
 
@@ -311,11 +314,13 @@ binds it.
 **Fields**
 
 - `name: Str` — The struct's name for a struct arm, otherwise the type's text (`None`): a literal of the union of the arm names.
-- `type: Type` — The arm's type; usable as a type inside the body as `[arm.type]`, and what kind of type it is as `arm.type.kind`.
-- `index: Int` — The declared position, from zero. Arms order by it in the structural `cmp`.
+- `tag: Str` — The arm's tag in its union: the tag written before it (`Ok` in `Ok Int`), else the name of its type (`Int`, `List`, a named union's own name).
+- `type: Type` — The arm's type; usable as a type inside the body as `[arm.type]`, and what kind of type it is as `arm.type.kind`. An arm declared with a tag of its own (`Circle Int`) has its payload's type, and one with no payload (`Gone`) is `None`.
+- `index: Int` — The position, from zero, as the union is spelled where it is stamped. Arms order by it in the structural `cmp`.
 - `first: Bool` — Whether it is the first arm.
 - `last: Bool` — Whether it is the last arm.
 - `docs: Str?` — The doc comment of the declaration the arm names (a struct, or a `type`), or `None`.
+- `type_hash: Long` — A `Long` constant of the arm's type: the same for one type wherever it is an arm, whatever the order of its union. The structural `hash` mixes it in, so a union's hash does not depend on how it is spelled.
 
 ## Functions
 

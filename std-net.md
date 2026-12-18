@@ -261,11 +261,11 @@ connects afresh. Neither is thrown: a [`Transport`](#effect-transport) call answ
 `Err`.
 
 ```rust
-fn report(outcome: Ok None | Err NetError) [Console] -> None => outcome {
+fn report(outcome: Result<None, NetError>) [Console] -> None => outcome {
     when outcome {
         is Ok { println("sent") }
-        is Err {
-            let e: NetError = outcome
+        is Err outcome_err {
+            let e: NetError = copy(outcome_err)
             println(to_str(e))                       // unreachable: b:1
         }
     }
@@ -440,9 +440,9 @@ handler Tallying() for Ordered Inbound, Ordered Tally {
 
 ```rust
 effect Transport {
-    fn listen(at: NodeEndpoint, sink: eff[Inbound]) -> Ok None | Err NetError
+    fn listen(at: NodeEndpoint, sink: eff[Inbound]) -> Result<None, NetError>
     fn unlisten(at: NodeEndpoint) -> None
-    fn deliver(to: NodeEndpoint, frame: Bytes) -> Ok None | Err NetError
+    fn deliver(to: NodeEndpoint, frame: Bytes) -> Result<None, NetError>
     fn local_endpoint() -> NodeEndpoint
 }
 ```
@@ -489,9 +489,9 @@ handler Printing() for Ordered Inbound {
 
 **Members**
 
-- `fn listen(at: NodeEndpoint, sink: eff[Inbound]) -> Ok None | Err NetError => !sink` — Starts receiving at `at`: every frame that arrives there is sent to `sink`. A second `listen` at the same endpoint replaces the sink. Over TCP, `Err` when the port cannot be bound; and while a TCP listener is open the program is not considered idle, since a frame may arrive.
+- `fn listen(at: NodeEndpoint, sink: eff[Inbound]) -> Result<None, NetError> => !sink` — Starts receiving at `at`: every frame that arrives there is sent to `sink`. A second `listen` at the same endpoint replaces the sink. Over TCP, `Err` when the port cannot be bound; and while a TCP listener is open the program is not considered idle, since a frame may arrive.
 - `fn unlisten(at: NodeEndpoint) -> None` — Stops receiving at `at`. Frames still on their way there are lost.
-- `fn deliver(to: NodeEndpoint, frame: Bytes) -> Ok None | Err NetError => !frame` — Hands `frame` to the wire for `to`: `Ok` when the transport took it. Over TCP the first frame to an endpoint opens the connection, and the caller's thread waits while it connects.
+- `fn deliver(to: NodeEndpoint, frame: Bytes) -> Result<None, NetError> => !frame` — Hands `frame` to the wire for `to`: `Ok` when the transport took it. Over TCP the first frame to an endpoint opens the connection, and the caller's thread waits while it connects.
 - `fn local_endpoint() -> NodeEndpoint` — The endpoint this node's frames carry as their `from`: the one the handler was made with.
 
 ### effect Outbound
@@ -1575,8 +1575,8 @@ fn pick<E>(group: eff[ActorGroup<E>], config: RouteConfig) [] -> eff[E] => group
     while true {
         let view = route_view(group)
         let m = get(view.members, 0)
-        if !(m is None) {
-            return copy(m.addr)
+        if m is Some member {
+            return copy(member.addr)
         }
         wait = route_wait(group, view, wait, config)
     }

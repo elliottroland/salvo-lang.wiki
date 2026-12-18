@@ -204,28 +204,6 @@ compares element by element.
 - `hash` — found at the call site: the hash of one element
 
 ```rust
-fn hash<T>(value: T?, hash: (T) -> Long) [] -> Long
-```
-
-The hash of a possibly-absent value: `0` for `None`, and the value's own
-`hash` when it is present. It agrees with the `==` of two optionals, so an
-`Int?` or a `Str?` is a `Set` element or a `Map` key like its type.
-
-A present value that also hashes to `0` shares the bucket with `None`,
-which costs a comparison and nothing else: `eq` tells the two apart.
-
-```rust
-let seen = Mut Set<Int?>()
-add(seen, None)
-add(seen, 3)
-let has_none = contains(seen, None)                  // true
-```
-
-**Parameters**
-
-- `hash` — found at the call site: the hash of a present value
-
-```rust
 fn hash<A, B>(value: (A, B), hash: (A) -> Long, hash: (B) -> Long) [] -> Long
 ```
 

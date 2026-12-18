@@ -183,10 +183,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`Eff`](std-core-actor#type-eff) | type | [`std.core.actor`](std-core-actor) | The address of a running actor: what `spawn` answers, and the only way to reach the actor. |
 | [`elapsed`](std-time#fn-elapsed) | function | [`std.time`](std-time) | How long ago `since` was on the monotonic clock: `between(since, tick())`, the shape almost every measurement takes. |
 | [`Elected`](std-net#handler-elected) | handler | [`std.net`](std-net) | The router that sends every message to the member of `group` on the leader's node, as the [`Leader`](std-net#effect-leader) in scope answers it. |
-| [`Emitted`](std-core-iterator#qualifier-emitted) | qualifier | [`std.core.iterator`](std-core-iterator) | The element arm of a `next` result: `Emitted T` is the element itself, tagged so that it cannot be confused with the end. |
-| [`emitted`](std-core-iterator#fn-emitted) | function | [`std.core.iterator`](std-core-iterator) | Tags a value as the element a `next` answers. |
 | [`encode`](std-codec#fn-encode) | function | [`std.codec`](std-codec) | Encodes a value in the canonical wire form. |
-| [`End`](std-stream#struct-end) | struct | [`std.stream`](std-stream) | The stream has ended. |
 | [`ends_with`](std-core-string#fn-ends_with) | function | [`std.core.string`](std-core-string) | Whether `str` ends with `suffix`. |
 | [`EndToken`](std-args-lex#struct-endtoken) | struct | [`std.args.lex`](std-args-lex) | The first `--` on the line: the end of the options. |
 | [`enter_virtual`](std-runtime#fn-enter_virtual) | function | [`std.runtime`](std-runtime) | Enters the virtual runtime, with randomness from `seed`: what an actor test runs on. |
@@ -205,16 +202,12 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`eq`](std-core-bytes#fn-eq) | function | [`std.core.bytes`](std-core-bytes) | Whether two buffers hold the same bytes in the same order, which is what `==` means on `Bytes`. |
 | [`eq`](std-core-list#fn-eq) | function | [`std.core.list`](std-core-list) | Whether two lists hold equal elements in the same order: what `a == b` means for lists. |
 | [`eq`](std-core-map#fn-eq) | function | [`std.core.map`](std-core-map) | Whether two maps hold the same keys with equal values, in any order: what `a == b` means for maps. |
+| [`eq`](std-core-result#fn-eq) | function | [`std.core.result`](std-core-result) | Whether two results hold the same arm and equal payloads. |
 | [`eq`](std-core-set#fn-eq) | function | [`std.core.set`](std-core-set) | Whether two sets hold the same elements, in any order: what `a == b` means for sets. |
 | [`eq`](std-core-sorted#fn-eq) | function | [`std.core.sorted`](std-core-sorted) | Whether two sorted sets hold the same members under their ordering: what `a == b` means for sorted sets. |
 | [`eq`](std-core-string#fn-eq) | function | [`std.core.string`](std-core-string) | Whether two strings hold the same characters, which is what `==` means on strings. |
+| [`eq`](std-core-union#fn-eq) | function | [`std.core.union`](std-core-union) | Whether two possibly-absent values are equal: both `None`, or both present and equal by their type's own `eq`. |
 | [`erase`](std-runtime#fn-erase) | function | [`std.runtime`](std-runtime) | Erases `v`: the value, moved into a `Dyn`. |
-| [`Err`](std-core-result#qualifier-err) | qualifier | [`std.core.result`](std-core-result) | The failure arm of a result union: `Err E` is an `E` that a function answered as its failure. |
-| [`Err`](std-core-result#fn-err-1) | function | [`std.core.result`](std-core-result) | [`err`](std-core-result#fn-err) under the tag's own name: `Err(value)`. |
-| [`err`](std-core-result#fn-err) | function | [`std.core.result`](std-core-result) | Tags a value as the failure arm of a result union. |
-| [`Errs`](std-core-result#qualifier-errs) | qualifier | [`std.core.result`](std-core-result) | The failure arm of an accumulating outcome: `Errs NonEmpty List<E>` holds every error found, at least one, in the order they were found. |
-| [`Errs`](std-core-result#fn-errs-1) | function | [`std.core.result`](std-core-result) | Tags a value as the failure arm of an accumulating outcome, for a non-empty list of errors already gathered: `Errs(List(a, b))`. |
-| [`errs`](std-core-result#fn-errs) | function | [`std.core.result`](std-core-result) | The failure arm of an accumulating outcome, holding one error. |
 | [`Exit`](std-core-actor#struct-exit) | struct | [`std.core.actor`](std-core-actor) | Why an actor died: what [`watch`](std-core-actor#fn-watch) sends to whoever was watching it. |
 | [`expect`](std-test#fn-expect) | function | [`std.test`](std-test) | Fails the enclosing test unless a condition holds. |
 | [`expect_eq`](std-test#fn-expect_eq) | function | [`std.test`](std-test) | Fails the enclosing test unless two values are equal, reporting both. |
@@ -249,8 +242,6 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`filtering`](std-core-seq#fn-filtering) | function | [`std.core.seq`](std-core-seq) | An iterator over the elements of another iterator that a predicate accepts: the lazy form of [`filter`](std-core-seq#fn-filter). |
 | [`find_first`](std-core-list#fn-find_first) | function | [`std.core.list`](std-core-list) | The index of the first element a predicate accepts, or `None`. |
 | [`find_last`](std-core-list#fn-find_last) | function | [`std.core.list`](std-core-list) | The index of the last element a predicate accepts, or `None`. |
-| [`Finished`](std-core-iterator#struct-finished) | struct | [`std.core.iterator`](std-core-iterator) | The end arm of a `next` result: the sequence has no more elements. |
-| [`finished`](std-core-iterator#fn-finished) | function | [`std.core.iterator`](std-core-iterator) | The end of a sequence, as a `next` answers it. |
 | [`Fired`](std-time#struct-fired) | struct | [`std.time`](std-time) | What a [`Timer`](std-time#effect-timer) sends when a wait is over. |
 | [`first`](std-core-array#fn-first) | function | [`std.core.array`](std-core-array) | The first element of an array, borrowed from it, or `None` when it is empty. |
 | [`first`](std-core-deque#fn-first) | function | [`std.core.deque`](std-core-deque) | The front element, or `None` when the deque is empty. |
@@ -258,6 +249,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`first_key`](std-core-sorted#fn-first_key) | function | [`std.core.sorted`](std-core-sorted) | The first key in the map's order, the smallest, or `None` when the map is empty. |
 | [`Flaky`](std-test#struct-flaky) | struct | [`std.test`](std-test) | A test that failed, and failed to fail again when replayed: something besides what the test controls decided it. |
 | [`flaky`](std-test-property#fn-flaky) | function | [`std.test.property`](std-test-property) | Whether the property failed only once: its simplest failure passed when replayed, so something besides its draws decided it. |
+| [`flat`](std-core-option#fn-flat) | function | [`std.core.option`](std-core-option) | Takes one level of `?` off an optional of an optional: `None` and `Some None` both become `None`, and `Some (Some 3)` becomes `Some 3`. |
 | [`Float`](std-core-basic#type-float) | type | [`std.core.basic`](std-core-basic) | A 32-bit floating-point number, written with an `f` suffix: `1.5f`. |
 | [`flush`](std-runtime-routing#fn-flush) | function | [`std.runtime.routing`](std-runtime-routing) | Sends every staged frame through its node's outbound hook. |
 | [`flush`](std-runtime-streams#fn-flush) | function | [`std.runtime.streams`](std-runtime-streams) | Flushes the host stream and answers the recorded failure, if any: the flush's own, or one an earlier write recorded. |
@@ -300,6 +292,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`hash`](std-core-compare#fn-hash) | function | [`std.core.compare`](std-core-compare) | The hash of a basic value or a string, computed by the host. |
 | [`hash`](std-core-map#fn-hash) | function | [`std.core.map`](std-core-map) | The hash of a map, from its entries' hashes in any order: it agrees with a map's `==`, which ignores order, so a map can be a key. |
 | [`hash`](std-core-set#fn-hash) | function | [`std.core.set`](std-core-set) | The hash of a set, from its elements' hashes in any order: it agrees with a set's `==`, which ignores order, so a `Set<Set<Int>>` or a `Map<Set<Str>, V>` is keyed by its contents. |
+| [`hash`](std-core-union#fn-hash) | function | [`std.core.union`](std-core-union) | The hash of a possibly-absent value: `0` for `None`, and the value's own `hash` when it is present. |
 | [`Hashed`](std-core-compare#fns-hashed) | function group | [`std.core.compare`](std-core-compare) | What a `Set` element or a `Map` key needs: a `hash` and an `eq` that agree. |
 | [`Heap`](std-heap#qualifier-heap) | qualifier | [`std.heap`](std-heap) | The claim that a list is arranged as a binary heap under the ordering `cmp`. |
 | [`heap_of`](std-heap#fn-heap_of) | function | [`std.heap`](std-heap) | Makes an empty heap, a list that trivially has the heap property. |
@@ -490,7 +483,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`new_node`](std-net#fn-new_node) | function | [`std.net`](std-net) | Hosts a fresh **virtual node** in this process, and answers its id. |
 | [`new_node`](std-runtime-routing#fn-new_node) | function | [`std.runtime.routing`](std-runtime-routing) | Hosts a fresh virtual node in this process, and answers its id: random, and never negative. |
 | [`new_pool_of`](std-runtime#fn-new_pool_of) | function | [`std.runtime`](std-runtime) | Makes a pool of `n` worker threads, started now, and answers its index. |
-| [`Next`](std-core-iterator#fns-next) | function group | [`std.core.iterator`](std-core-iterator) | What an iterator is: a type `It` with a `next` that advances it and answers an element of type `T`, or the end. |
+| [`Next`](std-core-iterator#fns-next) | function group | [`std.core.iterator`](std-core-iterator) | What an iterator is: a type `It` with a `next` that advances it and answers an element of type `T`, or `None` at the end. |
 | [`next`](std-core-array#fn-next) | function | [`std.core.array`](std-core-array) | Advances the iterator: the element at its position, or the end of the array. |
 | [`next`](std-core-buffer#fn-next) | function | [`std.core.buffer`](std-core-buffer) | Answers the next slot's value and moves past it, or the end once every slot has been emitted. |
 | [`next`](std-core-bytes#fn-next) | function | [`std.core.bytes`](std-core-bytes) | Answers the byte at the iterator's position and moves past it, or answers the end once every byte has been emitted. |
@@ -527,9 +520,6 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 
 | Name | Kind | Module | Summary |
 |---|---|---|---|
-| [`Ok`](std-core-result#qualifier-ok) | qualifier | [`std.core.result`](std-core-result) | The success arm of a result union: `Ok T` is a `T` that a function answered as its successful result. |
-| [`Ok`](std-core-result#fn-ok-1) | function | [`std.core.result`](std-core-result) | [`ok`](std-core-result#fn-ok) under the tag's own name: `Ok(value)` reads as "the `Ok` arm of this value". |
-| [`ok`](std-core-result#fn-ok) | function | [`std.core.result`](std-core-result) | Tags a value as the success arm of a result union. |
 | [`on_clock`](std-runtime#fn-on_clock) | function | [`std.runtime`](std-runtime) | Answers `t` once nothing can run: how the timer service moves virtual time to its next deadline. |
 | [`on_idle`](std-core-actor#fn-on_idle) | function | [`std.core.actor`](std-core-actor) | Asks to be told when the program runs out of work: once nothing anywhere can run, an [`Idle`](std-core-actor#struct-idle) is sent to `notify` counting what is still owed on `p`. |
 | [`on_idle`](std-runtime#fn-on_idle) | function | [`std.runtime`](std-runtime) | Answers `t` with an [`Idle`](std-core-actor#struct-idle) the moment nothing anywhere can run, counting what `pool` is still owed. |
@@ -538,11 +528,10 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`Opaque`](std-core-comptime#type-opaque) | type | [`std.core.comptime`](std-core-comptime) | The two kinds a comptime fn cannot look inside, for when it does not care which: `is Opaque` matches a [`Basic`](std-core-comptime#struct-basic) or a [`Generic`](std-core-comptime#struct-generic). |
 | [`open_chunks`](std-fs#fn-open_chunks) | function | [`std.fs`](std-fs) | Opens a file as an iterator over its bytes, in chunks of up to `size` bytes each. |
 | [`open_lines`](std-fs#fn-open_lines) | function | [`std.fs`](std-fs) | Opens a file as an iterator over its lines, read as the loop asks for them. |
+| [`Option`](std-core-option#type-option) | type | [`std.core.option`](std-core-option) | An `Int` or nothing, a `Str` or nothing: the type `T?`. |
 | [`OptSpec`](std-args#struct-optspec) | struct | [`std.args`](std-args) | One option of a command, as the derive describes it: an option field of the command's own or of one of its groups. |
 | [`Ordered`](std-core-actor#qualifier-ordered) | qualifier | [`std.core.actor`](std-core-actor) | A claim that a binding of an effect is one instance taking sends in the order they were made, with one state behind them: what a single actor gives, and what a router over a group does not. |
 | [`Ordered`](std-core-compare#fns-ordered) | function group | [`std.core.compare`](std-core-compare) | The ordering capability: a `cmp` answering the sign of `a` against `b`. |
-| [`Other`](std-core-other#qualifier-other) | qualifier | [`std.core.other`](std-core-other) | A value outside the listed literals of a union: `Other Str` in `"A" \| "B" \| Other Str`. |
-| [`other`](std-core-other#fn-other) | function | [`std.core.other`](std-core-other) | Tags a value as the open arm of a literal union: a value the union does not list, such as a code a service added after this program was written. |
 | [`Outbound`](std-net#effect-outbound) | effect | [`std.net`](std-net) | The runtime's outgoing frames: the protocol of the actor that puts them on the wire. |
 | [`Outbound.send_frame`](std-net#fn-outboundsend_frame) | function | [`std.net`](std-net) |  |
 | [`outbound_bound`](std-runtime-routing#fn-outbound_bound) | function | [`std.runtime.routing`](std-runtime-routing) | Records that the current node's outbound hook is bound, so its frames can leave. |
@@ -595,6 +584,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`PropertyRun`](std-test-property#struct-propertyrun) | struct | [`std.test.property`](std-test-property) | The state of one property test's runs: the live runs, then the shrinking of the first failure, then the final replay. |
 | [`Protocol`](std-net#struct-protocol) | struct | [`std.net`](std-net) | An actor protocol as a value: its name and the hash of its shape, which two nodes compare to tell whether they speak the same version of it. |
 | [`protocol`](std-net#fn-protocol) | function | [`std.net`](std-net) | The actor protocol `E` as a value: its name, as written, and the hash of its shape. |
+| [`Pulled`](std-runtime-streams#struct-pulled) | struct | [`std.runtime.streams`](std-runtime-streams) | What a read answers: the bytes, whether the stream had ended, and the failure that stopped it. |
 | [`push`](std-heap#fn-push) | function | [`std.heap`](std-heap) | Adds an element to the heap, keeping the heap property. |
 | [`put`](std-core-map#fn-put) | function | [`std.core.map`](std-core-map) | Stores a value under a key, replacing any value already there. |
 | [`put`](std-core-sorted#fn-put) | function | [`std.core.sorted`](std-core-sorted) | Stores a value under a key, replacing any value already there. |
@@ -610,7 +600,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`RangeIter`](std-core-range#struct-rangeiter) | struct | [`std.core.range`](std-core-range) | The iterator a [`range`](std-core-range#fn-range) call answers: the bound, the step, and the value the next turn emits. |
 | [`RawFs`](std-fs-host#effect-rawfs) | effect | [`std.fs.host`](std-fs-host) | The host's filesystem in plain values: the layer under [`DefaultFs`](std-fs-host#handler-defaultfs). |
 | [`RawStreams`](std-stream-host#effect-rawstreams) | effect | [`std.stream.host`](std-stream-host) | The operations of [`Streams`](std-stream#effect-streams) in plain values, over the host's stream table: a stream is its `Long` handle, and a failure is a [`StreamError`](std-stream#type-streamerror) that may be dropped. |
-| [`Read`](std-runtime-streams#struct-read) | struct | [`std.runtime.streams`](std-runtime-streams) | What a read answers: the bytes, whether the stream had ended, and the failure that stopped it. |
+| [`Read`](std-stream#type-read) | type | [`std.stream`](std-stream) | What a read answers: `Ok` with the data, `End` when the stream has ended, or `Err` with a failure. |
 | [`read_all`](std-runtime-streams#fn-read_all) | function | [`std.runtime.streams`](std-runtime-streams) | Reads everything left in the stream: the read-ahead, then the host's bytes, 64 KiB at a time, until the end. |
 | [`read_int`](std-stream#fn-read_int) | function | [`std.stream`](std-stream) | Reads a 4-byte big-endian `Int`, as [`write_int`](std-stream#fn-write_int) wrote it: `End` when the stream had ended, an error when it ended inside the number. |
 | [`read_line`](std-runtime-streams#fn-read_line) | function | [`std.runtime.streams`](std-runtime-streams) | Reads the next line, without its terminator. |
@@ -621,7 +611,6 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`read_up_to`](std-runtime-streams#fn-read_up_to) | function | [`std.runtime.streams`](std-runtime-streams) | Reads up to `max` bytes. |
 | [`read_value`](std-stream#fn-read_value) | function | [`std.stream`](std-stream) | Reads a value [`write_value`](std-stream#fn-write_value) wrote: its length, then that many bytes, decoded as a `T`. |
 | [`receive`](std-runtime-streams#fn-receive) | function | [`std.runtime.streams`](std-runtime-streams) | Reads the next chunk of a stream without blocking the caller, and answers on a reply. |
-| [`Received`](std-stream#type-received) | type | [`std.stream`](std-stream) | What `receive` answers: a [`Packet`](std-stream#struct-packet) with the bytes and the stream back, or [`End`](std-stream#struct-end), or a failure. |
 | [`Receiving`](std-net#handler-receiving) | handler | [`std.net`](std-net) | The runtime's incoming side: an [`Inbound`](std-net#effect-inbound) actor that hands each arriving frame to the runtime, which finds the actor, reply or proxy it is for. |
 | [`record`](std-test-property#fn-record) | function | [`std.test.property`](std-test-property) | Records how the run [`next_attempt`](std-test-property#fn-next_attempt) readied went: its failure, or `None`; the draws it made; and, on the final replay, its parameters as text. |
 | [`reduce`](std-core-seq#fn-reduce) | function | [`std.core.seq`](std-core-seq) | Folds an iterator into a single value: starting from an initial value, each element is combined with the result so far. |
@@ -661,6 +650,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`Requires`](std-args#struct-requires) | struct | [`std.args`](std-args) | An option of a group given without another the group requires: `--cert` without `--key`, for a field `tls: Tls?`. |
 | [`reset_timers`](std-runtime-timers#fn-reset_timers) | function | [`std.runtime.timers`](std-runtime-timers) | Forgets every pending deadline, for a fresh virtual runtime. |
 | [`RestrictedFs`](std-fs-restricted#handler-restrictedfs) | handler | [`std.fs.restricted`](std-fs-restricted) | Confines the filesystem bound before it to the directory `root`: every path is taken relative to `root`, and one that would leave it is refused as `Err PathEscapes`. |
+| [`Result`](std-core-result#type-result) | type | [`std.core.result`](std-core-result) | The result of a function that can fail: `Ok T` on success, or `Err E` for each type `E` of the row on failure. |
 | [`retired_worker_count`](std-runtime#fn-retired_worker_count) | function | [`std.runtime`](std-runtime) | How many worker threads have returned from retired pools. |
 | [`rev_indices`](std-core-index#fn-rev_indices) | function | [`std.core.index`](std-core-index) | Every index of a list, back to front, from `size(list) - 1` down to `0`, each carrying the claim that it is in range, as for [`indices`](std-core-index#fn-indices). |
 | [`reverse`](std-core-array#fn-reverse) | function | [`std.core.array`](std-core-array) | Reverses the order of an array's elements, in place. |
@@ -773,8 +763,6 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`this_parker`](std-runtime#fn-this_parker) | function | [`std.runtime`](std-runtime) | The calling thread's parker: the one [`unpark`](std-runtime#fn-unpark) wakes this thread with. |
 | [`thread`](std-core-actor#fn-thread) | function | [`std.core.actor`](std-core-actor) | One fresh thread, as a pool for a single spawn: `spawn H() on thread()`. |
 | [`Throw`](std-throw#effect-throw) | effect | [`std.throw`](std-throw) | The effect a function declares to be allowed to throw messages of type `M`: `[Throw<Str>]`. |
-| [`Thrown`](std-throw#qualifier-thrown) | qualifier | [`std.throw`](std-throw) | The thrown arm of a `try` outcome: `try { … }` evaluates to `Ok T \| Thrown M`, where `M` is the union of the message types its body may throw. |
-| [`thrown`](std-throw#fn-thrown) | function | [`std.throw`](std-throw) | Tags a value as the thrown arm of an outcome union without throwing anything, for code that produces an outcome by hand: a stub, a test double, a value read back from storage. |
 | [`Tick`](std-time#struct-tick) | struct | [`std.time`](std-time) | A point on the **monotonic clock**, the clock intervals and deadlines are measured on. |
 | [`Ticker`](std-time#effect-ticker) | effect | [`std.time`](std-time) | The monotonic clock, as an effect: the capability to measure how long something takes. |
 | [`Timer`](std-time#effect-timer) | effect | [`std.time`](std-time) | A timer, as an actor effect: the capability to have a message sent after a delay. |
@@ -814,6 +802,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 | [`to_str`](std-core-deque#fn-to_str) | function | [`std.core.deque`](std-core-deque) | The text form of a deque, `[1, 2, 3]` front to back, as a list's: what `"${d}"` prints. |
 | [`to_str`](std-core-list#fn-to_str) | function | [`std.core.list`](std-core-list) | The text form of a list, `[1, 2, 3]`: what `"${xs}"` prints. |
 | [`to_str`](std-core-map#fn-to_str) | function | [`std.core.map`](std-core-map) | The text form of a map, `{a: 1, b: 2}` in insertion order: what `"${m}"` prints. |
+| [`to_str`](std-core-result#fn-to_str) | function | [`std.core.result`](std-core-result) | The text of a result: its success's text, or its error's, without the tag. |
 | [`to_str`](std-core-set#fn-to_str) | function | [`std.core.set`](std-core-set) | The text form of a set, `{1, 2, 3}` in insertion order: what `"${s}"` prints. |
 | [`to_str`](std-core-sorted#fn-to_str) | function | [`std.core.sorted`](std-core-sorted) | The text form of a sorted set, `{1, 2, 3}` in order: what `"${s}"` prints. |
 | [`to_str`](std-core-string#fn-to_str) | function | [`std.core.string`](std-core-string) | A string's text form: the string itself. |
@@ -849,7 +838,7 @@ Every documented name, A to Z: what it is, the module it is in, and the first se
 |---|---|---|---|
 | [`unerase`](std-runtime#fn-unerase) | function | [`std.runtime`](std-runtime) | The value `d` holds, read back as a `T`. |
 | [`Unexpected`](std-args#struct-unexpected) | struct | [`std.args`](std-args) | A word no positional argument takes: one too many, or any word for a command with no positionals. |
-| [`Union`](std-core-comptime#struct-union) | struct | [`std.core.comptime`](std-core-comptime) | A named union type (`type Source = A \| B \| None`): its declared arms, `None` included, in declaration order. |
+| [`Union`](std-core-comptime#struct-union) | struct | [`std.core.comptime`](std-core-comptime) | A union type: a named one (`type Source = A \| B`), or one written out where a function is stamped (`fn key_eq(a: Json \| Str, b: Json \| Str) -> Bool by eq@auto`). |
 | [`UnknownCommand`](std-args#struct-unknowncommand) | struct | [`std.args`](std-args) | A word where a sub-command goes that names none of them. |
 | [`UnknownOption`](std-args#struct-unknownoption) | struct | [`std.args`](std-args) | An option the command does not have: `--prot`, or `-x`. |
 | [`unpark`](std-runtime#fn-unpark) | function | [`std.runtime`](std-runtime) | Wakes the thread `p` belongs to, or, if it is not parked, makes its next park return at once. |

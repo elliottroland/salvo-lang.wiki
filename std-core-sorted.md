@@ -490,7 +490,7 @@ Values compare by their type's `==`, found at the call site.
 ### fn next
 
 ```rust
-fn next<K !canbe Mut, V>(p: Mut SortedMapEntriesIter<K, V>(?m)) [] -> Emitted MapEntry<K, V>(?m) | Finished => p: Mut
+fn next<K !canbe Mut, V>(p: Mut SortedMapEntriesIter<K, V>(?m)) [] -> MapEntry<K, V>(?m)? => p: Mut
 ```
 
 Answers the next entry and moves past it, or the end once every entry has

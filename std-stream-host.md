@@ -28,8 +28,8 @@ fn main() [use] -> None {
         println(line)                                // one, then two
     }
     let closed = close(p)
-    if closed is Err {
-        ignore(closed)
+    if closed is Err closed_err {
+        ignore(closed_err)
     }
 }
 ```
@@ -67,19 +67,19 @@ itself is [`std.runtime.streams`](std-runtime-streams), whose page has the detai
 ```rust
 effect RawStreams {
     fn raw_read_line(handle: Long) -> Str | None
-    fn raw_read_all(handle: Long) -> Ok Str | Err StreamError
-    fn raw_read_bytes(handle: Long, max: Int) -> Ok Bytes | Err StreamError
-    fn raw_read_to_bytes(handle: Long, buf: Mut Bytes, max: Int) -> Ok Int | Err StreamError
-    fn raw_read_to_str(handle: Long, buf: Mut Str) -> Ok Long | Err StreamError
+    fn raw_read_all(handle: Long) -> Result<Str, StreamError>
+    fn raw_read_bytes(handle: Long, max: Int) -> Result<Bytes, StreamError>
+    fn raw_read_to_bytes(handle: Long, buf: Mut Bytes, max: Int) -> Result<Int, StreamError>
+    fn raw_read_to_str(handle: Long, buf: Mut Str) -> Result<Long, StreamError>
     fn raw_read_line_to_str(handle: Long, buf: Mut Str) -> Bool
     fn raw_read_position(handle: Long) -> Long
-    fn raw_close_read(handle: Long) -> Ok None | Err StreamError
+    fn raw_close_read(handle: Long) -> Result<None, StreamError>
     fn raw_write(handle: Long, text: Str) -> Long
     fn raw_write_bytes(handle: Long, data: Bytes) -> Long
     fn raw_write_position(handle: Long) -> Long
-    fn raw_flush(handle: Long) -> Ok None | Err StreamError
-    fn raw_close_write(handle: Long) -> Ok None | Err StreamError
-    fn raw_receive(handle: Long, reply: Reply<Ok Bytes | End | Err StreamError>) -> None
+    fn raw_flush(handle: Long) -> Result<None, StreamError>
+    fn raw_close_write(handle: Long) -> Result<None, StreamError>
+    fn raw_receive(handle: Long, reply: Reply<Read<Bytes, StreamError>>) -> None
     fn raw_from_bytes(data: Bytes) -> Long
 }
 ```
@@ -102,19 +102,19 @@ reports why, and a failed write surfaces at `raw_flush` or
 **Members**
 
 - `fn raw_read_line(handle: Long) -> Str | None` — The next line, without its terminator; absent at the end of the stream *or* after a recorded failure.
-- `fn raw_read_all(handle: Long) -> Ok Str | Err StreamError` — Everything left in the stream.
-- `fn raw_read_bytes(handle: Long, max: Int) -> Ok Bytes | Err StreamError` — Up to `max` bytes, undecoded. May answer fewer before the end; an empty answer means the end.
-- `fn raw_read_to_bytes(handle: Long, buf: Mut Bytes, max: Int) -> Ok Int | Err StreamError => buf: Mut` — Up to `max` bytes appended to `buf`, answering how many.
-- `fn raw_read_to_str(handle: Long, buf: Mut Str) -> Ok Long | Err StreamError => buf: Mut` — Everything left, decoded strictly and appended to `buf`, answering how many bytes were consumed.
+- `fn raw_read_all(handle: Long) -> Result<Str, StreamError>` — Everything left in the stream.
+- `fn raw_read_bytes(handle: Long, max: Int) -> Result<Bytes, StreamError>` — Up to `max` bytes, undecoded. May answer fewer before the end; an empty answer means the end.
+- `fn raw_read_to_bytes(handle: Long, buf: Mut Bytes, max: Int) -> Result<Int, StreamError> => buf: Mut` — Up to `max` bytes appended to `buf`, answering how many.
+- `fn raw_read_to_str(handle: Long, buf: Mut Str) -> Result<Long, StreamError> => buf: Mut` — Everything left, decoded strictly and appended to `buf`, answering how many bytes were consumed.
 - `fn raw_read_line_to_str(handle: Long, buf: Mut Str) -> Bool => buf: Mut` — The next line, without its terminator, appended to `buf`; `false` at the end of the stream or after a recorded failure.
 - `fn raw_read_position(handle: Long) -> Long` — Bytes consumed so far, counted below the decoder.
-- `fn raw_close_read(handle: Long) -> Ok None | Err StreamError` — Releases the read handle, reporting any failure recorded on it.
+- `fn raw_close_read(handle: Long) -> Result<None, StreamError>` — Releases the read handle, reporting any failure recorded on it.
 - `fn raw_write(handle: Long, text: Str) -> Long` — Accepts text, answering how many bytes of it were written: none once a failure is recorded.
 - `fn raw_write_bytes(handle: Long, data: Bytes) -> Long` — Accepts bytes as they are, answering how many were written: none once a failure is recorded.
 - `fn raw_write_position(handle: Long) -> Long` — Bytes accepted so far.
-- `fn raw_flush(handle: Long) -> Ok None | Err StreamError` — Pushes accepted bytes on, reporting a recorded failure.
-- `fn raw_close_write(handle: Long) -> Ok None | Err StreamError` — Flushes and releases the write handle.
-- `fn raw_receive(handle: Long, reply: Reply<Ok Bytes | End | Err StreamError>) -> None => !reply` — Reads the next bytes on a thread of the host's own and answers on `reply`: the bytes (never empty), or `End`, or a failure. At `End` or a failure the host has already released the handle, so there is nothing left to close.
+- `fn raw_flush(handle: Long) -> Result<None, StreamError>` — Pushes accepted bytes on, reporting a recorded failure.
+- `fn raw_close_write(handle: Long) -> Result<None, StreamError>` — Flushes and releases the write handle.
+- `fn raw_receive(handle: Long, reply: Reply<Read<Bytes, StreamError>>) -> None => !reply` — Reads the next bytes on a thread of the host's own and answers on `reply`: the bytes (never empty), or `End`, or a failure. At `End` or a failure the host has already released the handle, so there is nothing left to close.
 - `fn raw_from_bytes(data: Bytes) -> Long => !data` — Registers a readable stream over `data` in the process's table, answering its handle.
 
 ## Handlers
@@ -161,20 +161,20 @@ fn main() [use] -> None {
     use HostRawStreams()
     use DefaultStreams()
     let s = from_bytes(to_bytes("hello"))
-    let got = waitfor r: Reply<Received> {
+    let got = waitfor r: Reply<Read<Packet, Checked<StreamError>>> {
         receive(s, r)                                // read on a host thread
     }
     when got {
-        is Ok {
-            let {bytes, stream} = got
+        is Ok got_ok {
+            let {bytes, stream} = got_ok
             println("${size(bytes)} bytes")          // 5 bytes
             let closed = close(stream)
-            if closed is Err {
-                ignore(closed)
+            if closed is Err closed_err {
+                ignore(closed_err)
             }
         }
         is End { println("empty") }
-        is Err { ignore(got) }
+        is Err got_err { ignore(got_err) }
     }
 }
 ```

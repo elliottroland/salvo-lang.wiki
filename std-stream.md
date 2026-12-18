@@ -28,19 +28,19 @@ fn main() [use] -> None {
     let body = read_all(s)                           // the rest, as text
     let closed = close(s)
     when body {
-        is Ok { println("${title}: ${body}") }
-        is Err { println(to_str(detach(body))) }
+        is Ok body_ok { println("${title}: ${body_ok}") }
+        is Err body_err { println(to_str(detach(body_err))) }
     }
-    if closed is Err {
-        println(to_str(detach(closed)))
+    if closed is Err closed_err {
+        println(to_str(detach(closed_err)))
     }
 }
 ```
 
 **A stream must be closed.** [`InStream`](#struct-instream) and [`OutStream`](#struct-outstream) are linear: a
 path on which a stream is neither closed nor handed on does not compile,
-so a stream cannot leak. `close` answers `Ok None | Err
-Checked<StreamError>`, and a `Checked` error must be looked at too:
+so a stream cannot leak. `close` answers
+`Result<None, Checked<StreamError>>`, and a `Checked` error must be looked at too:
 `detach(e)` hands back the [`StreamError`](#type-streamerror), and `ignore(e)` says it does not
 matter. An iterator over a stream ([`lines`](#fn-lines), [`chunks`](#fn-chunks)) holds the stream, so
 closing the iterator closes the stream.
@@ -94,8 +94,7 @@ Streams are not part of `std.core`: a program that uses them writes
 | struct | [`InStream`](#struct-instream) | A stream open for reading. |
 | struct | [`OutStream`](#struct-outstream) | A stream open for writing. |
 | struct | [`Packet`](#struct-packet) | One chunk a `receive` read, and the stream back. |
-| type | [`Received`](#type-received) | What `receive` answers: a [`Packet`](#struct-packet) with the bytes and the stream back, or [`End`](#struct-end), or a failure. |
-| struct | [`End`](#struct-end) | The stream has ended. |
+| type | [`Read`](#type-read) | What a read answers: `Ok` with the data, `End` when the stream has ended, or `Err` with a failure. |
 | struct | [`Lines`](#struct-lines) | An iterator over a stream's lines, as [`lines`](#fn-lines) answers. |
 | struct | [`Chunks`](#struct-chunks) | An iterator over a stream's bytes, a chunk at a time, as [`chunks`](#fn-chunks) answers. |
 | effect | [`Streams`](#effect-streams) | Every operation on a stream: reading, writing, closing, and reading without blocking. |
@@ -219,15 +218,15 @@ import std.stream
 
 // Counts a stream's bytes without blocking a worker: each chunk's
 // answer asks for the next.
-send fn count_from(total: Long, done: Reply<Long>, got: Received) [Streams] => !done, !got {
+send fn count_from(total: Long, done: Reply<Long>, got: Read<Packet, Checked<StreamError>>) [Streams] => !done, !got {
     when got {
-        is Ok {
-            let {bytes, stream} = got
+        is Ok got_ok {
+            let {bytes, stream} = got_ok
             receive(stream, replyto count_from(total + to_long(size(bytes)), done))
         }
         is End { done.send(total) }                  // closed already
-        is Err {
-            ignore(got)
+        is Err got_err {
+            ignore(got_err)
             done.send(-1L)
         }
     }
@@ -239,23 +238,31 @@ send fn count_from(total: Long, done: Reply<Long>, got: Received) [Streams] => !
 - `bytes: Bytes`
 - `stream: InStream`
 
-### type Received
+### type Read
 
 ```rust
-type Received = Ok Packet | End | Err Checked<StreamError>
+type Read<T canbe linear, E> = Ok T ?| End ?| Err (...E)
 ```
 
-What `receive` answers: a [`Packet`](#struct-packet) with the bytes and the stream back,
-or [`End`](#struct-end), or a failure. At the end or on a failure the provider has
-closed the stream already, so nothing is left to close.
-
-### struct End
+What a read answers: `Ok` with the data, `End` when the stream has ended,
+or `Err` with a failure. `End` is a tag with no payload. `End` and `Err`
+are the marked arms, so `r ?: return _` unwraps the data and hands the
+ending or the failure to the caller.
 
 ```rust
-struct End
+fn describe(r: Read<Int, Checked<StreamError>>) [] -> Str => !r {
+    return when r {
+        is Ok r_ok { "number ${r_ok}" }
+        is End { "end" }
+        is Err r_err { "failed: ${detach(r_err)}" }
+    }
+}
 ```
 
-The stream has ended. The provider closed it, so there is no token here.
+`receive` answers a `Read<Packet, Checked<StreamError>>`: a [`Packet`](#struct-packet) with
+the bytes and the stream back, `End`, or a failure. At the end or on a
+failure the provider has closed the stream already, so nothing is left to
+close.
 
 ### struct Lines
 
@@ -297,20 +304,20 @@ closes the stream.
 ```rust
 effect Streams {
     fn read_line(s: InStream) -> Str | None
-    fn read_all(s: InStream) -> Ok Str | Err Checked<StreamError>
-    fn read_bytes(s: InStream, max: Int) -> Ok Bytes | Err Checked<StreamError>
-    fn read_to(s: InStream, buf: Mut Bytes, max: Int) -> Ok Int | Err Checked<StreamError>
-    fn read_to(s: InStream, buf: Mut Str) -> Ok Long | Err Checked<StreamError>
+    fn read_all(s: InStream) -> Result<Str, Checked<StreamError>>
+    fn read_bytes(s: InStream, max: Int) -> Result<Bytes, Checked<StreamError>>
+    fn read_to(s: InStream, buf: Mut Bytes, max: Int) -> Result<Int, Checked<StreamError>>
+    fn read_to(s: InStream, buf: Mut Str) -> Result<Long, Checked<StreamError>>
     fn read_line_to(s: InStream, buf: Mut Str) -> Bool
     fn position(s: InStream) -> Long
-    fn close(s: InStream) -> Ok None | Err Checked<StreamError>
+    fn close(s: InStream) -> Result<None, Checked<StreamError>>
     fn write(s: OutStream, text: Str) -> Long
     fn write_line(s: OutStream, text: Str) -> Long
     fn write_bytes(s: OutStream, data: Bytes) -> Long
     fn position(s: OutStream) -> Long
-    fn flush(s: OutStream) -> Ok None | Err Checked<StreamError>
-    fn close(s: OutStream) -> Ok None | Err Checked<StreamError>
-    fn receive(s: InStream, reply: Reply<Received>) -> None
+    fn flush(s: OutStream) -> Result<None, Checked<StreamError>>
+    fn close(s: OutStream) -> Result<None, Checked<StreamError>>
+    fn receive(s: InStream, reply: Reply<Read<Packet, Checked<StreamError>>>) -> None
     fn from_bytes(data: Bytes) -> InStream
 }
 ```
@@ -333,7 +340,7 @@ of its own (so none can throw).
 
 ```rust
 // Writes a report, line by line; a failed write surfaces at the close.
-fn write_report(out: OutStream, items: List<Str>) [Streams] -> Ok Long | Err Checked<StreamError>
+fn write_report(out: OutStream, items: List<Str>) [Streams] -> Result<Long, Checked<StreamError>>
 => !out, items {
     let total: Long = 0
     for item in items {
@@ -343,27 +350,27 @@ fn write_report(out: OutStream, items: List<Str>) [Streams] -> Ok Long | Err Che
     if closed is Err {
         return closed
     }
-    return ok(total)
+    return Ok(total)
 }
 ```
 
 **Members**
 
 - `fn read_line(s: InStream) -> Str | None` — The next line, without its terminator (`\n` and `\r\n` both end a line, neither is returned). The last line need not end in one. `None` means the stream ended, or that a read failed, which `close` reports: a loop stops either way, and the error surfaces in one place.
-- `fn read_all(s: InStream) -> Ok Str | Err Checked<StreamError>` — Everything left in the stream, decoded strictly.
-- `fn read_bytes(s: InStream, max: Int) -> Ok Bytes | Err Checked<StreamError>` — Up to `max` bytes, exactly as they lie in the stream. Nothing is decoded, so a read may stop in the middle of a character, and data that is not text is read all the same. A read may answer fewer bytes than asked for before the end (the host answers what one read of its source gave); an empty answer means the stream has ended.
-- `fn read_to(s: InStream, buf: Mut Bytes, max: Int) -> Ok Int | Err Checked<StreamError> => buf: Mut` — Up to `max` bytes **appended to `buf`**, answering how many; 0 means the stream has ended. The fill-a-buffer read: one buffer, `clear`ed and refilled for as long as a loop runs, instead of a fresh payload per chunk. Like `read_bytes`, it may answer fewer than `max` before the end.
-- `fn read_to(s: InStream, buf: Mut Str) -> Ok Long | Err Checked<StreamError> => buf: Mut` — Everything left, decoded strictly and **appended to `buf`**, answering how many bytes were consumed.
+- `fn read_all(s: InStream) -> Result<Str, Checked<StreamError>>` — Everything left in the stream, decoded strictly.
+- `fn read_bytes(s: InStream, max: Int) -> Result<Bytes, Checked<StreamError>>` — Up to `max` bytes, exactly as they lie in the stream. Nothing is decoded, so a read may stop in the middle of a character, and data that is not text is read all the same. A read may answer fewer bytes than asked for before the end (the host answers what one read of its source gave); an empty answer means the stream has ended.
+- `fn read_to(s: InStream, buf: Mut Bytes, max: Int) -> Result<Int, Checked<StreamError>> => buf: Mut` — Up to `max` bytes **appended to `buf`**, answering how many; 0 means the stream has ended. The fill-a-buffer read: one buffer, `clear`ed and refilled for as long as a loop runs, instead of a fresh payload per chunk. Like `read_bytes`, it may answer fewer than `max` before the end.
+- `fn read_to(s: InStream, buf: Mut Str) -> Result<Long, Checked<StreamError>> => buf: Mut` — Everything left, decoded strictly and **appended to `buf`**, answering how many bytes were consumed.
 - `fn read_line_to(s: InStream, buf: Mut Str) -> Bool => buf: Mut` — The next line, without its terminator, **appended to `buf`**; `false` means the stream ended — or that a read failed, which `close` reports.
 - `fn position(s: InStream) -> Long` — Bytes read so far, counted in bytes whether they were read as text or as bytes. For a file, the offset a later `open_read_at` would use to resume here. Reading it does not move the stream.
-- `fn close(s: InStream) -> Ok None | Err Checked<StreamError> => !s` — Releases the stream, reporting a failure recorded while reading it. The token is consumed either way.
+- `fn close(s: InStream) -> Result<None, Checked<StreamError>> => !s` — Releases the stream, reporting a failure recorded while reading it. The token is consumed either way.
 - `fn write(s: OutStream, text: Str) -> Long` — Writes text as UTF-8, answering how many bytes it took. A failed write is recorded and surfaces at `flush` or `close`, so a loop of writes does not check a result per line; on the host, a write after a recorded failure writes nothing and answers 0.
 - `fn write_line(s: OutStream, text: Str) -> Long` — Writes text and a `\n`, answering how many bytes both took.
 - `fn write_bytes(s: OutStream, data: Bytes) -> Long` — Writes bytes as they are, answering how many were accepted.
 - `fn position(s: OutStream) -> Long` — Bytes accepted so far.
-- `fn flush(s: OutStream) -> Ok None | Err Checked<StreamError>` — Pushes the bytes written so far on to their destination (a buffered file's bytes to the file), reporting a recorded failure.
-- `fn close(s: OutStream) -> Ok None | Err Checked<StreamError> => !s` — Flushes and releases the stream, reporting a failure recorded while writing, flushing or closing it. The token is consumed either way.
-- `fn receive(s: InStream, reply: Reply<Received>) -> None => !s, !reply` — The next bytes, **without blocking**: hands the stream and a reply to the provider and returns at once. The answer arrives on `reply` as a later activation, never inside this call: a [`Packet`](#struct-packet) with the bytes (up to 64 KiB, never empty) and the stream back, or `End`, or a failure; both of the last two have closed the stream. The host reads on a thread of its own, started for the call, and answers from there; [`MemFs`](std-fs-mem#handler-memfs) answers straight away. In an actor test, use [`MemFs`](std-fs-mem#handler-memfs): a host thread would stop the test.
+- `fn flush(s: OutStream) -> Result<None, Checked<StreamError>>` — Pushes the bytes written so far on to their destination (a buffered file's bytes to the file), reporting a recorded failure.
+- `fn close(s: OutStream) -> Result<None, Checked<StreamError>> => !s` — Flushes and releases the stream, reporting a failure recorded while writing, flushing or closing it. The token is consumed either way.
+- `fn receive(s: InStream, reply: Reply<Read<Packet, Checked<StreamError>>>) -> None => !s, !reply` — The next bytes, **without blocking**: hands the stream and a reply to the provider and returns at once. The answer arrives on `reply` as a later activation, never inside this call: a [`Packet`](#struct-packet) with the bytes (up to 64 KiB, never empty) and the stream back, or `End`, or a failure; both of the last two have closed the stream. The host reads on a thread of its own, started for the call, and answers from there; [`MemFs`](std-fs-mem#handler-memfs) answers straight away. In an actor test, use [`MemFs`](std-fs-mem#handler-memfs): a host thread would stop the test.
 - `fn from_bytes(data: Bytes) -> InStream => !data` — A stream over bytes already in hand: a request body, a test's fixture. Minted in this `Streams`' own table, so it is read like any other stream here, and only here.
 
 ## Functions
@@ -398,20 +405,20 @@ The text of a failure, naming its stream: what `${e}` renders.
 ### fn close
 
 ```rust
-fn close(p: Packet) [Streams] -> Ok None | Err Checked<StreamError> => !p
+fn close(p: Packet) [Streams] -> Result<None, Checked<StreamError>> => !p
 ```
 
 Closes a packet's stream before its end, dropping the bytes.
 
 ```rust
-fn close(p: Lines) [Streams] -> Ok None | Err Checked<StreamError> => !p
+fn close(p: Lines) [Streams] -> Result<None, Checked<StreamError>> => !p
 ```
 
 Closes the stream a [`Lines`](#struct-lines) iterator reads, reporting a failure recorded
 while reading it.
 
 ```rust
-fn close(p: Chunks) [Streams] -> Ok None | Err Checked<StreamError> => !p
+fn close(p: Chunks) [Streams] -> Result<None, Checked<StreamError>> => !p
 ```
 
 Closes the stream a [`Chunks`](#struct-chunks) iterator reads, reporting a failure
@@ -420,7 +427,7 @@ recorded while reading it.
 ### fn pipe
 
 ```rust
-fn pipe(from: InStream, to: OutStream, done: Reply<Ok Long | Err Checked<StreamError>>) [Streams] -> None => !from, !to, !done
+fn pipe(from: InStream, to: OutStream, done: Reply<Result<Long, Checked<StreamError>>>) [Streams] -> None => !from, !to, !done
 ```
 
 Copies everything left in one stream into another **without blocking a
@@ -434,9 +441,9 @@ the copy ends, whatever happened, and the first failure is the one
 reported. The blocking form is [`copy_stream`](#fn-copy_stream).
 
 ```rust
-fn copy_into(from: InStream, to: OutStream) [Streams] -> Ok Long | Err Checked<StreamError>
+fn copy_into(from: InStream, to: OutStream) [Streams] -> Result<Long, Checked<StreamError>>
 => !from, !to {
-    return waitfor done: Reply<Ok Long | Err Checked<StreamError>> {
+    return waitfor done: Reply<Result<Long, Checked<StreamError>>> {
         pipe(from, to, done)
     }
 }
@@ -468,8 +475,8 @@ fn count_lines(s: InStream) [Streams] -> Int => !s {
         n = n + 1
     }
     let closed = close(p)
-    if closed is Err {
-        ignore(closed)
+    if closed is Err closed_err {
+        ignore(closed_err)
         return -1
     }
     return n
@@ -483,7 +490,7 @@ fn count_lines(s: InStream) [Streams] -> Int => !s {
 ### fn next
 
 ```rust
-fn next(p: Mut Lines) [Streams] -> Emitted Str | Finished => p: Mut
+fn next(p: Mut Lines) [Streams] -> Str? => p: Mut
 ```
 
 A [`Lines`](#struct-lines) iterator's step: the next line, or the end of the sequence.
@@ -492,7 +499,7 @@ Declares `[Streams]`, since reading is an effect, so a `for` loop over a
 [`Lines`](#struct-lines), or `map` or `filter` over one, performs it too.
 
 ```rust
-fn next(p: Mut Chunks) [Streams] -> Emitted Bytes | Finished => p: Mut
+fn next(p: Mut Chunks) [Streams] -> Bytes? => p: Mut
 ```
 
 A [`Chunks`](#struct-chunks) iterator's step: the next chunk, or the end of the sequence.
@@ -520,8 +527,8 @@ fn total_bytes(s: InStream) [Streams] -> Long => !s {
         total = total + to_long(size(chunk))
     }
     let closed = close(c)
-    if closed is Err {
-        ignore(closed)
+    if closed is Err closed_err {
+        ignore(closed_err)
     }
     return total
 }
@@ -535,7 +542,7 @@ fn total_bytes(s: InStream) [Streams] -> Long => !s {
 ### fn fill_from
 
 ```rust
-fn fill_from(s: InStream, buf: Mut Bytes) [Streams] -> Ok Long | Err Checked<StreamError> => buf: Mut
+fn fill_from(s: InStream, buf: Mut Bytes) [Streams] -> Result<Long, Checked<StreamError>> => buf: Mut
 ```
 
 Appends everything left in a stream to a buffer, answering how many bytes
@@ -545,20 +552,20 @@ that was.
 not closed: whoever opened it closes it.
 
 ```rust
-fn slurp(s: InStream) [Streams] -> Ok Bytes | Err Checked<StreamError> => !s {
+fn slurp(s: InStream) [Streams] -> Result<Bytes, Checked<StreamError>> => !s {
     let buf = mut_bytes()
     let filled = fill_from(s, buf)
     let closed = close(s)
     if filled is Err {
-        if closed is Err {
-            ignore(closed)
+        if closed is Err closed_err {
+            ignore(closed_err)
         }
         return filled
     }
     if closed is Err {
         return closed
     }
-    return ok(copy(buf))
+    return Ok(copy(buf))
 }
 ```
 
@@ -570,7 +577,7 @@ fn slurp(s: InStream) [Streams] -> Ok Bytes | Err Checked<StreamError> => !s {
 ### fn copy_stream
 
 ```rust
-fn copy_stream(s: InStream, w: OutStream) [Streams] -> Ok Long | Err Checked<StreamError>
+fn copy_stream(s: InStream, w: OutStream) [Streams] -> Result<Long, Checked<StreamError>>
 ```
 
 Copies everything left in one stream into another, answering how many
@@ -628,7 +635,7 @@ struct Point : Hashed<self> by auto {
 }
 
 // A count, then the points.
-fn save_points(out: OutStream, points: List<Point>) [Streams] -> Ok None | Err Checked<StreamError>
+fn save_points(out: OutStream, points: List<Point>) [Streams] -> Result<None, Checked<StreamError>>
 => !out, points {
     let _n = write_int(out, size(points))
     for p in points {
@@ -647,7 +654,7 @@ fn save_points(out: OutStream, points: List<Point>) [Streams] -> Ok None | Err C
 ### fn read_int
 
 ```rust
-fn read_int(s: InStream) [Streams] -> Ok Int | End | Err Checked<StreamError>
+fn read_int(s: InStream) [Streams] -> Read<Int, Checked<StreamError>>
 ```
 
 Reads a 4-byte big-endian `Int`, as [`write_int`](#fn-write_int) wrote it: `End` when the
@@ -656,7 +663,7 @@ stream had ended, an error when it ended inside the number.
 ### fn read_long
 
 ```rust
-fn read_long(s: InStream) [Streams] -> Ok Long | End | Err Checked<StreamError>
+fn read_long(s: InStream) [Streams] -> Read<Long, Checked<StreamError>>
 ```
 
 Reads an 8-byte big-endian `Long`, as [`write_long`](#fn-write_long) wrote it: `End` when
@@ -665,7 +672,7 @@ the stream had ended, an error when it ended inside the number.
 ### fn read_value
 
 ```rust
-fn read_value<T>(s: InStream, decode: (Bytes) -> T?) [Streams] -> Ok T | End | Err Checked<StreamError>
+fn read_value<T>(s: InStream, decode: (Bytes) -> T?) [Streams] -> Read<T, Checked<StreamError>>
 ```
 
 Reads a value [`write_value`](#fn-write_value) wrote: its length, then that many bytes,
@@ -690,23 +697,23 @@ struct Point : Hashed<self> by auto {
 fn load_points(s: InStream) [Streams] -> Mut List<Point> => !s {
     let out = Mut List<Point>()
     let n = read_int(s)
-    if n is Ok {
+    if n is Ok n_ok {
         let i = 0
-        while i < n {
+        while i < n_ok {
             let p = read_value<Point>(s)
             when p {
-                is Ok { add(out, p) }
+                is Ok p_ok { add(out, p_ok) }
                 is End {}
-                is Err { ignore(p) }
+                is Err p_err { ignore(p_err) }
             }
             i = i + 1
         }
-    } elif n is Err {
-        ignore(n)
+    } elif n is Err n_err {
+        ignore(n_err)
     }
     let closed = close(s)
-    if closed is Err {
-        ignore(closed)
+    if closed is Err closed_err {
+        ignore(closed_err)
     }
     return out
 }

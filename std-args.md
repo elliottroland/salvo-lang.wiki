@@ -131,7 +131,7 @@ For more information, try '--help'.
 
 [`parse_args`](#fn-parse_args) is the same parse without the exit, for a test or for a
 program that reports errors itself: it answers `Ok` with the struct, or
-`Errs` with every [`ArgError`](#type-argerror), a request for help as a [`HelpRequested`](#struct-helprequested).
+`Err` with every [`ArgError`](#type-argerror), a request for help as a [`HelpRequested`](#struct-helprequested).
 [`message`](#fn-message) is an error as one line, as above.
 
 **Groups, sub-commands and validation.** A struct-typed field is a group
@@ -215,11 +215,11 @@ for it. [`message`](#fn-message) turns an error into the line a user reads.
 
 ```rust
 let e: ArgError = Invalid { what: "--port", value: "x", reason: "expected an integer" }
-if e is HelpRequested {
-    print(e.text)
+if e is HelpRequested e_helprequested {
+    print(e_helprequested.text)
 } else {
     // error: invalid value 'x' for '--port': expected an integer
-    println("error: ${message(e)}")
+    println("error: ${message(e ::)}")
 }
 ```
 
@@ -389,12 +389,12 @@ struct Copy : FromArgs<self> by args {
 
 fn show_help() [Console] -> None {
     // `<to>` is missing, but help was asked for, so help is the answer.
-    let r: Ok Copy | Errs NonEmpty List<ArgError> = parse_args(List("a", "--help"))
-    if r is Errs {
-        for e in r {
+    let r: Result<Copy, NonEmpty List<ArgError>> = parse_args(List("a", "--help"))
+    if r is Err r_err {
+        for e in r_err {
             let one = copy(e)
-            if one is HelpRequested {
-                print(one.text)                      // Copy a file. ...
+            if one is HelpRequested one_helprequested {
+                print(one_helprequested.text)                      // Copy a file. ...
             }
         }
     }
@@ -694,11 +694,13 @@ by [`Named`](#qualifier-named). Help lists the commands with their structs' doc 
 (`Usage: git clone …`). Sub-commands nest.
 
 ```rust
+type Command = Clone | Init
+
 // Manage a repository.
 struct Git : FromArgs<self> by args {
     // Print more.
     Short('v') verbose: Bool
-    Subcommand command: Clone | Init
+    Subcommand command: Command
 }
 
 // Copy a repository.
@@ -718,8 +720,8 @@ struct Init : FromArgs<self> by args {
 fn run(git: Git) [Console] -> None => git {
     let c = git.command
     when c {
-        is Clone { println("clone ${c.url}, depth ${c.depth ?: 0}") }
-        is Init { println("init ${c.dir ?: "."}") }
+        is Clone c_clone { println("clone ${c_clone.url}, depth ${c_clone.depth ?: 0}") }
+        is Init c_init { println("init ${c_init.dir ?: "."}") }
     }
 }
 ```
@@ -760,7 +762,7 @@ Help for `Remove` reads `Usage: rm <path>`.
 ```rust
 fns FromArgs<T> {
     fn arg_spec() -> Spec<T>
-    fn from_found(found: Found) -> Ok T | Errs NonEmpty List<ArgError>
+    fn from_found(found: Found) -> Result<T, NonEmpty List<ArgError>>
 }
 ```
 
@@ -800,13 +802,15 @@ struct FromFile : FromArgs<self> by args {
 // Read standard input.
 struct FromStdin : FromArgs<self> by args {}
 
+type Source = FromUrl | FromFile | FromStdin
+
 // Fetch a document.
 struct Fetch : FromArgs<self> by args {
     net: Net
     // TLS (give both or neither).
     tls: Tls?
     // Where to read.
-    source: FromUrl | FromFile | FromStdin
+    source: Source
 }
 ```
 
@@ -814,7 +818,7 @@ struct Fetch : FromArgs<self> by args {
   options. A name both structs use stops the parser as it starts.
 - `tls: Tls?` is **all or none**: `None` when neither `--cert` nor `--key`
   is given, and `--cert` alone is the error `'--cert' requires '--key'`.
-- `source: FromUrl | FromFile | FromStdin` is **exactly one** arm, chosen
+- `source: Source` is **exactly one** arm, chosen
   by whose options appear: `--url u --file f` is the error `'--file'
   cannot be used with '--url'`. An arm with no fields is a switch named
   after it, `--from-stdin`. With no `None` in the union an arm is
@@ -836,8 +840,8 @@ An error as one line, in the user's terms, without the `error: `
 prefix [`args_or_exit`](#fn-args_or_exit) puts in front of it.
 
 ```rust
-println(message(Missing { what: "--host" }))         // '--host' is required
-println(message(UnknownOption { option: "-x" }))     // unknown option '-x'
+println(message(Missing { what: "--host" } ::))         // '--host' is required
+println(message(UnknownOption { option: "-x" } ::))     // unknown option '-x'
 ```
 
 A [`HelpRequested`](#struct-helprequested) reads `help was requested`; print its text instead.
@@ -922,7 +926,7 @@ Options:
 ### fn parse_args
 
 ```rust
-fn parse_args<T>(args: List<Str>) [] -> Ok T | Errs NonEmpty List<ArgError>
+fn parse_args<T>(args: List<Str>) [] -> Result<T, NonEmpty List<ArgError>>
 ```
 
 Parses a command line into a `T`, a struct that derives `FromArgs`, and
@@ -931,7 +935,7 @@ answers it or every error in the line. It never prints and never exits
 
 `T` is the type the call is expected to answer, so the result is bound
 with its type written out. When `--help` or `-h` was given the answer is
-an `Errs` holding one [`HelpRequested`](#struct-helprequested), whatever else is wrong. Otherwise
+an `Err` holding one [`HelpRequested`](#struct-helprequested), whatever else is wrong. Otherwise
 the errors the scan sees come first (unknown, repeated and missing
 options and positionals), then values that do not parse as their field's
 type or fail its qualifiers.
@@ -946,11 +950,11 @@ struct Copy : FromArgs<self> by args {
 }
 
 fn try_it() [Console] -> None {
-    let r: Ok Copy | Errs NonEmpty List<ArgError> = parse_args(List("-f", "a.txt", "b.txt"))
+    let r: Result<Copy, NonEmpty List<ArgError>> = parse_args(List("-f", "a.txt", "b.txt"))
     when r {
-        is Ok { println("${r.from} -> ${r.to}, force ${r.force}") }   // a.txt -> b.txt, force true
-        is Errs {
-            for e in r {
+        is Ok r_ok { println("${r_ok.from} -> ${r_ok.to}, force ${r_ok.force}") }   // a.txt -> b.txt, force true
+        is Err r_err {
+            for e in r_err {
                 println("error: ${message(copy(e))}")
             }
         }
@@ -965,7 +969,7 @@ fn try_it() [Console] -> None {
 ### fn parse_named
 
 ```rust
-fn parse_named<T>(args: List<Str>, prefix: Str?) [] -> Ok T | Errs NonEmpty List<ArgError> => !prefix
+fn parse_named<T>(args: List<Str>, prefix: Str?) [] -> Result<T, NonEmpty List<ArgError>> => !prefix
 ```
 
 [`parse_args`](#fn-parse_args) for a command whose usage and help name it after a prefix:
@@ -981,12 +985,12 @@ struct Clone : FromArgs<self> by args {
 }
 
 fn clone_help() [Console] -> None {
-    let r: Ok Clone | Errs NonEmpty List<ArgError> = parse_named(List("--help"), "git")
-    if r is Errs {
-        for e in r {
+    let r: Result<Clone, NonEmpty List<ArgError>> = parse_named(List("--help"), "git")
+    if r is Err r_err {
+        for e in r_err {
             let one = copy(e)
-            if one is HelpRequested {
-                print(one.text)                      // ... Usage: git clone <url> ...
+            if one is HelpRequested one_helprequested {
+                print(one_helprequested.text)                      // ... Usage: git clone <url> ...
             }
         }
     }
@@ -1051,7 +1055,7 @@ For more information, try '--help'.
 ### fn parse_valid
 
 ```rust
-fn parse_valid<T, V>(args: List<Str>, validate: (T) [Throw<ArgError>] -> V) [] -> Ok V | Errs NonEmpty List<ArgError> =>[validate] !o
+fn parse_valid<T, V>(args: List<Str>, validate: (T) [Throw<ArgError>] -> V) [] -> Result<V, NonEmpty List<ArgError>> =>[validate] !o
 ```
 
 Parses a command line into a `T` and checks it with a `validate`
@@ -1091,11 +1095,11 @@ fn width(r: Valid Range) [] -> Int => r {
 }
 
 fn show(line: List<Str>) [Console] -> None => line {
-    let r: Ok Valid Range | Errs NonEmpty List<ArgError> = parse_valid(line)
+    let r: Result<Valid Range, NonEmpty List<ArgError>> = parse_valid(line)
     when r {
-        is Ok { println("width ${width(r)}") }        // width 7, for --min 3
-        is Errs {
-            for e in r {
+        is Ok r_ok { println("width ${width(r_ok)}") }        // width 7, for --min 3
+        is Err r_err {
+            for e in r_err {
                 // invalid value '30' for '--min': must not exceed --max, for --min 30
                 println("error: ${message(copy(e))}")
             }
@@ -1170,7 +1174,7 @@ group's options, and a `Subcommand` field the commands of its union.
 ### fn from_found
 
 ```rust
-comptime fn from_found<T is Struct>(found: Found) [] -> Ok T | Errs NonEmpty List<ArgError>
+comptime fn from_found<T is Struct>(found: Found) [] -> Result<T is Struct, NonEmpty List<ArgError>>
 ```
 
 A struct `T` from what a scan of its command line found: what `:

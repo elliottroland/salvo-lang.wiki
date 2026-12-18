@@ -339,7 +339,7 @@ for x in iter(seen) {
 ### fn next
 
 ```rust
-fn next<T>(p: Mut SetIter<T>) [] -> Emitted T | Finished => p: Mut
+fn next<T>(p: Mut SetIter<T>) [] -> T? => p: Mut
 ```
 
 Answers the element at the iterator's position and moves past it, or the

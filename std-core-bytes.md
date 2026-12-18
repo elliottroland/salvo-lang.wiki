@@ -302,7 +302,7 @@ A fresh iterator over the bytes of `data`, in order. This is what lets a
 ### fn next
 
 ```rust
-fn next(p: Mut BytesIter(?d)) [] -> Emitted Byte | Finished => p: Mut
+fn next(p: Mut BytesIter(?d)) [] -> Byte? => p: Mut
 ```
 
 Answers the byte at the iterator's position and moves past it, or answers

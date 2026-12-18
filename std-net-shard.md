@@ -22,7 +22,7 @@ actor effect Inventory {
 fn key(m: message[Inventory]) [] -> Long? => m by shard
 
 fn same_shard() [] -> Bool {
-    let a = key(Inventory.Restock { qty: 1 })     // None: no key
+    let a = key(Inventory.Restock { qty: 1 } ::)     // None: no key
     return a is None
 }
 ```

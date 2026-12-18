@@ -22,14 +22,14 @@ fn main() [use] -> None {
     use StdConsole()
     use MemFs()
     let wrote = write_str(path("logs/today.txt"), "started\n")
-    if wrote is Err {
-        ignore(wrote)
+    if wrote is Err wrote_err {
+        ignore(wrote_err)
     }
     println("${exists(path("logs"))}")                 // true: a file is in it
     let names = list_dir(path("logs"))
     when names {
-        is Ok { println("${names}") }                  // [today.txt]
-        is Err { ignore(names) }
+        is Ok names_ok { println("${names_ok}") }                  // [today.txt]
+        is Err names_err { ignore(names_err) }
     }
 }
 ```
@@ -87,15 +87,15 @@ import std.fs.mem
 fn roundtrip() [use] -> Bool {
     use MemFs()
     let wrote = write_str(path("a.txt"), "héllo")
-    if wrote is Err {
-        ignore(wrote)
+    if wrote is Err wrote_err {
+        ignore(wrote_err)
         return false
     }
     let back = read_to_str(path("a.txt"))
     when back {
-        is Ok { return back == "héllo" }
-        is Err {
-            ignore(back)
+        is Ok back_ok { return back_ok == "héllo" }
+        is Err back_err {
+            ignore(back_err)
             return false
         }
     }

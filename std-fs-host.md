@@ -50,16 +50,16 @@ that opened it, and using it with another stops the program.
 
 ```rust
 effect RawFs {
-    fn raw_open_read(path: Str) -> Ok Long | Err FsError
-    fn raw_open_read_at(path: Str, offset: Long) -> Ok Long | Err FsError
-    fn raw_open_write(path: Str) -> Ok Long | Err FsError
-    fn raw_open_append(path: Str) -> Ok Long | Err FsError
+    fn raw_open_read(path: Str) -> Result<Long, FsError>
+    fn raw_open_read_at(path: Str, offset: Long) -> Result<Long, FsError>
+    fn raw_open_write(path: Str) -> Result<Long, FsError>
+    fn raw_open_append(path: Str) -> Result<Long, FsError>
     fn raw_exists(path: Str) -> Bool
-    fn raw_metadata(path: Str) -> Ok FileInfo | Err FsError
-    fn raw_list_dir(path: Str) -> Ok List<Str> | Err FsError
-    fn raw_create_dirs(path: Str) -> Ok None | Err FsError
-    fn raw_delete(path: Str) -> Ok None | Err FsError
-    fn raw_rename_path(from: Str, to: Str) -> Ok None | Err FsError
+    fn raw_metadata(path: Str) -> Result<FileInfo, FsError>
+    fn raw_list_dir(path: Str) -> Result<List<Str>, FsError>
+    fn raw_create_dirs(path: Str) -> Result<None, FsError>
+    fn raw_delete(path: Str) -> Result<None, FsError>
+    fn raw_rename_path(from: Str, to: Str) -> Result<None, FsError>
 }
 ```
 
@@ -77,16 +77,16 @@ table.
 
 **Members**
 
-- `fn raw_open_read(path: Str) -> Ok Long | Err FsError` — Opens a file for reading, from the beginning.
-- `fn raw_open_read_at(path: Str, offset: Long) -> Ok Long | Err FsError` — Opens a file for reading, positioned at a byte offset.
-- `fn raw_open_write(path: Str) -> Ok Long | Err FsError` — Opens a file for writing, creating it or truncating what is there.
-- `fn raw_open_append(path: Str) -> Ok Long | Err FsError` — Opens a file for writing at its end, creating it if absent.
+- `fn raw_open_read(path: Str) -> Result<Long, FsError>` — Opens a file for reading, from the beginning.
+- `fn raw_open_read_at(path: Str, offset: Long) -> Result<Long, FsError>` — Opens a file for reading, positioned at a byte offset.
+- `fn raw_open_write(path: Str) -> Result<Long, FsError>` — Opens a file for writing, creating it or truncating what is there.
+- `fn raw_open_append(path: Str) -> Result<Long, FsError>` — Opens a file for writing at its end, creating it if absent.
 - `fn raw_exists(path: Str) -> Bool` — Whether anything exists at the path.
-- `fn raw_metadata(path: Str) -> Ok FileInfo | Err FsError` — The path's metadata.
-- `fn raw_list_dir(path: Str) -> Ok List<Str> | Err FsError` — The entry names directly inside a directory, eagerly.
-- `fn raw_create_dirs(path: Str) -> Ok None | Err FsError` — Creates the directory and every missing parent of it.
-- `fn raw_delete(path: Str) -> Ok None | Err FsError` — Deletes a file, or an empty directory.
-- `fn raw_rename_path(from: Str, to: Str) -> Ok None | Err FsError` — Renames a path, replacing the destination if it exists.
+- `fn raw_metadata(path: Str) -> Result<FileInfo, FsError>` — The path's metadata.
+- `fn raw_list_dir(path: Str) -> Result<List<Str>, FsError>` — The entry names directly inside a directory, eagerly.
+- `fn raw_create_dirs(path: Str) -> Result<None, FsError>` — Creates the directory and every missing parent of it.
+- `fn raw_delete(path: Str) -> Result<None, FsError>` — Deletes a file, or an empty directory.
+- `fn raw_rename_path(from: Str, to: Str) -> Result<None, FsError>` — Renames a path, replacing the destination if it exists.
 
 ## Handlers
 

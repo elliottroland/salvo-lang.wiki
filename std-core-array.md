@@ -209,7 +209,7 @@ let big = count(filtering(iter(xs), (x) -> x > 2))   // 2
 ### fn next
 
 ```rust
-fn next<T>(p: Mut ArrayIter<T>(?l)) [] -> Emitted (T in ?l) | Finished => p: Mut
+fn next<T>(p: Mut ArrayIter<T>(?l)) [] -> (T in ?l)? => p: Mut
 ```
 
 Advances the iterator: the element at its position, or the end of the

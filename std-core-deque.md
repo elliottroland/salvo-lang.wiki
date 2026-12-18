@@ -415,14 +415,14 @@ A `for` loop over a deque needs no `iter`; it is what the functions of
 ### fn next
 
 ```rust
-fn next<T>(p: Mut DequeIter<T>(?l)) [] -> Emitted (T in ?l) | Finished => p: Mut
+fn next<T>(p: Mut DequeIter<T>(?l)) [] -> (T in ?l)? => p: Mut
 ```
 
 Answers the element at the iterator's position and moves past it, or the
 end once every element has been emitted.
 
 ```rust
-fn next<T>(p: Mut DequeReversedIter<T>(?l)) [] -> Emitted (T in ?l) | Finished => p: Mut
+fn next<T>(p: Mut DequeReversedIter<T>(?l)) [] -> (T in ?l)? => p: Mut
 ```
 
 Answers the element at the walk's position and moves one back, or the

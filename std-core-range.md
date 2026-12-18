@@ -158,7 +158,7 @@ for i in range(-3) {
 ### fn next
 
 ```rust
-fn next(p: Mut RangeIter) [] -> Emitted Int | Finished => p: Mut
+fn next(p: Mut RangeIter) [] -> Int? => p: Mut
 ```
 
 Advances a range: its current value, or the end once it has reached or

@@ -125,7 +125,7 @@ for i in indices(xs) {
 ### fn next
 
 ```rust
-fn next<T>(p: Mut IndicesIter<T>(?l)) [] -> Emitted (Idx(p.list) Int) | Finished => p: Mut
+fn next<T>(p: Mut IndicesIter<T>(?l)) [] -> (Idx(p.list) Int)? => p: Mut
 ```
 
 Advances: the next index, proven in range, or the end.

@@ -108,7 +108,7 @@ scalar or a value of its own leaves `u` as `None`.
 **Fields**
 
 - `src: It(i)`
-- `step: (Mut It(i)) [E] -> Emitted (T in e) | Finished`
+- `step: (Mut It(i)) [E] -> (T in e)?`
 - `f: (T in e) [E] -> U in u`
 
 ### struct Filtering
@@ -123,7 +123,7 @@ predicate accepts.
 **Fields**
 
 - `src: It(i)`
-- `step: (Mut It(i)) [E] -> Emitted (T in e) | Finished`
+- `step: (Mut It(i)) [E] -> (T in e)?`
 - `keep: (T in e) [E] -> Bool`
 
 ### struct Taking
@@ -137,7 +137,7 @@ The iterator [`taking`](#fn-taking) answers: the first few elements of its sourc
 **Fields**
 
 - `src: It(i)`
-- `step: (Mut It(i)) [E] -> Emitted (T in e) | Finished`
+- `step: (Mut It(i)) [E] -> (T in e)?`
 - `left: Int`
 
 ### struct TakingWhile
@@ -152,7 +152,7 @@ long as a predicate accepts them.
 **Fields**
 
 - `src: It(i)`
-- `step: (Mut It(i)) [E] -> Emitted (T in e) | Finished`
+- `step: (Mut It(i)) [E] -> (T in e)?`
 - `keep: (T in e) [E] -> Bool`
 - `done: Bool`
 
@@ -168,7 +168,7 @@ first few.
 **Fields**
 
 - `src: It(i)`
-- `step: (Mut It(i)) [E] -> Emitted (T in e) | Finished`
+- `step: (Mut It(i)) [E] -> (T in e)?`
 - `left: Int`
 
 ### struct SkippingWhile
@@ -183,7 +183,7 @@ the first one a predicate refuses.
 **Fields**
 
 - `src: It(i)`
-- `step: (Mut It(i)) [E] -> Emitted (T in e) | Finished`
+- `step: (Mut It(i)) [E] -> (T in e)?`
 - `skip: (T in e) [E] -> Bool`
 - `started: Bool`
 
@@ -387,41 +387,41 @@ dropping it would leave its obligation undischarged.
 ### fn next
 
 ```rust
-fn next<It canbe linear, T, U, [E]>(m: Mut Mapping<It, T, U, [E]>(?i, ?e, ?u)) [E] -> Emitted (U in ?u) | Finished => m: Mut
+fn next<It canbe linear, T, U, [E]>(m: Mut Mapping<It, T, U, [E]>(?i, ?e, ?u)) [E] -> (U in ?u)? => m: Mut
 ```
 
 Pulls the next element from the source and answers it mapped.
 
 ```rust
-fn next<It canbe linear, T, [E]>(t: Mut Filtering<It, T, [E]>(?i, ?e)) [E] -> Emitted (T in ?e) | Finished => t: Mut
+fn next<It canbe linear, T, [E]>(t: Mut Filtering<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
 ```
 
 Pulls elements from the source until the predicate accepts one, and
 answers it.
 
 ```rust
-fn next<It canbe linear, T, [E]>(t: Mut Taking<It, T, [E]>(?i, ?e)) [E] -> Emitted (T in ?e) | Finished => t: Mut
+fn next<It canbe linear, T, [E]>(t: Mut Taking<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
 ```
 
 Answers the source's next element, or the end once enough have been
 taken. The source is not touched after that.
 
 ```rust
-fn next<It canbe linear, T, [E]>(t: Mut TakingWhile<It, T, [E]>(?i, ?e)) [E] -> Emitted (T in ?e) | Finished => t: Mut
+fn next<It canbe linear, T, [E]>(t: Mut TakingWhile<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
 ```
 
 Answers the source's next element if the predicate accepts it, and the
 end from the first one it refuses.
 
 ```rust
-fn next<It canbe linear, T, [E]>(t: Mut Skipping<It, T, [E]>(?i, ?e)) [E] -> Emitted (T in ?e) | Finished => t: Mut
+fn next<It canbe linear, T, [E]>(t: Mut Skipping<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
 ```
 
 Discards the elements still to be skipped, if any, and answers the
 source's next element.
 
 ```rust
-fn next<It canbe linear, T, [E]>(t: Mut SkippingWhile<It, T, [E]>(?i, ?e)) [E] -> Emitted (T in ?e) | Finished => t: Mut
+fn next<It canbe linear, T, [E]>(t: Mut SkippingWhile<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
 ```
 
 On the first call, discards elements until the predicate refuses one

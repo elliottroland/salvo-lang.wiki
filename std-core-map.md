@@ -527,21 +527,21 @@ for name in stock.keys() {
 ### fn next
 
 ```rust
-fn next<K>(p: Mut MapKeyIter<K>) [] -> Emitted K | Finished => p: Mut
+fn next<K>(p: Mut MapKeyIter<K>) [] -> K? => p: Mut
 ```
 
 Answers the key at the iterator's position and moves past it, or the end
 once every key has been emitted.
 
 ```rust
-fn next<K !canbe Mut, V>(p: Mut MapEntriesIter<K, V>(?l)) [] -> Emitted MapEntry<K, V>(?l) | Finished => p: Mut
+fn next<K !canbe Mut, V>(p: Mut MapEntriesIter<K, V>(?l)) [] -> MapEntry<K, V>(?l)? => p: Mut
 ```
 
 Answers the next entry and moves past it, or the end once every entry has
 been emitted.
 
 ```rust
-fn next<K !canbe Mut, V>(p: Mut MapValuesIter<K, V>(?l)) [] -> Emitted (V in ?l) | Finished => p: Mut
+fn next<K !canbe Mut, V>(p: Mut MapValuesIter<K, V>(?l)) [] -> (V in ?l)? => p: Mut
 ```
 
 Answers the next value and moves past it, or the end once every value has

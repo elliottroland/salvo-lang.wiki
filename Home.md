@@ -37,8 +37,8 @@ type Shape = Circle | Rect
 
 fn area(s: Shape) -> Double {
     when s {
-        is Circle { return 3.14159 * s.radius * s.radius }
-        is Rect { return s.w * s.h }
+        is Circle c { return 3.14159 * c.radius * c.radius }
+        is Rect r { return r.w * r.h }
     }
 }
 
@@ -71,7 +71,8 @@ fn main() [use] {
 `salvo run --backend rust` and `salvo run --backend kotlin` print the same
 line. Calling `share(total, size(shapes))` without the test is a compile
 error: nothing has shown that the size is positive. The pages below explain
-each piece: [Data and Types](Data-and-Types) for structs and unions,
+each piece: [Data and Types](Data-and-Types) for structs,
+[Unions](Unions) for `Shape` and `when`,
 [Qualifiers](Qualifiers) for `Positive`, [Effects and
 Handlers](Effects-and-Handlers) for `use`, and
 [Collections](Collections) and [Iteration](Iteration) for `List` and
@@ -150,11 +151,12 @@ Start at the top; each page stands on its own, so jumping in is fine too.
 | Page | What it covers |
 |---|---|
 | [Data and Types](Data-and-Types) | primitives, strings, tuples, unions, structs, and optional values without `null` |
+| [Unions](Unions) | testing arms, narrowing to an arm, binders, named unions, calls over a union's arms, carving a union with `over`, comparing unions, operators on unions, tags, rows and free unions, unions of literals, claims on a union's arms |
 | [Collections](Collections) | `List`, `Set`, `Map` and their sorted kin, deques, buffers, arrays, `Any` and `Never` |
 | [Qualifiers](Qualifiers) | claims in a type: `Mut`, predicates, constructive qualifiers, state versus provenance, refinements |
 | [Dependent Qualifiers](Dependent-Qualifiers) | claims about one value's relation to another (`Idx`, `KeyOf`, `Disjoint`), and the total operations that consume them |
 | [Generics and Aliases](Generics-and-Aliases) | generic types and type aliases |
-| [Control Flow](Control-Flow) | `if`, `when`, `while`, `for`, dropping a qualifier with `x: -Q`, and finding out a type with `type?` and `type!` |
+| [Control Flow](Control-Flow) | `if`, `when`, `while`, `for`, dropping a qualifier with `x :: -Q`, and finding out a type with `type?` and `type!` |
 
 ### Functions and behaviour
 
@@ -173,7 +175,7 @@ Start at the top; each page stands on its own, so jumping in is fine too.
 | Page | What it covers |
 |---|---|
 | [Deductions and Ownership](Deductions-and-Ownership) | the deduction clause, moves, shared fate and `copy` |
-| [Projections](Projections) | views of a place (`proj`): reading and writing through them, locators, roots, proving two apart (`Disjoint`), slices, views held in lists and structs |
+| [Projections](Projections) | views of a place (`proj`): reading and writing through them, the binders of `is` and `when`, locators, roots, proving two apart (`Disjoint`), slices, views held in lists and structs |
 | [Linear Types](Linear-Types) | values that must be used |
 | [Throwing](Throwing) | leaving early with a message, and `try` |
 | [Effects and Handlers](Effects-and-Handlers) | capabilities, `use`, dependencies, interception, monitors, mixed handlers |
@@ -211,7 +213,7 @@ Every module, and an [index](Index) of every documented name.
 | [`std.codec`](std-codec) | Salvo's canonical encoding of values as bytes: what actors send across the network (`std.net`), what a stream's `write_value` and `read_value` write and read (`std.stream`), and what a program may use to store or send values of its own. |
 | [`std.core.actor`](std-core-actor) | Actors: state that runs by itself, one message at a time, on a pool of threads. |
 | [`std.core.array`](std-core-array) | Arrays: fixed-size sequences, written `Array<T>`, and slices of them. |
-| [`std.core.auto`](std-core-auto) | The structural `cmp`, `eq`, `hash` and `to_str` that `by auto` writes for a struct or a named union: compare, digest or print a value by its fields, in declaration order. |
+| [`std.core.auto`](std-core-auto) | The structural `cmp`, `eq`, `hash` and `to_str` that `by auto` writes for a struct or a union: compare, digest or print a value by its fields, in declaration order, or by the arm it holds. |
 | [`std.core.basic`](std-core-basic) | The basic types (`Int`, `Long`, `Double`, `Float`, `Byte`, `Char` and `Bool`) and what can be done with them: arithmetic and comparison, which the operators call, the explicit conversions between them, the bitwise operations, and their text. |
 | [`std.core.buffer`](std-core-buffer) | Fixed-length arrays of numbers: an `IntBuffer` holds `Int`s and a `LongBuffer` holds `Long`s. |
 | [`std.core.bytes`](std-core-bytes) | Raw binary data: the `Bytes` buffer, which every byte-shaped API in std takes and answers (file and stream reads, network payloads, encodings). |
@@ -225,14 +227,15 @@ Every module, and an [index](Index) of every documented name.
 | [`std.core.list`](std-core-list) | The list: an ordered sequence of elements, read by index and grown at the end. |
 | [`std.core.map`](std-core-map) | Maps from keys to values, which remember the order their keys were first added: iterating, printing and comparing a map visit its entries in that order, the same on every backend. |
 | [`std.core.nonempty`](std-core-nonempty) | Values known to hold at least one element. |
-| [`std.core.other`](std-core-other) | The open arm of a union of literals. |
+| [`std.core.option`](std-core-option) | A value that may be missing. |
 | [`std.core.range`](std-core-range) | Ranges of integers to loop over, and the claim that an integer lies within constant bounds. |
 | [`std.core.ref`](std-core-ref) | The proof that two writable projections do not overlap. |
-| [`std.core.result`](std-core-result) | The tags for the result of a function that can fail: `Ok` marks the success arm of a union and `Err` the failure arm. |
+| [`std.core.result`](std-core-result) | The result of a function that can fail: `Result`, whose `Ok` arm holds the success and whose `Err` arm the failure. |
 | [`std.core.seq`](std-core-seq) | Functions that walk an iterator: transform its elements, keep some of them, fold them into one value, or wrap the iterator in another that does so as it is driven. |
 | [`std.core.set`](std-core-set) | Sets: collections that hold each element at most once and remember the order elements were first added. |
 | [`std.core.sorted`](std-core-sorted) | Sorted collections: a `SortedSet<T>` and a `SortedMap<K, V>`, kept in the order of their keys rather than the order they were added. |
 | [`std.core.string`](std-core-string) | Text: the `Str` type and everything a program does with one. |
+| [`std.core.union`](std-core-union) | The equality and hash of an optional value, `T?`: what `a == b` calls when an operand can be `None`, and what keys a `Set<Int?>` or a `Map<Str?, V>`. |
 | [`std.env`](std-env) | The process's environment variables, as an effect. |
 | [`std.fs`](std-fs) | Files and directories: the `Fs` effect, which a program declares to use the filesystem, its errors, and the one-call reads and writes built on it. |
 | [`std.fs.host`](std-fs-host) | The filesystem of the machine the program runs on: `DefaultFs`, the handler a program binds to give `Fs` the real disk, and the host layer under it. |

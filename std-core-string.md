@@ -312,7 +312,7 @@ let upper = count(filtering(iter("Hello World"), (c: Char) -> c >= 'A' && c <= '
 ### fn next
 
 ```rust
-fn next(p: Mut StrIter(?s)) [] -> Emitted Char | Finished => p: Mut
+fn next(p: Mut StrIter(?s)) [] -> Char? => p: Mut
 ```
 
 Answers the character at the iterator's position and moves past it, or
@@ -720,11 +720,11 @@ after it, or `None` when `sep` does not occur.
 
 ```rust
 let kv = split_once("a=b=c", "=")                      // ("a", "b=c")
-if kv is None {
-    println("no separator")
-} else {
-    let (key, value) = kv
+if kv is Some pair {
+    let (key, value) = pair
     println("${key} is ${value}")                      // a is b=c
+} else {
+    println("no separator")
 }
 ```
 

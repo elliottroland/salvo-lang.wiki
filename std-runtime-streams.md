@@ -37,9 +37,9 @@ let r = read_up_to(e, max)
 let source = copy(e.source)
 checkin_in(handle, e)
 if r.fault is Fault f {
-    return err(kind(source, f))
+    return Err(kind(source, f))
 }
-return ok(r.data)
+return Ok(r.data)
 ```
 
 **Failures are recorded.** When a read fails, or its bytes are not valid
@@ -64,7 +64,7 @@ rather than reading the wrong stream.
 | struct | [`Fault`](#struct-fault) | A failure recorded against a stream: bytes that were not valid UTF-8, or an error the host reported. |
 | struct | [`InEntry`](#struct-inentry) | A readable stream in the table: the host stream and what this module keeps about it. |
 | struct | [`OutEntry`](#struct-outentry) | A writable stream in the table. |
-| struct | [`Read`](#struct-read) | What a read answers: the bytes, whether the stream had ended, and the failure that stopped it. |
+| struct | [`Pulled`](#struct-pulled) | What a read answers: the bytes, whether the stream had ended, and the failure that stopped it. |
 | struct | [`Chunk`](#struct-chunk) | What [`receive`](#fn-receive) answers: one chunk of a stream, or its end. |
 | fn | [`fresh_handle`](#fn-fresh_handle) | A handle for a new stream, unique in the process. |
 | fn | [`register_in`](#fn-register_in) | Registers a readable host stream and answers its handle. |
@@ -175,10 +175,10 @@ it is closed by [`close_out`](#fn-close_out).
 - `position: Long` — Bytes accepted so far.
 - `failed: Fault?` — The failure recorded on the stream, if any.
 
-### struct Read
+### struct Pulled
 
 ```rust
-struct Read
+struct Pulled
 ```
 
 What a read answers: the bytes, whether the stream had ended, and the
@@ -321,7 +321,7 @@ failed.
 ### fn read_line
 
 ```rust
-fn read_line(e: Mut InEntry) [] -> Read => e: Mut
+fn read_line(e: Mut InEntry) [] -> Pulled => e: Mut
 ```
 
 Reads the next line, without its terminator.
@@ -336,7 +336,7 @@ recorded. The bytes are not decoded; [`decode`](#fn-decode) does that.
 ### fn read_all
 
 ```rust
-fn read_all(e: Mut InEntry) [] -> Read => e: Mut
+fn read_all(e: Mut InEntry) [] -> Pulled => e: Mut
 ```
 
 Reads everything left in the stream: the read-ahead, then the host's
@@ -346,7 +346,7 @@ bytes, with the failure.
 ### fn read_up_to
 
 ```rust
-fn read_up_to(e: Mut InEntry, max: Int) [] -> Read => e: Mut
+fn read_up_to(e: Mut InEntry, max: Int) [] -> Pulled => e: Mut
 ```
 
 Reads up to `max` bytes.

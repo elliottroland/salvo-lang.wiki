@@ -271,14 +271,14 @@ fn iter(buf: LongBuffer) [] -> Mut LongBufferIter(buf)
 ### fn next
 
 ```rust
-fn next(p: Mut IntBufferIter(?b)) [] -> Emitted Int | Finished => p: Mut
+fn next(p: Mut IntBufferIter(?b)) [] -> Int? => p: Mut
 ```
 
 Answers the next slot's value and moves past it, or the end once every
 slot has been emitted.
 
 ```rust
-fn next(p: Mut LongBufferIter(?b)) [] -> Emitted Long | Finished => p: Mut
+fn next(p: Mut LongBufferIter(?b)) [] -> Long? => p: Mut
 ```
 
 Answers the next slot's value of a `LongBuffer` walk and moves past it,

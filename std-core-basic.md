@@ -482,6 +482,13 @@ fn to_str<A, B, C>(value: (A, B, C), to_str: (A) -> Str, to_str: (B) -> Str, to_
 The text of a triple, each part by its own `to_str`: `(1, "a", true)` is
 `(1, a, true)`.
 
+```rust
+fn to_str(value: Number) -> Str
+```
+
+The text of the number it holds, as that type writes it: `3`, `3`,
+`2.5`, `2.5`.
+
 ### fn cmp
 
 ```rust
@@ -600,31 +607,6 @@ fn eq(a: Bool, b: Bool) [] -> Bool
 ```
 
 ```rust
-fn eq<T>(a: T?, b: T?, eq: (T, T) -> Bool) -> Bool
-```
-
-Whether two possibly-absent values are equal: both `None`, or both
-present and equal by their type's own `eq`. What `a == b` calls when an
-operand can be `None`.
-
-A `None` equals only `None`, so comparing a `Str?` with a `Str` needs no
-narrowing first. When both operands are certainly present, the type's own
-`eq` is the more specific overload and is what `==` calls.
-
-```rust
-let text = "a false start"
-let word = substr(text, 2, 7)                       // a slice of text
-let found = "false" == word                          // true
-let none: Int? = None
-let both = none == None                              // true
-let mixed = none == 3                                // false
-```
-
-**Parameters**
-
-- `eq` — found at the call site: the equality of present values
-
-```rust
 fn eq<A, B>(a: (A, B), b: (A, B), eq: (A, A) -> Bool, eq: (B, B) -> Bool) [] -> Bool
 ```
 
@@ -671,6 +653,10 @@ fn eq<A, B, C, D, E, F>(a: (A, B, C, D, E, F), b: (A, B, C, D, E, F), eq: (A, A)
 
 Whether two 6-tuples are equal: every part equal, each by its own
 type's `eq`.
+
+```rust
+fn eq(a: Number, b: Number) -> Bool
+```
 
 ### fn plus
 

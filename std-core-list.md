@@ -93,8 +93,8 @@ fn redeem_all() [use] -> None {
     let pending = Mut List(Ticket { id: 1 }, Ticket { id: 2 })
     add(pending, Ticket { id: 3 })
     let one = remove_first(pending)
-    if one is Ticket {
-        redeem(one)                      // redeemed 1
+    if one is Ticket ticket {
+        redeem(ticket)                   // redeemed 1
     }
     drain(pending, redeem)               // redeemed 2, then 3
 }
@@ -930,8 +930,8 @@ itself. O(n): the elements are tried front to back until one is accepted.
 ```rust
 let xs = List(5, 8, 3, 8)
 let hit = find_first(xs, (x) -> x > 6)
-if hit is Int {
-    println("${hit}: ${get(xs, hit)}")   // 1: 8
+if hit is Int i {
+    println("${i}: ${get(xs, i)}")       // 1: 8
 }
 ```
 
@@ -1080,21 +1080,21 @@ for x in taking(iter(xs), 2) {
 ### fn next
 
 ```rust
-fn next<T>(p: Mut ListIter<T>(?l)) [] -> Emitted (T in ?l) | Finished => p: Mut
+fn next<T>(p: Mut ListIter<T>(?l)) [] -> (T in ?l)? => p: Mut
 ```
 
 Answers the element at the iterator's position and moves past it, or the
 end once the position is past the last element.
 
 ```rust
-fn next<T>(p: Mut ListReversedIter<T>(?l)) [] -> Emitted (T in ?l) | Finished => p: Mut
+fn next<T>(p: Mut ListReversedIter<T>(?l)) [] -> (T in ?l)? => p: Mut
 ```
 
 Answers the element at the walk's position and moves one back, or the
 end once the first element has been emitted.
 
 ```rust
-fn next<T>(p: Mut ListEnumerateIter<T>(?l)) [] -> Emitted Enumerated<T>(?l) | Finished => p: Mut
+fn next<T>(p: Mut ListEnumerateIter<T>(?l)) [] -> Enumerated<T>(?l)? => p: Mut
 ```
 
 Answers the next element with its index and moves on, or the end. The
@@ -1244,8 +1244,8 @@ backend searches in O(log n); the Kotlin backend currently scans, O(n).
 ```rust
 let xs = sort(List(30, 10, 20))
 let found = binary_search(xs, 20)
-if found is Int {
-    println("${get(xs, found)}")         // 20
+if found is Int i {
+    println("${get(xs, i)}")             // 20
 }
 ```
 

@@ -2,89 +2,92 @@
 
 Module **`std.core.result`**
 
-The tags for the result of a function that can fail: `Ok` marks the
-success arm of a union and `Err` the failure arm. A function that can fail
-returns `Ok T | Err E`, and its caller tells the arms apart with `is` or
-`when`, as on any union.
+The result of a function that can fail: [`Result`](#type-result), whose `Ok` arm holds the
+success and whose `Err` arm the failure. A function that can fail returns
+`Result<T, E>`, and its caller tells the arms apart with `is` or `when`, as
+on any union.
 
-There is no `Result` type: the union *is* the result. Each arm keeps its
-own payload type, so a result composes like any other union
-(`Ok Int | Err Str | None` is a result that may also be absent), and a
-caller may handle one arm and pass the rest on.
+`Result<T, ...E>` is a named union with a row: `Result<Int, Str>` holds an
+`Ok Int` or an `Err Str`, `Result<Int, ParseError | HttpError>` has one
+`Err` arm per member, and `Result<Int>` (no error type) is its `Ok` arm
+alone. `Err` is marked with `?`, so `?:`, `?.` and `?>` take it out: `r ?: 0`
+is the success or `0`, and `r ?: return _` hands the failure to the caller.
+A result composes like any union: `Result<Int, Str>?` adds `None`.
 
 ```rust
-fn parse_port(s: Str) [] -> Ok Int | Err Str => s {
+fn parse_port(s: Str) [] -> Result<Int, Str> => s {
     let n = parse_int(s)
-    if n is None {
-        return err("not a number: ${s}")
+    if n is Some i {
+        return Ok(i)
     }
-    return ok(n)
+    return Err "not a number: ${s}"
 }
 
 fn main() [use] -> None {
     use StdConsole()
     let r = parse_port("8080")
     when r {
-        is Ok { println("port ${r}") }                // port 8080
-        is Err { println("bad port: ${r}") }
+        is Ok r_ok { println("port ${r_ok}") }                // port 8080
+        is Err r_err { println("bad port: ${r_err}") }
     }
 }
 ```
 
-**A tag is earned, not assumed.** `Ok` and `Err` are qualifiers: an
-`Ok Int` *is* an `Int`, tagged, and reads as one once narrowed. A plain
-`Int` never becomes an `Ok Int` by itself; it gains the tag only through
-[`ok`](#fn-ok) or [`Ok`](#qualifier-ok) (and [`err`](#fn-err) or [`Err`](#qualifier-err) for failures). That is what keeps the two
-arms of `Ok Str | Err Str` apart even though both hold a string. At run
-time the tags are erased: the union's own representation records which arm
-a value is in.
+**Narrowing reads the payload.** After `is Ok` the value is the one-arm
+subset `Result.Ok Int`, which passes where an `Int` is wanted; the tag is
+what keeps the arms of `Result<Str, Str>` apart even though both hold a
+string. At run time a result is one value of its union, its arm recorded
+beside the payload.
 
-**Passing a failure on.** `?:` keeps every arm of a union but the last and
-runs its right side otherwise, with `_` standing for the last arm, so with
-the failure written last a function can unwrap the success and hand the
-failure to its own caller in one line:
+**Passing a failure on.** `?:` keeps every arm but `Err` and runs its right
+side otherwise, with `_` standing for the `Err` arm, so a function can
+unwrap the success and hand the failure to its own caller in one line:
 
 ```rust
-fn parse_port(s: Str) [] -> Ok Int | Err Str => s {
+fn parse_port(s: Str) [] -> Result<Int, Str> => s {
     let n = parse_int(s)
-    if n is None {
-        return err("not a number: ${s}")
+    if n is Some i {
+        return Ok(i)
     }
-    return ok(n)
+    return Err "not a number: ${s}"
 }
 
-fn next_port(s: Str) [] -> Ok Int | Err Str => s {
-    let p: Ok Int = parse_port(s) ?: return _
-    return ok(p + 1)
+fn next_port(s: Str) [] -> Result<Int, Str> => s {
+    let p = parse_port(s) ?: return _
+    return Ok(p + 1)
 }
 ```
+
+**The constructors.** `Ok x` and `Err e` apply the tags where the type is
+known (a return, an annotated `let`, a branch of one); `Ok(x)` and
+`Err(e)` are the same application.
 
 **Every error, not the first.** A result stops at its first failure, and so
 does `throw`. When a user should see every problem at once (each bad flag,
 each invalid row), use the accumulating outcome
-`Ok T | Errs NonEmpty List<E>`: [`errs`](#fn-errs) makes a failure from one error, and
+`Result<T, NonEmpty List<E>>`: its `Err` holds every error found, and
 [`both`](#fn-both) and [`map2`](#fn-map2) combine two outcomes, collecting the errors of both
 sides when both failed.
 
 ```rust
-fn port(s: Str) [] -> Ok Int | Errs NonEmpty List<Str> => s {
+fn port(s: Str) [] -> Result<Int, NonEmpty List<Str>> => s {
     let n = parse_int(s)
-    if n is None {
-        return errs("not a port: ${s}")
+    if n is Some i {
+        return Ok(i)
     }
-    return Ok(n)
+    return Err(List("not a port: ${s}"))
 }
 
-fn name(s: Str) [] -> Ok Str | Errs NonEmpty List<Str> => !s {
+fn name(s: Str) [] -> Result<Str, NonEmpty List<Str>> => !s {
     if size(s) == 0 {
-        return errs("empty name")
+        return Err(List("empty name"))
     }
     return Ok(s)
 }
 
-fn address(p: Str, n: Str) [] -> Ok Str | Errs NonEmpty List<Str> => p, !n {
+fn address(p: Str, n: Str) [] -> Result<Str, NonEmpty List<Str>> => p, !n {
     return map2(port(p), name(n), (pt: Int, nm: Str) -> "${nm}:${pt}")
-    // for ("x", ""): Errs ["not a port: x", "empty name"]
+    // for ("x", ""): Err ["not a port: x", "empty name"]
 }
 ```
 
@@ -95,134 +98,84 @@ returned from each, see [`std.throw`](std-throw).
 
 | | Name | Summary |
 |---|---|---|
-| qualifier | [`Ok`](#qualifier-ok) | The success arm of a result union: `Ok T` is a `T` that a function answered as its successful result. |
-| qualifier | [`Err`](#qualifier-err) | The failure arm of a result union: `Err E` is an `E` that a function answered as its failure. |
-| qualifier | [`Errs`](#qualifier-errs) | The failure arm of an accumulating outcome: `Errs NonEmpty List<E>` holds every error found, at least one, in the order they were found. |
-| fn | [`ok`](#fn-ok) | Tags a value as the success arm of a result union. |
-| fn | [`err`](#fn-err) | Tags a value as the failure arm of a result union. |
-| fn | [`Ok`](#fn-ok-1) | [`ok`](#fn-ok) under the tag's own name: `Ok(value)` reads as "the `Ok` arm of this value". |
-| fn | [`Err`](#fn-err-1) | [`err`](#fn-err) under the tag's own name: `Err(value)`. |
-| fn | [`errs`](#fn-errs) | The failure arm of an accumulating outcome, holding one error. |
-| fn | [`Errs`](#fn-errs-1) | Tags a value as the failure arm of an accumulating outcome, for a non-empty list of errors already gathered: `Errs(List(a, b))`. |
+| type | [`Result`](#type-result) | The result of a function that can fail: `Ok T` on success, or `Err E` for each type `E` of the row on failure. |
+| fn | [`eq`](#fn-eq) | Whether two results hold the same arm and equal payloads. |
+| fn | [`to_str`](#fn-to_str) | The text of a result: its success's text, or its error's, without the tag. |
 | fn | [`both`](#fn-both) | Both outcomes' values as a pair, or every error either one holds. |
 | fn | [`map2`](#fn-map2) | Combines two outcomes' values with a function, or answers every error either one holds. |
 
-## Qualifiers
+## Types
 
-### qualifier Ok
+### type Result
 
 ```rust
-provenance qualifier Ok<T> for T
+type Result<T canbe linear, E> = Ok T ?| Err (...E)
 ```
 
-The success arm of a result union: `Ok T` is a `T` that a function
-answered as its successful result. Made by [`ok`](#fn-ok) or [`Ok`](#qualifier-ok).
+The result of a function that can fail: `Ok T` on success, or `Err E` for
+each type `E` of the row on failure.
 
-### qualifier Err
-
-```rust
-provenance qualifier Err<T> for T
-```
-
-The failure arm of a result union: `Err E` is an `E` that a function
-answered as its failure. Made by [`err`](#fn-err) or [`Err`](#qualifier-err).
-
-### qualifier Errs
+`Result<Int, Str>` holds an `Ok Int` or an `Err Str`, and a set written
+`Ok Int | Err Str` names it. `Err` is the `?` arm, so a `?:` takes it
+out. With two or more error types the row is a free union, one `Err` arm
+per member (`Result<Int, ParseError | HttpError>`); with none,
+`Result<Int>` is the `Ok` arm alone. The result holds a linear value when
+its `T` or an error type is linear.
 
 ```rust
-provenance qualifier Errs<T> for T
-```
-
-The failure arm of an accumulating outcome: `Errs NonEmpty List<E>` holds
-every error found, at least one, in the order they were found. Made by
-[`errs`](#fn-errs) or [`Errs`](#qualifier-errs).
-
-Where a result's `Err E` stops at the first failure, the outcome
-`Ok T | Errs NonEmpty List<E>` lets a validation report everything wrong
-at once: [`both`](#fn-both) and [`map2`](#fn-map2) keep collecting after one side has failed.
-
-## Functions
-
-### fn ok
-
-```rust
-fn ok<T canbe linear>(value: T) [] -> T as Ok => !value
-```
-
-Tags a value as the success arm of a result union.
-
-The value is moved into the result. It may be linear (a value that must be
-used exactly once): its obligation travels with it.
-
-```rust
-fn half(n: Int) [] -> Ok Int | Err Str => n {
+fn half(n: Int) [] -> Result<Int, Str> {
     if n % 2 != 0 {
-        return err("odd: ${n}")
+        return Err "odd: ${n}"
     }
-    return ok(n / 2)
+    return Ok(n / 2)
+}
+
+fn quarter(n: Int) [] -> Result<Int, Str> {
+    let h = half(n) ?: return _                   // the Err goes back as it is
+    return half(h)
 }
 ```
 
-### fn err
+## Functions
+
+### fn eq
 
 ```rust
-fn err<T canbe linear>(value: T) [] -> T as Err => !value
+fn eq<T, E>(a: Result<T, E>, b: Result<T, E>, eq: (T, T) -> Bool, eq: (E, E) -> Bool) -> Bool
 ```
 
-Tags a value as the failure arm of a result union. The value is moved
-into the result, as for [`ok`](#fn-ok).
+Whether two results hold the same arm and equal payloads.
 
-### fn Ok
+**Parameters**
+
+- `eq` — found at the call site: compares two successes, then two errors
+
+### fn to_str
 
 ```rust
-fn Ok<T canbe linear>(value: T) [] -> T as Ok => !value
+fn to_str<T, E>(r: Result<T, E>, to_str: (T) -> Str, to_str: (E) -> Str) [] -> Str
 ```
 
-[`ok`](#fn-ok) under the tag's own name: `Ok(value)` reads as "the `Ok` arm of this
-value". The two are the same function; use whichever reads better.
+The text of a result: its success's text, or its error's, without the tag.
 
-### fn Err
-
-```rust
-fn Err<T canbe linear>(value: T) [] -> T as Err => !value
-```
-
-[`err`](#fn-err) under the tag's own name: `Err(value)`.
-
-### fn errs
+A union's derived text prints the arm it holds the same way. A result whose
+error row holds several types has no `to_str`; print it per arm with `over`
+(`"${to_str(r) over *}"`).
 
 ```rust
-fn errs<E>(first: E) [] -> NonEmpty List<E> as Errs => !first
-```
-
-The failure arm of an accumulating outcome, holding one error.
-
-```rust
-fn positive(n: Int) [] -> Ok Int | Errs NonEmpty List<Str> => n {
-    if n <= 0 {
-        return errs("not positive: ${n}")
-    }
-    return Ok(n)
+fn shown(r: Result<Int, Str>) [] -> Str => r {
+    return "${r}"                                // "3" for Ok(3), "odd" for Err "odd"
 }
 ```
 
 **Parameters**
 
-- `first` — the error, moved into a new one-element list
-
-### fn Errs
-
-```rust
-fn Errs<T canbe linear>(value: T) [] -> T as Errs => !value
-```
-
-Tags a value as the failure arm of an accumulating outcome, for a
-non-empty list of errors already gathered: `Errs(List(a, b))`.
+- `to_str` — found at the call site: the text of a success, then of an error
 
 ### fn both
 
 ```rust
-fn both<A, B, E>(a: Ok A | Errs NonEmpty List<E>, b: Ok B | Errs NonEmpty List<E>, copy: (E) -> E) [] -> Ok ((A, B)) | Errs NonEmpty List<E> => !a, !b
+fn both<A, B, E>(a: Result<A, NonEmpty List<E>>, b: Result<B, NonEmpty List<E>>, copy: (E) -> E) [] -> Result<(A, B), NonEmpty List<E>> => !a, !b
 ```
 
 Both outcomes' values as a pair, or every error either one holds.
@@ -231,7 +184,7 @@ When both sides failed, the result holds `a`'s errors and then `b`'s,
 copied into one new list.
 
 ```rust
-fn checked_pair(a: Ok Int | Errs NonEmpty List<Str>, b: Ok Int | Errs NonEmpty List<Str>) [] -> Ok (Int, Int) | Errs NonEmpty List<Str>
+fn checked_pair(a: Result<Int, NonEmpty List<Str>>, b: Result<Int, NonEmpty List<Str>>) [] -> Result<(Int, Int), NonEmpty List<Str>>
 => !a, !b {
     return both(a, b)
 }
@@ -248,7 +201,7 @@ fn checked_pair(a: Ok Int | Errs NonEmpty List<Str>, b: Ok Int | Errs NonEmpty L
 ### fn map2
 
 ```rust
-fn map2<A, B, C, E, [Fx]>(a: Ok A | Errs NonEmpty List<E>, b: Ok B | Errs NonEmpty List<E>, f: (A, B) [Fx] -> C, copy: (E) -> E) [Fx] -> Ok C | Errs NonEmpty List<E> => !a, !b =>[f] !x, !y
+fn map2<A, B, C, E, [Fx]>(a: Result<A, NonEmpty List<E>>, b: Result<B, NonEmpty List<E>>, f: (A, B) [Fx] -> C, copy: (E) -> E) [Fx] -> Result<C, NonEmpty List<E>> => !a, !b =>[f] !x, !y
 ```
 
 Combines two outcomes' values with a function, or answers every error
