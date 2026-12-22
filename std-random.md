@@ -7,7 +7,7 @@ Random numbers, as an effect. A function that draws a random number says
 depends on it, and a test can bind a handler of its own that answers fixed
 values.
 
-Not part of `std.core`, so it is imported: `import std.random`.
+Not part of `std.core`, so it is imported: `import std/random/`.
 
 ```rust
 fn roll() [Random] -> Int {

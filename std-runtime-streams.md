@@ -7,9 +7,9 @@ network body, a buffer of bytes) is registered here under a handle, and
 read and written through it, whoever opened it.
 
 This is std's own module, as everything under `std.runtime` is: a program
-cannot import it. A program reads and writes streams through [`std.stream`](std-stream)'s
-[`Streams`](std-stream#effect-streams) effect; on the host, [`std.stream.host`](std-stream-host)'s [`HostRawStreams`](std-stream-host#handler-hostrawstreams) is the
-handler that works on this table, and [`std.fs.host`](std-fs-host)'s [`HostRawFs`](std-fs-host#handler-hostrawfs)
+cannot import it. A program reads and writes streams through [`std/stream/`](std-stream)'s
+[`Streams`](std-stream#effect-streams) effect; on the host, [`std/stream/host/`](std-stream-host)'s [`HostRawStreams`](std-stream-host#handler-hostrawstreams) is the
+handler that works on this table, and [`std/fs/host/`](std-fs-host)'s [`HostRawFs`](std-fs-host#handler-hostrawfs)
 registers the files it opens here. Host code (an SDK's glue, written in
 Rust or Kotlin) registers its own streams through the runtime's entry
 points, `salvo_stream_register_in`/`_out` on Rust and
@@ -49,7 +49,7 @@ write is recorded the same way; later writes are skipped, and the next
 flush or the close answers it.
 
 **A handle belongs to one table.** Every stream table in the program, this
-one and the in-memory ones ([`std.fs.mem`](std-fs-mem)'s [`MemFs`](std-fs-mem#handler-memfs)), draws its handles from
+one and the in-memory ones ([`std/fs/mem/`](std-fs-mem)'s [`MemFs`](std-fs-mem#handler-memfs)), draws its handles from
 one counter ([`fresh_handle`](#fn-fresh_handle)). A handle this table did not mint is
 another provider's stream, which is a program bug, and the operation traps
 rather than reading the wrong stream.

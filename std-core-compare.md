@@ -18,7 +18,7 @@ struct of your own gets the usual field-by-field ones with `by auto`, or
 declares its own:
 
 ```rust
-struct Point : Ordered<self> by auto, Hashed<self> by auto {
+struct Point : Ordered<self> by auto/, Hashed<self> by auto/ {
     x: Int,
     y: Int
 }
@@ -95,7 +95,18 @@ The Comparison and hashing topic has the whole story.
 | fns | [`Ordered`](#fns-ordered) | The ordering capability: a `cmp` answering the sign of `a` against `b`. |
 | fns | [`Eq`](#fns-eq) | The equality capability: an `eq` deciding whether two values are the same, which is what `==` and `!=` call. |
 | fns | [`Hashed`](#fns-hashed) | What a `Set` element or a `Map` key needs: a `hash` and an `eq` that agree. |
-| fn | [`hash`](#fn-hash) | The hash of a basic value or a string, computed by the host. |
+| fn | [`Int.hash`](#fn-inthash) | The hash of a basic value or a string, computed by the host. |
+| fn | [`Long.hash`](#fn-longhash) |  |
+| fn | [`Byte.hash`](#fn-bytehash) |  |
+| fn | [`Char.hash`](#fn-charhash) |  |
+| fn | [`Bool.hash`](#fn-boolhash) |  |
+| fn | [`Str.hash`](#fn-strhash) |  |
+| fn | [`List.hash`](#fn-listhash) | The hash of a list, from its elements' hashes in order: a `List<Person>` hashes by `Person`'s own `hash`. |
+| fn | [`Tuple2.hash`](#fn-tuple2hash) | The hash of a pair, from its elements' own hashes. |
+| fn | [`Tuple3.hash`](#fn-tuple3hash) | The hash of a triple, from its elements' own hashes. |
+| fn | [`Tuple4.hash`](#fn-tuple4hash) | The hash of a 4-tuple, from its parts' own hashes. |
+| fn | [`Tuple5.hash`](#fn-tuple5hash) | The hash of a 5-tuple, from its parts' own hashes. |
+| fn | [`Tuple6.hash`](#fn-tuple6hash) | The hash of a 6-tuple, from its parts' own hashes. |
 | fn | [`mix_hash`](#fn-mix_hash) | Combines a running hash with the next part's hash: `seed * 31 + value`, wrapping on overflow. |
 
 ## Function groups
@@ -159,10 +170,10 @@ keyed by every field beside a `SortedSet<Person>` ranked by age.
 
 ## Functions
 
-### fn hash
+### fn Int.hash
 
 ```rust
-fn hash(value: Int) [] -> Long
+fn Int.hash(value: Int) [] -> Long
 ```
 
 The hash of a basic value or a string, computed by the host.
@@ -171,28 +182,40 @@ The same value hashes differently on the two backends; what holds
 everywhere is that equal values hash equal. `Double` and `Float` have no
 hash, so they are no `Set` elements or `Map` keys.
 
-```rust
-fn hash(value: Long) [] -> Long
-```
+### fn Long.hash
 
 ```rust
-fn hash(value: Byte) [] -> Long
+fn Long.hash(value: Long) [] -> Long
 ```
 
-```rust
-fn hash(value: Char) [] -> Long
-```
+### fn Byte.hash
 
 ```rust
-fn hash(value: Bool) [] -> Long
+fn Byte.hash(value: Byte) [] -> Long
 ```
 
-```rust
-fn hash(value: Str) [] -> Long
-```
+### fn Char.hash
 
 ```rust
-fn hash<T>(value: List<T>, hash: (T) -> Long) [] -> Long
+fn Char.hash(value: Char) [] -> Long
+```
+
+### fn Bool.hash
+
+```rust
+fn Bool.hash(value: Bool) [] -> Long
+```
+
+### fn Str.hash
+
+```rust
+fn Str.hash(value: Str) [] -> Long
+```
+
+### fn List.hash
+
+```rust
+fn List.hash<T>(value: List<T>, hash: (T) -> Long) [] -> Long
 ```
 
 The hash of a list, from its elements' hashes in order: a `List<Person>`
@@ -203,32 +226,42 @@ compares element by element.
 
 - `hash` — found at the call site: the hash of one element
 
+### fn Tuple2.hash
+
 ```rust
-fn hash<A, B>(value: (A, B), hash: (A) -> Long, hash: (B) -> Long) [] -> Long
+fn Tuple2.hash<A, B>(value: (A, B), hash: (A) -> Long, hash: (B) -> Long) [] -> Long
 ```
 
 The hash of a pair, from its elements' own hashes.
 
+### fn Tuple3.hash
+
 ```rust
-fn hash<A, B, C>(value: (A, B, C), hash: (A) -> Long, hash: (B) -> Long, hash: (C) -> Long) [] -> Long
+fn Tuple3.hash<A, B, C>(value: (A, B, C), hash: (A) -> Long, hash: (B) -> Long, hash: (C) -> Long) [] -> Long
 ```
 
 The hash of a triple, from its elements' own hashes.
 
+### fn Tuple4.hash
+
 ```rust
-fn hash<A, B, C, D>(value: (A, B, C, D), hash: (A) -> Long, hash: (B) -> Long, hash: (C) -> Long, hash: (D) -> Long) [] -> Long
+fn Tuple4.hash<A, B, C, D>(value: (A, B, C, D), hash: (A) -> Long, hash: (B) -> Long, hash: (C) -> Long, hash: (D) -> Long) [] -> Long
 ```
 
 The hash of a 4-tuple, from its parts' own hashes.
 
+### fn Tuple5.hash
+
 ```rust
-fn hash<A, B, C, D, E>(value: (A, B, C, D, E), hash: (A) -> Long, hash: (B) -> Long, hash: (C) -> Long, hash: (D) -> Long, hash: (E) -> Long) [] -> Long
+fn Tuple5.hash<A, B, C, D, E>(value: (A, B, C, D, E), hash: (A) -> Long, hash: (B) -> Long, hash: (C) -> Long, hash: (D) -> Long, hash: (E) -> Long) [] -> Long
 ```
 
 The hash of a 5-tuple, from its parts' own hashes.
 
+### fn Tuple6.hash
+
 ```rust
-fn hash<A, B, C, D, E, F>(value: (A, B, C, D, E, F), hash: (A) -> Long, hash: (B) -> Long, hash: (C) -> Long, hash: (D) -> Long, hash: (E) -> Long, hash: (F) -> Long) [] -> Long
+fn Tuple6.hash<A, B, C, D, E, F>(value: (A, B, C, D, E, F), hash: (A) -> Long, hash: (B) -> Long, hash: (C) -> Long, hash: (D) -> Long, hash: (E) -> Long, hash: (F) -> Long) [] -> Long
 ```
 
 The hash of a 6-tuple, from its parts' own hashes.

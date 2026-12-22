@@ -12,14 +12,14 @@ none, and [Sharded](std.net) reduces the hash to a member. A member may
 mark at most one parameter; stamping refuses a protocol that marks two.
 
 ```rust
-import std.net.shard
+import std/net/shard/
 
 actor effect Inventory {
     send fn reserve(ShardKey sku: Str, qty: Int, out: Reply<Str>) => !sku, !out
     send fn restock(qty: Int)
 }
 
-fn key(m: message[Inventory]) [] -> Long? => m by shard
+fn key(m: message[Inventory]) [] -> Long? => m by shard/
 
 fn same_shard() [] -> Bool {
     let a = key(Inventory.Restock { qty: 1 } ::)     // None: no key

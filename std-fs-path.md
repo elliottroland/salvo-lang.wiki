@@ -4,7 +4,7 @@ Module **`std.fs.path`**
 
 Filesystem paths: the `Path` type and the operations that take one
 apart and put one together (parent directory, file name, extension,
-joining). Import it with `import std.fs.path`.
+joining). Import it with `import std/fs/path/`.
 
 A `Path` is a value of its own rather than a `Str`, so a path cannot be
 passed where other text is meant, nor the other way round. Every
@@ -39,9 +39,10 @@ resolved, if at all, by the filesystem that receives the path.
 |---|---|---|
 | struct | [`Path`](#struct-path) | A filesystem path. |
 | fn | [`path`](#fn-path) | The path `text` spells, taken as it is: nothing is checked or normalized. |
-| fn | [`to_str`](#fn-to_str) | The path's text, exactly as it was given to [`path`](#fn-path) or built by [`join`](#fn-join). |
+| fn | [`to_str`](#fn-to_str) | The path's text, exactly as it was given to [`path`](#fn-path) or built by [`join`](#fn-pathjoin). |
 | fn | [`is_absolute`](#fn-is_absolute) | Whether `p` starts at the root, that is, with `/`. |
-| fn | [`join`](#fn-join) | `p` with `child` beneath it, joined by one `/`. |
+| fn | [`Path.join`](#fn-pathjoin) | `p` with `child` beneath it, joined by one `/`. |
+| fn | [`Path.join_path`](#fn-pathjoin_path) | [`join`](#fn-pathjoin) with a `Path` as the child: `p` with `child`'s segments beneath it, and an absolute `child` replacing `p`. |
 | fn | [`parent`](#fn-parent) | `p` without its last segment, or `None` when there is nothing above it. |
 | fn | [`file_name`](#fn-file_name) | The last segment of `p`, or `None` for `/` and the empty path. |
 | fn | [`extension`](#fn-extension) | The extension of `p`'s file name, without its dot: what follows the last dot. |
@@ -91,7 +92,7 @@ normalized.
 fn to_str(p: Path) [] -> Str
 ```
 
-The path's text, exactly as it was given to [`path`](#fn-path) or built by [`join`](#fn-join).
+The path's text, exactly as it was given to [`path`](#fn-path) or built by [`join`](#fn-pathjoin).
 It is also what interpolating a path prints.
 
 ### fn is_absolute
@@ -102,10 +103,10 @@ fn is_absolute(p: Path) [] -> Bool
 
 Whether `p` starts at the root, that is, with `/`.
 
-### fn join
+### fn Path.join
 
 ```rust
-fn join(p: Path, child: Str) [] -> Path
+fn Path.join(p: Path, child: Str) [] -> Path
 ```
 
 `p` with `child` beneath it, joined by one `/`.
@@ -120,11 +121,13 @@ let b = join(path("/var/"), "data")                    // /var/data
 let c = join(path("/var"), "/etc")                     // /etc
 ```
 
+### fn Path.join_path
+
 ```rust
-fn join(p: Path, child: Path) [] -> Path
+fn Path.join_path(p: Path, child: Path) [] -> Path
 ```
 
-[`join`](#fn-join) with a `Path` as the child: `p` with `child`'s segments beneath
+[`join`](#fn-pathjoin) with a `Path` as the child: `p` with `child`'s segments beneath
 it, and an absolute `child` replacing `p`.
 
 ### fn parent

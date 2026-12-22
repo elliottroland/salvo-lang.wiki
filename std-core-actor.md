@@ -69,7 +69,7 @@ fn main() [use, spawn] {
 ```
 
 The Concurrency topic tells the same story at more length, and
-[`std.runtime`](std-runtime) describes the scheduler underneath.
+[`std/runtime/`](std-runtime) describes the scheduler underneath.
 
 **What is guaranteed.**
 
@@ -157,7 +157,7 @@ handler Supervising(workers: Pool) [spawn] for Ordered Jobs {
 
     state {
         child: eff[Doubler]? = None
-        pending: Mut Deque<Reply<Int>> = mut_deque_of()
+        pending: Mut Deque<Reply<Int>> = Mut Deque()
     }
 
     send fn run(n: Int, out: Reply<Int>) {
@@ -186,7 +186,7 @@ handler Supervising(workers: Pool) [spawn] for Ordered Jobs {
 
     send fn died(exit: Exit) => !exit {
         drain(pending, (out) -> send(out, -1))
-        pending = mut_deque_of()
+        pending = Mut Deque()
         child = None
     }
 }
@@ -229,14 +229,16 @@ depth.
 | struct | [`Fault`](#struct-fault) | Why a task, or an actor nobody watched, died: what a pool's fault sink receives. |
 | struct | [`Exit`](#struct-exit) | Why an actor died: what [`watch`](#fn-watch) sends to whoever was watching it. |
 | struct | [`Idle`](#struct-idle) | What [`on_idle`](#fn-on_idle) reports: the obligations still outstanding when the program ran out of work. |
-| effect | [`Faults`](#effect-faults) | The protocol a pool's fault sink serves: spawn a handler of it and pass its address to [`pool`](#fn-pool), and every uncaught fault on that pool arrives as a `faulted` message. |
+| effect | [`Faults`](#effect-faults) | The protocol a pool's fault sink serves: spawn a handler of it and pass its address to [`pool_with_sink`](#fn-pool_with_sink), and every uncaught fault on that pool arrives as a `faulted` message. |
 | qualifier | [`Ordered`](#qualifier-ordered) | A claim that a binding of an effect is one instance taking sends in the order they were made, with one state behind them: what a single actor gives, and what a router over a group does not. |
 | qualifier | [`ShardKeyOrdered`](#qualifier-shardkeyordered) | A claim that sends with the same shard key reach the same instance, in the order they were made: what [`Ordered`](#qualifier-ordered) gives, and what a router by key (`Sharded`) gives over many instances. |
 | qualifier | [`Dedicated`](#qualifier-dedicated) | A pool of exactly one thread, made by [`thread`](#fn-thread) for one spawn. |
 | fn | [`eq`](#fn-eq) | Whether two addresses name the same actor. |
-| fn | [`send`](#fn-send) | Answers a request: delivers `value` to whoever `reply` was minted for, and spends the reply. |
+| fn | [`Reply.send`](#fn-replysend) | Answers a request: delivers `value` to whoever `reply` was minted for, and spends the reply. |
+| fn | [`send`](#fn-send) | Sends message `m` to the actor `to`, as if its member had been called there: `send(to, m)` for an `Inventory.Reserve` is `to.reserve(m.sku, m.qty, m.out)`. |
 | fn | [`pool`](#fn-pool) | A pool of `size` worker threads. |
 | fn | [`Faults.faulted`](#fn-faultsfaulted) | One uncaught fault on the pool. |
+| fn | [`pool_with_sink`](#fn-pool_with_sink) | A pool of `size` worker threads whose uncaught faults are sent to `sink` instead of printed. |
 | fn | [`thread`](#fn-thread) | One fresh thread, as a pool for a single spawn: `spawn H() on thread()`. |
 | fn | [`watch`](#fn-watch) | Watches `target`: when it dies, an [`Exit`](#struct-exit) is sent to `on_exit`. |
 | fn | [`on_idle`](#fn-on_idle) | Asks to be told when the program runs out of work: once nothing anywhere can run, an [`Idle`](#struct-idle) is sent to `notify` counting what is still owed on `p`. |
@@ -263,7 +265,7 @@ knows about another.
 An address is a plain value: copy it, store it, send it in a message.
 It is never linear and never goes stale in a harmful way, because a send
 to an actor that has died does nothing. Sent to another node, it arrives
-as a proxy with the same type and the same sends (see [`std.net`](std-net)).
+as a proxy with the same type and the same sends (see [`std/net/`](std-net)).
 
 ```rust
 actor effect Log {
@@ -304,7 +306,7 @@ linear intrinsic type Reply<T canbe linear>
 ```
 
 A one-shot channel for answering a request with a `T`. Minted by
-`waitfor out { … }` or `replyto k(captures)`, and spent by [`send`](#fn-send).
+`waitfor out { … }` or `replyto k(captures)`, and spent by [`send`](#fn-replysend).
 
 A reply is **linear**. The compiler checks that each one is sent to
 exactly once on every path, or handed on: passed to a function or a send,
@@ -328,7 +330,7 @@ handler Desking() for Ordered Desk {
     mailbox { capacity: 8 }
 
     state {
-        waiting: Mut Deque<Reply<Str>> = mut_deque_of()
+        waiting: Mut Deque<Reply<Str>> = Mut Deque()
     }
 
     send fn ticket(out: Reply<Str>) {
@@ -371,7 +373,7 @@ after the effect and the member in CamelCase, and are tested like any
 union's: `is Inventory.Reserve`, or `is .Reserve` where the subject's type
 says which effect. A handler may take every message of an effect at once
 with `send fn sent(m: message[E])` instead of writing each send member,
-and hand a message on with [`send`](#fn-send); that is how a router is written
+and hand a message on with [`send`](#fn-replysend); that is how a router is written
 without knowing the protocol it routes.
 
 ```rust
@@ -511,7 +513,7 @@ actor effect Faults {
 ```
 
 The protocol a pool's fault sink serves: spawn a handler of it and pass
-its address to [`pool`](#fn-pool), and every uncaught fault on that pool arrives as a
+its address to [`pool_with_sink`](#fn-pool_with_sink), and every uncaught fault on that pool arrives as a
 `faulted` message.
 
 It catches what [`watch`](#fn-watch) cannot. A watch is per actor and fires once; a
@@ -545,7 +547,7 @@ handler Reporting() [Console] for Ordered Faults {
 fn main() [use, spawn] {
     use StdConsole()
     let sink = spawn Reporting() on pool(1)
-    let workers = pool(2, sink)
+    let workers = pool_with_sink(2, sink)
     let parser = spawn Parsing() on workers
     parser.parse("12")                              // parsed 12
     parser.parse("twelve")                          // a parser died: …
@@ -638,10 +640,10 @@ Whether two addresses name the same actor. `a == b` calls it.
 It compares identities, not representations: an actor on a node and a
 proxy for it on another node are equal. Group membership checks read it.
 
-### fn send
+### fn Reply.send
 
 ```rust
-fn send<T canbe linear>(reply: Reply<T>, value: T) [] -> None => !reply, !value
+fn Reply.send<T canbe linear>(reply: Reply<T>, value: T) [] -> None => !reply, !value
 ```
 
 Answers a request: delivers `value` to whoever `reply` was minted for,
@@ -658,6 +660,8 @@ let n = waitfor out: Reply<Int> {
 }
 println("${n}")                                     // 4
 ```
+
+### fn send
 
 ```rust
 fn send<E>(to: eff[E], m: message[E]) [] -> None => !m
@@ -705,13 +709,6 @@ fn start() [spawn] -> Pool {
 }
 ```
 
-```rust
-fn pool(size: Int, sink: eff[Faults]) [spawn] -> Pool
-```
-
-A pool of `size` worker threads whose uncaught faults are sent to
-`sink` instead of printed. See [`Faults`](#effect-faults) for an example.
-
 ### fn Faults.faulted
 
 ```rust
@@ -720,11 +717,20 @@ send fn faulted(fault: Fault) -> None => !fault
 
 One uncaught fault on the pool.
 
-**Message** `Faults.Faulted`: a send of `faulted` as a value, one of `message[Faults]` (built, matched and sent on with [`send`](#fn-send) like any struct).
+**Message** `Faults.Faulted`: a send of `faulted` as a value, one of `message[Faults]` (built, matched and sent on with [`send`](#fn-replysend) like any struct).
 
 **Fields**
 
 - `fault: Fault`
+
+### fn pool_with_sink
+
+```rust
+fn pool_with_sink(size: Int, sink: eff[Faults]) [spawn] -> Pool
+```
+
+A pool of `size` worker threads whose uncaught faults are sent to
+`sink` instead of printed. See [`Faults`](#effect-faults) for an example.
 
 ### fn thread
 

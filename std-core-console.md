@@ -26,7 +26,7 @@ fn main() [use] -> None {
 ```
 
 **Newlines are explicit.** `print` and `printerr` write exactly the text
-they are given; [`println`](#fn-println) adds `"\n"`, and prints any value with a
+they are given; [`println`](#fn-strprintln) adds `"\n"`, and prints any value with a
 `to_str` as well as a `Str`. Standard output is flushed before
 `readln` waits, so a prompt printed without a newline is on the screen.
 Under `salvo test` standard input is closed, so `readln` answers `None`
@@ -38,7 +38,8 @@ at once.
 |---|---|---|
 | effect | [`Console`](#effect-console) | The console: standard output, standard error and standard input. |
 | handler | [`StdConsole`](#handler-stdconsole) | The host's standard streams, as a [`Console`](#effect-console) handler: `use StdConsole()`. |
-| fn | [`println`](#fn-println) | Prints to standard output, followed by a newline. |
+| fn | [`Str.println`](#fn-strprintln) | Prints to standard output, followed by a newline. |
+| fn | [`println`](#fn-println) | Prints a value's text form to standard output, followed by a newline. |
 
 ## Effects
 
@@ -79,10 +80,10 @@ each call.
 
 ## Functions
 
-### fn println
+### fn Str.println
 
 ```rust
-fn println(message: Str) [Console] -> None
+fn Str.println(message: Str) [Console] -> None
 ```
 
 Prints to standard output, followed by a newline.
@@ -93,6 +94,8 @@ value through its `to_str`.
 ```rust
 println("total: ${1 + 2}")                           // total: 3
 ```
+
+### fn println
 
 ```rust
 fn println<T>(value: T, to_str: (T) -> Str) [Console] -> None

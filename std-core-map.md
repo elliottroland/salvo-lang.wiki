@@ -52,7 +52,7 @@ may be anything. Key by `copy(…)`
 of a changing value, or by an index. A generic function over a `Map<K, V>`
 writes `K !canbe Mut` too.
 
-**Reads project, writes move.** [`get`](#fn-get) answers a projection of the value in
+**Reads project, writes move.** [`get`](#fn-mapget) answers a projection of the value in
 the map, so reading copies nothing, and a value of type `Mut X` may be
 changed in place through it; write `copy(get(m, k))` to keep one of your
 own. [`put`](#fn-put) and [`replace`](#fn-replace)
@@ -60,7 +60,7 @@ move the key and value into the map; [`remove`](#fn-remove) moves the value back
 and only reads the key you pass.
 
 **Proven keys.** `k is KeyOf(m)` tests that a key is present in one
-particular map; with the claim in its type, [`get`](#fn-get) answers the value
+particular map; with the claim in its type, [`get`](#fn-mapget) answers the value
 itself. [`put`](#fn-put) keeps the claim, since writing never removes a key; any other
 change to the map gives it up.
 
@@ -90,24 +90,29 @@ drop one of the two.
 | struct | [`MapEntriesIter`](#struct-mapentriesiter) | The iterator [`iter`](#fn-iter) answers: the map, borrowed, and the next slot to look at. |
 | struct | [`MapValuesIter`](#struct-mapvaluesiter) | The iterator [`values`](#fn-values) answers: the map, borrowed, and the next slot to look at. |
 | qualifier | [`KeyOf`](#qualifier-keyof) | The claim that a key is present in one particular map. |
-| fn | [`Map`](#fn-map) | Builds a map from entries written as pairs, in order; with none, an empty map. |
+| fn | [`Map.new`](#fn-mapnew) | Builds a map from entries written as pairs, in order; with none, an empty map. |
+| fn | [`Map.Mut.new`](#fn-mapmutnew) | [`Map.new`](#fn-mapnew), answering a mutable map: `Mut Map()` is an empty map to fill. |
 | fn | [`map_by`](#fn-map_by) | Builds a map from a given number of entries, each computed from its index. |
 | fn | [`mut_map_by`](#fn-mut_map_by) | [`map_by`](#fn-map_by), answering a mutable map. |
-| fn | [`to_map`](#fn-to_map) | Builds a map from a list of `(key, value)` pairs, in list order. |
-| fn | [`get`](#fn-get) | The value stored under a key, or `None` when the key is absent. |
+| fn | [`List.to_map`](#fn-listto_map) | Builds a map from a list of `(key, value)` pairs, in list order. |
+| fn | [`List.to_map_by`](#fn-listto_map_by) | [`to_map`](#fn-listto_map) from a list of anything, with a function saying what key and value each element becomes. |
+| fn | [`Map.get`](#fn-mapget) | The value stored under a key, or `None` when the key is absent. |
 | fn | [`put`](#fn-put) | Stores a value under a key, replacing any value already there. |
 | fn | [`replace`](#fn-replace) | Stores a value under a key and answers the value that was there, or `None` for a new key. |
 | fn | [`remove`](#fn-remove) | Removes the entry under a key and answers its value, or `None` when there was none. |
 | fn | [`contains_key`](#fn-contains_key) | Whether the map holds an entry under a key. |
+| fn | [`KeyOf.get`](#fn-keyofget) | [`get`](#fn-mapget) at a key proven present: answers the value itself, with no `None` to handle. |
 | fn | [`size`](#fn-size) | The number of entries in the map. |
 | fn | [`drain`](#fn-drain) | Consumes the map and hands every value to a function, in insertion order. |
 | fn | [`to_str`](#fn-to_str) | The text form of a map, `{a: 1, b: 2}` in insertion order: what `"${m}"` prints. |
 | fn | [`eq`](#fn-eq) | Whether two maps hold the same keys with equal values, in any order: what `a == b` means for maps. |
 | fn | [`hash`](#fn-hash) | The hash of a map, from its entries' hashes in any order: it agrees with a map's `==`, which ignores order, so a map can be a key. |
 | fn | [`keys`](#fn-keys) | Walks a map's keys, in insertion order. |
-| fn | [`next`](#fn-next) | Answers the key at the iterator's position and moves past it, or the end once every key has been emitted. |
+| fn | [`MapKeyIter.next`](#fn-mapkeyiternext) | Answers the key at the iterator's position and moves past it, or the end once every key has been emitted. |
 | fn | [`iter`](#fn-iter) | A fresh iterator over the map's entries, in insertion order: what `for` over a map walks. |
+| fn | [`MapEntriesIter.next`](#fn-mapentriesiternext) | Answers the next entry and moves past it, or the end once every entry has been emitted. |
 | fn | [`values`](#fn-values) | Walks a map's values in insertion order, each borrowed from the map. |
+| fn | [`MapValuesIter.next`](#fn-mapvaluesiternext) | Answers the next value and moves past it, or the end once every value has been emitted. |
 
 ## Types
 
@@ -217,7 +222,7 @@ The claim that a key is present in one particular map.
 
 `k is KeyOf(m)` tests it, by [`contains_key`](#fn-contains_key). The claim is about `m`
 itself: `KeyOf(m) Str` and `KeyOf(m2) Str` are different facts. With it,
-[`get`](#fn-get) answers the value itself. Writing with [`put`](#fn-put) keeps every
+[`get`](#fn-mapget) answers the value itself. Writing with [`put`](#fn-put) keeps every
 `KeyOf` claim on the map, since it never removes a key; any other change
 to the map gives them up. See the Dependent Qualifiers topic.
 
@@ -232,10 +237,10 @@ if k is KeyOf(m) {
 
 ## Functions
 
-### fn Map
+### fn Map.new
 
 ```rust
-fn Map<K !canbe Mut, V canbe linear>(...entries: Array<(K, V)>) [] -> Map<K, V>(?hash, ?eq) => !entries
+fn Map.new<K !canbe Mut, V canbe linear>(...entries: Array<(K, V)>) [] -> Map<K, V>(?hash, ?eq) => !entries
 ```
 
 Builds a map from entries written as pairs, in order; with none, an
@@ -252,12 +257,15 @@ call site, or by the ones passed as `hash = ...` and `eq = ...`.
 let ages = Map("ada": 36, "grace": 45)
 let twice = Map("a": 1, "b": 2, "a": 3)  // {a: 3, b: 2}
 ```
+`Map.new(...)` is the constructor by its full name.
+
+### fn Map.Mut.new
 
 ```rust
-fn Mut Map<K !canbe Mut, V canbe linear>(...entries: Array<(K, V)>) [] -> Mut Map<K, V>(?hash, ?eq) => !entries
+fn Map.Mut.new<K !canbe Mut, V canbe linear>(...entries: Array<(K, V)>) [] -> Mut Map<K, V>(?hash, ?eq) => !entries
 ```
 
-[`Map`](#type-map), answering a mutable map: `Mut Map()` is an empty map to fill.
+[`Map.new`](#fn-mapnew), answering a mutable map: `Mut Map()` is an empty map to fill.
 
 ```rust
 let seen: Mut Map<Str, Int> = Mut Map()
@@ -288,10 +296,10 @@ fn mut_map_by<K !canbe Mut, V canbe linear, [E]>(size: Int, init: (Int) [E] -> (
 
 [`map_by`](#fn-map_by), answering a mutable map.
 
-### fn to_map
+### fn List.to_map
 
 ```rust
-fn to_map<K !canbe Mut, V>(pairs: List<(K, V)>) [] -> Map<K, V>(?hash, ?eq)
+fn List.to_map<K !canbe Mut, V>(pairs: List<(K, V)>) [] -> Map<K, V>(?hash, ?eq)
 ```
 
 Builds a map from a list of `(key, value)` pairs, in list order.
@@ -303,22 +311,24 @@ let pairs = List(("a", 1), ("b", 2))
 let m = to_map(pairs)                    // {a: 1, b: 2}
 ```
 
+### fn List.to_map_by
+
 ```rust
-fn to_map<T, K !canbe Mut, V, [E]>(items: List<T>, entry: (T) [E] -> (K, V)) [E] -> Map<K, V>(?hash, ?eq)
+fn List.to_map_by<T, K !canbe Mut, V, [E]>(items: List<T>, entry: (T) [E] -> (K, V)) [E] -> Map<K, V>(?hash, ?eq)
 ```
 
-[`to_map`](#fn-to_map) from a list of anything, with a function saying what key and
+[`to_map`](#fn-listto_map) from a list of anything, with a function saying what key and
 value each element becomes.
 
 ```rust
 let words = List("pear", "fig")
-let lengths = to_map(words, (w) -> (w, size(w)))   // {pear: 4, fig: 3}
+let lengths = to_map_by(words, (w) -> (w, size(w)))   // {pear: 4, fig: 3}
 ```
 
-### fn get
+### fn Map.get
 
 ```rust
-fn get<K !canbe Mut, V>(map: Map<K, V>(?hash, ?eq), key: K) [] -> (V in map)?
+fn Map.get<K !canbe Mut, V>(map: Map<K, V>(?hash, ?eq), key: K) [] -> (V in map)?
 ```
 
 The value stored under a key, or `None` when the key is absent.
@@ -346,13 +356,6 @@ fn restock(stock: Map<Str, Mut Item>) -> None {
     item.qty = item.qty + 10             // the map's own item changes
 }
 ```
-
-```rust
-fn get<K !canbe Mut, V>(map: Map<K, V>(?hash, ?eq), key: KeyOf(map) K) [] -> V in map
-```
-
-[`get`](#fn-get) at a key proven present: answers the value itself, with no `None` to
-handle.
 
 ### fn put
 
@@ -420,7 +423,16 @@ fn contains_key<K !canbe Mut, V>(map: Map<K, V>(?hash, ?eq), key: K) [] -> Bool
 Whether the map holds an entry under a key.
 
 To use the value as well, test `k is KeyOf(m)` instead: it answers the
-same question and lets [`get`](#fn-get) answer the value itself.
+same question and lets [`get`](#fn-mapget) answer the value itself.
+
+### fn KeyOf.get
+
+```rust
+fn KeyOf.get<K !canbe Mut, V>(map: Map<K, V>(?hash, ?eq), key: KeyOf(map) K) [] -> V in map
+```
+
+[`get`](#fn-mapget) at a key proven present: answers the value itself, with no `None` to
+handle.
 
 ### fn size
 
@@ -524,28 +536,14 @@ for name in stock.keys() {
 }
 ```
 
-### fn next
+### fn MapKeyIter.next
 
 ```rust
-fn next<K>(p: Mut MapKeyIter<K>) [] -> K? => p: Mut
+fn MapKeyIter.next<K>(p: Mut MapKeyIter<K>) [] -> K? => p: Mut
 ```
 
 Answers the key at the iterator's position and moves past it, or the end
 once every key has been emitted.
-
-```rust
-fn next<K !canbe Mut, V>(p: Mut MapEntriesIter<K, V>(?l)) [] -> MapEntry<K, V>(?l)? => p: Mut
-```
-
-Answers the next entry and moves past it, or the end once every entry has
-been emitted.
-
-```rust
-fn next<K !canbe Mut, V>(p: Mut MapValuesIter<K, V>(?l)) [] -> (V in ?l)? => p: Mut
-```
-
-Answers the next value and moves past it, or the end once every value has
-been emitted.
 
 ### fn iter
 
@@ -566,6 +564,15 @@ let walk = iter(scores)
 let first = next(walk)                   // the entry ada: 3
 ```
 
+### fn MapEntriesIter.next
+
+```rust
+fn MapEntriesIter.next<K !canbe Mut, V>(p: Mut MapEntriesIter<K, V>(?l)) [] -> MapEntry<K, V>(?l)? => p: Mut
+```
+
+Answers the next entry and moves past it, or the end once every entry has
+been emitted.
+
 ### fn values
 
 ```rust
@@ -581,4 +588,13 @@ for age in values(ages) {
     total = total + age                  // 81 at the end
 }
 ```
+
+### fn MapValuesIter.next
+
+```rust
+fn MapValuesIter.next<K !canbe Mut, V>(p: Mut MapValuesIter<K, V>(?l)) [] -> (V in ?l)? => p: Mut
+```
+
+Answers the next value and moves past it, or the end once every value has
+been emitted.
 

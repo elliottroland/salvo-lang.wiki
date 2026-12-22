@@ -3,8 +3,8 @@
 Module **`std.codec`**
 
 Salvo's canonical encoding of values as bytes: what actors send across the
-network ([`std.net`](std-net)), what a stream's `write_value` and `read_value` write
-and read ([`std.stream`](std-stream)), and what a program may use to store or send
+network ([`std/net/`](std-net)), what a stream's `write_value` and `read_value` write
+and read ([`std/stream/`](std-stream)), and what a program may use to store or send
 values of its own.
 
 The encoding is defined by the language, not by a backend, so the bytes

@@ -10,22 +10,22 @@ whose answer depends on how the process was launched says so in its
 signature, as one that reads the clock or the console does. `main`
 provides the host's arguments with `use HostArgs()`, and `args()` answers
 them as a `List<Str>`, in order, without the program name. Not part of
-`std.core`, so it is imported: `import std.args`.
+`std.core`, so it is imported: `import std/args/`.
 
 Most programs do not walk that list themselves. A struct describes the
 command line, one field per option or positional argument, and the
-clause `: FromArgs<self> by args` derives a parser for it at compile
+clause `: FromArgs<self> by args/` derives a parser for it at compile
 time. The parser answers the struct itself, so the program reads its
 options as typed fields, and an option added later is parsed, checked
 and listed in the help with nothing else to update. A field's doc comment
 is its help text, and the struct's is the command's description.
 
 ```rust
-import std.args
-import std.process
+import std/args/
+import std/process/
 
 // Count the lines of files.
-struct Lines : FromArgs<self> by args {
+struct Lines : FromArgs<self> by args/ {
     // Skip lines that are empty.
     Short('b') skip_blank: Bool
     // Stop after this many lines of each file.
@@ -96,7 +96,7 @@ Three qualifiers say what a type cannot: [`Short`](#qualifier-short) adds a one-
 names a command when its struct's name will not do.
 
 **The command line.** The conventions are the common Unix ones (the
-splitting is [`std.args.lex`](std-args-lex)'s):
+splitting is [`std/args/lex/`](std-args-lex)'s):
 
 - `--max 20` and `--max=20`; `-n 20` and `-n20`.
 - One-letter switches bundle: `-bv` is `-b -v`, and `-bn20` is
@@ -143,7 +143,7 @@ options that no type states, such as `--min` at most `--max`, is a
 after the parse. The Command-line tools topic tells the whole story.
 
 **Mistakes in the declaration.** What the derive can see is wrong is an
-error where the struct says `by args`: a `Bool` positional, `Short` on a
+error where the struct says `by args/`: a `Bool` positional, `Short` on a
 positional, a struct-typed positional. The rest is checked each time the
 parser starts, so the program's first run stops with a message rather
 than a user's run misbehaving: two options with one long or short name,
@@ -194,8 +194,8 @@ writing parsers by hand.
 | fn | [`args_or_exit`](#fn-args_or_exit) | Parses a command line into a `T`, a struct that derives `FromArgs`, or ends the process: what a tool's `main` calls. |
 | fn | [`parse_valid`](#fn-parse_valid) | Parses a command line into a `T` and checks it with a `validate` function, answering what `validate` answers: usually a qualified type that the rest of the program can demand, such as `Valid Range`. |
 | fn | [`valid_args_or_exit`](#fn-valid_args_or_exit) | [`parse_valid`](#fn-parse_valid), ending the process on help or errors as [`args_or_exit`](#fn-args_or_exit) does: what the `main` of a tool with a `validate` calls. |
-| fn | [`arg_spec`](#fn-arg_spec) | The [`Spec`](#struct-spec) of a struct `T`, built from its fields: what `: FromArgs<self> by args` stamps as the struct's `arg_spec`. |
-| fn | [`from_found`](#fn-from_found) | A struct `T` from what a scan of its command line found: what `: FromArgs<self> by args` stamps as the struct's `from_found`. |
+| fn | [`arg_spec`](#fn-arg_spec) | The [`Spec`](#struct-spec) of a struct `T`, built from its fields: what `: FromArgs<self> by args/` stamps as the struct's `arg_spec`. |
+| fn | [`from_found`](#fn-from_found) | A struct `T` from what a scan of its command line found: what `: FromArgs<self> by args/` stamps as the struct's `from_found`. |
 
 ## Types
 
@@ -382,7 +382,7 @@ successfully. A sub-command's `--help` answers that command's help.
 
 ```rust
 // Copy a file.
-struct Copy : FromArgs<self> by args {
+struct Copy : FromArgs<self> by args/ {
     Positional from: Str
     Positional to: Str
 }
@@ -473,7 +473,7 @@ print the help or usage itself:
 
 ```rust
 // Copy a file.
-struct Copy : FromArgs<self> by args {
+struct Copy : FromArgs<self> by args/ {
     // Overwrite what is there.
     Short('f') force: Bool
     Positional from: Str
@@ -633,7 +633,7 @@ as it starts; a positional cannot have one.
 
 ```rust
 // Copy a file.
-struct Copy : FromArgs<self> by args {
+struct Copy : FromArgs<self> by args/ {
     // Overwrite what is there.
     Short('f') force: Bool
     // Copies of the old file to keep.
@@ -662,7 +662,7 @@ Usage shows positionals as `<from>`, `[<backup>]` and `<files>...`.
 
 ```rust
 // Remove files.
-struct Remove : FromArgs<self> by args {
+struct Remove : FromArgs<self> by args/ {
     // What to remove.
     Positional first: Str
     // More to remove.
@@ -697,14 +697,14 @@ by [`Named`](#qualifier-named). Help lists the commands with their structs' doc 
 type Command = Clone | Init
 
 // Manage a repository.
-struct Git : FromArgs<self> by args {
+struct Git : FromArgs<self> by args/ {
     // Print more.
     Short('v') verbose: Bool
     Subcommand command: Command
 }
 
 // Copy a repository.
-struct Clone : FromArgs<self> by args {
+struct Clone : FromArgs<self> by args/ {
     // Where from.
     Positional url: Str
     // How many commits to fetch.
@@ -712,7 +712,7 @@ struct Clone : FromArgs<self> by args {
 }
 
 // Create a repository.
-struct Init : FromArgs<self> by args {
+struct Init : FromArgs<self> by args/ {
     // Where; the current directory if left out.
     Positional dir: Str?
 }
@@ -748,7 +748,7 @@ sub-command.
 ```rust
 // Remove a file.
 Named("rm")
-struct Remove : FromArgs<self> by args {
+struct Remove : FromArgs<self> by args/ {
     Positional path: Str
 }
 ```
@@ -767,7 +767,7 @@ fns FromArgs<T> {
 ```
 
 What makes a struct `T` parseable from a command line. A struct gets it
-by declaring `: FromArgs<self> by args`, which derives both functions
+by declaring `: FromArgs<self> by args/`, which derives both functions
 from its fields at compile time; [`parse_args`](#fn-parse_args) and the other parse
 functions find them at the call site, picked by the type the call is
 expected to answer.
@@ -778,34 +778,34 @@ options, shown in help under the field's doc comment or the struct's:
 
 ```rust
 // Network options.
-struct Net : FromArgs<self> by args {
+struct Net : FromArgs<self> by args/ {
     // Address to bind.
     host: Str = "127.0.0.1"
     Short('p') port: Int = 8080
 }
 
-struct Tls : FromArgs<self> by args {
+struct Tls : FromArgs<self> by args/ {
     // Certificate file.
     cert: Str
     // Private key file.
     key: Str
 }
 
-struct FromUrl : FromArgs<self> by args {
+struct FromUrl : FromArgs<self> by args/ {
     url: Str
 }
 
-struct FromFile : FromArgs<self> by args {
+struct FromFile : FromArgs<self> by args/ {
     file: Str
 }
 
 // Read standard input.
-struct FromStdin : FromArgs<self> by args {}
+struct FromStdin : FromArgs<self> by args/ {}
 
 type Source = FromUrl | FromFile | FromStdin
 
 // Fetch a document.
-struct Fetch : FromArgs<self> by args {
+struct Fetch : FromArgs<self> by args/ {
     net: Net
     // TLS (give both or neither).
     tls: Tls?
@@ -863,7 +863,7 @@ it after the errors, without a newline at the end.
 
 ```rust
 // Copy a file.
-struct Copy : FromArgs<self> by args {
+struct Copy : FromArgs<self> by args/ {
     Short('f') force: Bool
     Positional from: Str
     Positional to: Str
@@ -894,7 +894,7 @@ text ends in a newline.
 
 ```rust
 // Copy a file.
-struct Copy : FromArgs<self> by args {
+struct Copy : FromArgs<self> by args/ {
     // Overwrite what is there.
     Short('f') force: Bool
     Positional from: Str
@@ -942,7 +942,7 @@ type or fail its qualifiers.
 
 ```rust
 // Copy a file.
-struct Copy : FromArgs<self> by args {
+struct Copy : FromArgs<self> by args/ {
     // Overwrite what is there.
     Short('f') force: Bool
     Positional from: Str
@@ -980,7 +980,7 @@ so a program rarely does.
 
 ```rust
 // Copy a repository.
-struct Clone : FromArgs<self> by args {
+struct Clone : FromArgs<self> by args/ {
     Positional url: Str
 }
 
@@ -1016,10 +1016,10 @@ errors it prints each to standard error as `error: …`, then the usage
 line and a pointer to `--help`, and exits with status 2.
 
 ```rust
-import std.process
+import std/process/
 
 // Copy a file.
-struct Copy : FromArgs<self> by args {
+struct Copy : FromArgs<self> by args/ {
     // Overwrite what is there.
     Short('f') force: Bool
     Positional from: Str
@@ -1071,9 +1071,9 @@ every parse error, or the one error it threw; help is answered as
 [`parse_args`](#fn-parse_args) answers it.
 
 ```rust
-import std.throw
+import std/throw/
 
-struct Range : FromArgs<self> by args {
+struct Range : FromArgs<self> by args/ {
     // Smallest.
     min: Int = 0
     // Largest.
@@ -1125,10 +1125,10 @@ fn valid_args_or_exit<T, V>(args: List<Str>, validate: (T) [Throw<ArgError>] -> 
 does: what the `main` of a tool with a `validate` calls.
 
 ```rust
-import std.process
-import std.throw
+import std/process/
+import std/throw/
 
-struct Range : FromArgs<self> by args {
+struct Range : FromArgs<self> by args/ {
     min: Int = 0
     max: Int = 10
 }
@@ -1167,7 +1167,7 @@ comptime fn arg_spec<T is Struct>() [] -> Spec<T>
 ```
 
 The [`Spec`](#struct-spec) of a struct `T`, built from its fields: what `: FromArgs<self>
-by args` stamps as the struct's `arg_spec`. Each field is one option or
+by args/` stamps as the struct's `arg_spec`. Each field is one option or
 positional, as the module doc describes, a struct-typed field adds its
 group's options, and a `Subcommand` field the commands of its union.
 
@@ -1178,7 +1178,7 @@ comptime fn from_found<T is Struct>(found: Found) [] -> Result<T is Struct, NonE
 ```
 
 A struct `T` from what a scan of its command line found: what `:
-FromArgs<self> by args` stamps as the struct's `from_found`.
+FromArgs<self> by args/` stamps as the struct's `from_found`.
 
 Every value is first checked against its field's type, each failure an
 error after the scan's own. When there are no errors, `T` is built from

@@ -11,8 +11,8 @@ send to a proxy, an answer to a reply minted elsewhere, a credit and a
 handshake into **frames**: Salvo values in the canonical wire encoding,
 the same bytes on both backends.
 
-Like [`std.runtime`](std-runtime), whose service it is, this module is std's own: a
-program reaches it through [`std.net`](std-net) and [`std.codec`](std-codec), and through
+Like [`std/runtime/`](std-runtime), whose service it is, this module is std's own: a
+program reaches it through [`std/net/`](std-net) and [`std/codec/`](std-codec), and through
 addresses and replies that arrive in messages. A process is one node
 and may host more ([`new_node`](#fn-new_node)), each with pools of its own ([`pool_at`](#fn-pool_at)),
 which is how two nodes run in one process over an in-memory transport.
@@ -54,9 +54,9 @@ faulted, with the reason "node left". Watchers of those proxies are sent
 an `Exit`, senders waiting for credit stop, and later sends do nothing.
 
 ```rust
-import std.net
-import std.codec
-import std.time
+import std/net/
+import std/codec/
+import std/time/
 
 actor effect Counter {
     send fn bump(n: Int)
@@ -82,7 +82,7 @@ handler Counting() for Ordered Counter {
 // Brings up the node the calling thread belongs to: its wire actors on a
 // pool of that node, and its route.
 fn bring_up(at: NodeEndpoint) [Transport, spawn] -> None => at {
-    let _connected = connect(copy(at), pool(1))
+    let _connected = connect_on(copy(at), pool(1))
 }
 
 actor effect Boot {
@@ -257,7 +257,7 @@ comes from, and the one a pool made here belongs to.
 fn adopt(pool: Int) [] -> None
 ```
 
-Records that `pool` belongs to the calling thread's node. [`std.core.actor`](std-core-actor)'s
+Records that `pool` belongs to the calling thread's node. [`std/core/actor/`](std-core-actor)'s
 `pool` calls it, so a pool made inside an actor on a virtual node belongs
 to that node.
 
@@ -397,7 +397,7 @@ fn connected() [] -> Bool
 ```
 
 Whether the current node is on the wire: its outbound hook is bound.
-What [`std.net`](std-net)'s `connected` answers.
+What [`std/net/`](std-net)'s `connected` answers.
 
 ### fn credits
 
@@ -416,7 +416,7 @@ fn pending(addr: Int) [] -> Int
 
 How much work is in front of the actor at `addr`: for a local actor, the
 messages in its mailbox; for a proxy, the messages sent through it whose
-credit has not come back. What [`std.net`](std-net)'s `pending` answers, and what a
+credit has not come back. What [`std/net/`](std-net)'s `pending` answers, and what a
 least-loaded route reads.
 
 ### fn watch_control

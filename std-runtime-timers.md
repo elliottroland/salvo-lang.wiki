@@ -2,12 +2,12 @@
 
 Module **`std.runtime.timers`**
 
-The deadline service behind [`std.time`](std-time)'s timers: one thread that answers
+The deadline service behind [`std/time/`](std-time)'s timers: one thread that answers
 every pending deadline in the program when it comes due, and runs only
 while there is one.
 
 This is std's own module, as everything under `std.runtime` is: a program
-cannot import it. Programs set timers through [`std.time`](std-time), whose
+cannot import it. Programs set timers through [`std/time/`](std-time), whose
 [`DefaultTimer`](std-time#handler-defaulttimer) handler hands each `after` to [`after_nanos`](#fn-after_nanos) here:
 
 ```rust
@@ -49,7 +49,7 @@ stopped. Each time the wheel wakes it scans every pending deadline, so a
 wake costs time linear in the number pending.
 
 **In an actor test there is no wheel.** On the virtual runtime (see
-[`std.test.actor`](std-test-actor)) a deadline goes into the same table, and the scheduler,
+[`std/test/actor/`](std-test-actor)) a deadline goes into the same table, and the scheduler,
 once nothing else can run, moves the virtual clock to the earliest
 deadline and answers everything due there. `Fired.at` is then exactly the
 deadline. [`reset_timers`](#fn-reset_timers) empties the table for each new actor test.
@@ -76,7 +76,7 @@ Returns at once: the deadline is registered and the reply is answered
 later, as a separate activation, never inside this call. A delay of zero
 or less fires as soon as the wheel runs. `Fired.at` is the reading when
 the deadline was found due, which is never before it. Programs reach this
-through [`std.time`](std-time)'s [`DefaultTimer`](std-time#handler-defaulttimer).
+through [`std/time/`](std-time)'s [`DefaultTimer`](std-time#handler-defaulttimer).
 
 ```rust
 // Inside std: wait 10 ms.

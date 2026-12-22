@@ -26,9 +26,9 @@ change; `Mut List(1, 2, 3)` builds one that [`add`](#fn-add), [`insert_at`](#fn-
 [`remove_first`](#fn-remove_first) and the other mutators accept. Whether the *elements* can be
 changed in place is a separate question, answered by the element type: a
 `List<Mut Counter>` has a fixed length, but each counter can be changed
-through [`get`](#fn-get) or [`update`](#fn-update).
+through [`get`](#fn-listget) or [`update`](#fn-update).
 
-**Reads project, writes move.** [`get`](#fn-get), [`first`](#fn-first), [`last`](#fn-last) and a `for` loop
+**Reads project, writes move.** [`get`](#fn-listget), [`first`](#fn-listfirst), [`last`](#fn-last) and a `for` loop
 answer the list's own element as a projection: nothing is copied, the
 projection can live no longer than the list keeps its shape, and it may be
 written through exactly when the element type is `Mut X`. Write
@@ -39,7 +39,7 @@ you.
 
 **Indices answer rather than fail.** Indices count from 0, and a negative
 index is out of range rather than counted from the back. Out of range, a
-read answers `None`, [`insert_at`](#fn-insert_at) hands the element back and [`swap`](#fn-swap) answers
+read answers `None`, [`insert_at`](#fn-insert_at) hands the element back and [`swap`](#fn-idxswap) answers
 `false`; nothing here throws, and both backends behave the same.
 
 **Claims a list's type can carry.** A qualifier on the type records a
@@ -47,11 +47,11 @@ fact the compiler has proven, and some functions here demand one so that
 they can answer outright instead of with an optional:
 
 - `NonEmpty`: a list built with at least one element, or just added to,
-  is known non-empty, and [`first`](#fn-first) then answers the element itself.
+  is known non-empty, and [`first`](#fn-listfirst) then answers the element itself.
   `xs is NonEmpty` tests it; removing an element gives it up.
 - `Idx(xs) Int`: an index proven in range for `xs`, by `i is Idx(xs)` or by
-  walking `indices(xs)`. With one, [`get`](#fn-get) answers the element
-  itself, and [`swap`](#fn-swap), [`replace`](#fn-replace) and [`update`](#fn-update) cannot miss. Adding,
+  walking `indices(xs)`. With one, [`get`](#fn-listget) answers the element
+  itself, and [`swap`](#fn-idxswap), [`replace`](#fn-replace) and [`update`](#fn-update) cannot miss. Adding,
   swapping and writing in place keep the proof; removing gives it up.
 - [`Sorted`](#qualifier-sorted): established by [`sort`](#fn-sort) and [`mut_sort`](#fn-mut_sort), kept by [`add_sorted`](#fn-add_sorted),
   and demanded by [`binary_search`](#fn-binary_search).
@@ -74,7 +74,7 @@ if i is Idx(xs) {
 used exactly once (see the Linear Types topic), and is then linear
 itself: it has to be drained or handed on. Its surface is the moves:
 [`add`](#fn-add) and [`append`](#fn-append) put elements in, [`remove_first`](#fn-remove_first), [`remove_last`](#fn-remove_last) and
-[`remove_at`](#fn-remove_at) take them out, [`swap`](#fn-swap) reorders them, and [`drain`](#fn-drain) ends the list
+[`remove_at`](#fn-remove_at) take them out, [`swap`](#fn-idxswap) reorders them, and [`drain`](#fn-drain) ends the list
 by handing every element to a function that consumes it. What would drop
 an element is missing on purpose: there is no `clear`, and no write at an
 unproven index.
@@ -111,12 +111,16 @@ fn redeem_all() [use] -> None {
 | struct | [`ListEnumerateIter`](#struct-listenumerateiter) | The iterator [`enumerate`](#fn-enumerate) and [`enumerate_rev`](#fn-enumerate_rev) answer: the list, borrowed, the index of the next element, and the direction. |
 | qualifier | [`Sorted`](#qualifier-sorted) | The claim that a list's elements are in order, under a named ordering. |
 | fns | [`Get`](#fns-get) | The accessor a generic algorithm needs to reach an element in place: given a container and a position, a projection of the element there. |
-| fn | [`List`](#fn-list) | Builds a list of the elements written, in order; with none, an empty list. |
+| fn | [`List.new_empty`](#fn-listnew_empty) | Builds an empty list: `List<Int>()` calls this constructor, `List.new_empty<Int>()` names it. |
+| fn | [`List.new`](#fn-listnew) | Builds a list of the elements written, in order; `List(1, 2, 3)` calls this constructor. |
+| fn | [`List.Mut.new_empty`](#fn-listmutnew_empty) | [`List.new_empty`](#fn-listnew_empty), mutable: `Mut List<Int>()` is an empty list to fill. |
+| fn | [`List.Mut.new`](#fn-listmutnew) | [`List.new`](#fn-listnew), mutable, with at least one element: `Mut List(1, 2)` is a `NonEmpty Mut List<Int>`, so the answer is known non-empty. |
 | fn | [`append`](#fn-append) | Moves every element of an array onto the end of a list, in order, spending the array. |
 | fn | [`list_by`](#fn-list_by) | Builds a list of a given size, each element computed from its index. |
 | fn | [`mut_list_by`](#fn-mut_list_by) | [`list_by`](#fn-list_by), answering a mutable list. |
-| fn | [`get`](#fn-get) | The element at an index, or `None` when the index is out of range. |
-| fn | [`swap`](#fn-swap) | Exchanges two elements of a list, at indices proven in range. |
+| fn | [`List.get`](#fn-listget) | The element at an index, or `None` when the index is out of range. |
+| fn | [`Idx.get`](#fn-idxget) | [`get`](#fn-listget) at an index proven in range: answers the element itself, with no `None` to handle. |
+| fn | [`Idx.swap`](#fn-idxswap) | Exchanges two elements of a list, at indices proven in range. |
 | fn | [`replace`](#fn-replace) | Writes a value at an index proven in range and answers the element it displaced. |
 | fn | [`update`](#fn-update) | Changes the element at an index proven in range, in place, by handing a writable projection of it to a function. |
 | fn | [`add`](#fn-add) | Adds an element at the end of the list, moving it in. |
@@ -124,9 +128,11 @@ fn redeem_all() [use] -> None {
 | fn | [`remove_at`](#fn-remove_at) | Takes the element at an index out of the list, or answers `None` when the index is out of range. |
 | fn | [`insert_at`](#fn-insert_at) | Puts an element at an index, shifting the elements from there on up by one, or hands it back when the index is out of range. |
 | fn | [`remove_range`](#fn-remove_range) | Takes the elements from one index up to (not including) another out of the list, and answers them as a new list, in order. |
+| fn | [`List.swap`](#fn-listswap) | [`swap`](#fn-idxswap) at indices not proven in range: answers, wrapped in a `Checked`, whether it swapped. |
 | fn | [`drain`](#fn-drain) | Consumes the list and hands every element to a function, in order. |
 | fn | [`remove_last`](#fn-remove_last) | Takes the last element out of the list, or answers `None` when it is empty. |
-| fn | [`first`](#fn-first) | The first element, borrowed, or `None` when the list is empty. |
+| fn | [`List.first`](#fn-listfirst) | The first element, borrowed, or `None` when the list is empty. |
+| fn | [`NonEmpty.first`](#fn-nonemptyfirst) | [`first`](#fn-listfirst) of a list known non-empty: answers the element itself. |
 | fn | [`size`](#fn-size) | The number of elements in the list, in O(1), a list of places included. |
 | fn | [`last`](#fn-last) | The last element, borrowed, or `None` when the list is empty. |
 | fn | [`is_empty`](#fn-is_empty) | Whether the list has no elements. |
@@ -134,7 +140,10 @@ fn redeem_all() [use] -> None {
 | fn | [`remove_back`](#fn-remove_back) | Takes the last elements out of the list, a given number of them, and answers them as a new list, in order. |
 | fn | [`remove_front_while`](#fn-remove_front_while) | Takes elements off the front of the list for as long as a predicate accepts them, and answers them as a new list, in order. |
 | fn | [`remove_back_while`](#fn-remove_back_while) | Takes elements off the back of the list for as long as a predicate accepts them, and answers them as a new list, in list order. |
-| fn | [`slice`](#fn-slice) | A slice of a list: the elements from one index up to (not including) another, viewed in place as an array. |
+| fn | [`List.slice`](#fn-listslice) | A slice of a list: the elements from one index up to (not including) another, viewed in place as an array. |
+| fn | [`Mut.slice`](#fn-mutslice) | [`slice`](#fn-listslice) of a `Mut` list: the slice may be written through, and its elements replaced and rearranged ([`std/core/array/`](std-core-array)'s [`swap`](#fn-idxswap), [`sort`](#fn-sort), [`reverse`](#fn-reverse), [`fill`](std-core-array#fn-fill)), which changes the list; it can never be resized. |
+| fn | [`List.slice_all`](#fn-listslice_all) | The whole list as a slice: how a function written over `Array<T>` is handed a list, at no cost. |
+| fn | [`Mut.slice_all`](#fn-mutslice_all) | [`slice`](#fn-listslice) of the whole of a `Mut` list, which may be written through. |
 | fn | [`find_first`](#fn-find_first) | The index of the first element a predicate accepts, or `None`. |
 | fn | [`find_last`](#fn-find_last) | The index of the last element a predicate accepts, or `None`. |
 | fn | [`index_of`](#fn-index_of) | The index of the first element equal to a value, or `None`. |
@@ -146,10 +155,12 @@ fn redeem_all() [use] -> None {
 | fn | [`partition`](#fn-partition) | Splits a list in two by a predicate: the elements it accepts, then the rest, each in list order. |
 | fn | [`reverse`](#fn-reverse) | Reverses the list in place. |
 | fn | [`iter`](#fn-iter) | A fresh iterator over the list, front to back. |
-| fn | [`next`](#fn-next) | Answers the element at the iterator's position and moves past it, or the end once the position is past the last element. |
+| fn | [`ListIter.next`](#fn-listiternext) | Answers the element at the iterator's position and moves past it, or the end once the position is past the last element. |
 | fn | [`reversed`](#fn-reversed) | Walks a list back to front, borrowing it. |
+| fn | [`ListReversedIter.next`](#fn-listreversediternext) | Answers the element at the walk's position and moves one back, or the end once the first element has been emitted. |
 | fn | [`enumerate`](#fn-enumerate) | Walks a list front to back, pairing each element with its index. |
 | fn | [`enumerate_rev`](#fn-enumerate_rev) | The pairs of [`enumerate`](#fn-enumerate), back to front: from the last index down to 0. |
+| fn | [`ListEnumerateIter.next`](#fn-listenumerateiternext) | Answers the next element with its index and moves on, or the end. |
 | fn | [`to_str`](#fn-to_str) | The text form of a list, `[1, 2, 3]`: what `"${xs}"` prints. |
 | fn | [`sort`](#fn-sort) | A sorted copy of a list, carrying the claim that it is sorted and by which ordering. |
 | fn | [`mut_sort`](#fn-mut_sort) | [`sort`](#fn-sort), answering a mutable list: how a `Mut Sorted List<T>`, which [`add_sorted`](#fn-add_sorted) inserts into, is obtained. |
@@ -323,18 +334,33 @@ fn bump_first(counters: List<Mut Counter>) -> None {
 
 ## Functions
 
-### fn List
+### fn List.new_empty
 
 ```rust
-fn List<T canbe linear>() [] -> List<T>
+fn List.new_empty<T canbe linear>() [] -> List<T>
 ```
 
-Builds a list of the elements written, in order; with none, an empty list.
+Builds an empty list: `List<Int>()` calls this constructor, `List.new_empty<Int>()` names it.
+
+The element type comes from where the list is used (`let xs: List<Int> = List()`)
+or is written (`List<Int>()`).
+
+```rust
+let empty: List<Int> = List()
+let named = List.new_empty<Int>()
+```
+
+### fn List.new
+
+```rust
+fn List.new<T canbe linear>(first: T, ...rest: Array<T>) [] -> NonEmpty List<T> => !first, !rest
+```
+
+Builds a list of the elements written, in order; `List(1, 2, 3)` calls this constructor.
 
 Writing at least one element proves the list is not empty, so
-`List(1, 2, 3)` is a `NonEmpty List<Int>` and [`first`](#fn-first) answers its element
-with no test. `List()` takes its element type from where it is used
-(`let xs: List<Int> = List()`), or from `List<Int>()`.
+`List(1, 2, 3)` is a `NonEmpty List<Int>` and `first` answers its element
+with no test.
 
 The elements are moved into the list, a spread with them: `List(a, ...xs)`
 spends the array `xs`. That is what lets a list of linear values be built
@@ -343,24 +369,19 @@ nothing would prove the list non-empty; [`append`](#fn-append) the array onto a
 `Mut List()` instead.
 
 ```rust
-let empty: List<Int> = List()
 let xs = List(1, 2, 3)
 let head = first(xs)                     // 1, an Int
 let more = List(0, ...array_of(4, 5))    // [0, 4, 5]
+let full = List.new(1, 2)                // the constructor by its full name
 ```
+
+### fn List.Mut.new_empty
 
 ```rust
-fn List<T canbe linear>(first: T, ...rest: Array<T>) [] -> NonEmpty List<T> => !first, !rest
+fn List.Mut.new_empty<T canbe linear>() [] -> Mut List<T>
 ```
 
-[`List`](#type-list) with at least one element: the answer is known non-empty.
-
-```rust
-fn Mut List<T canbe linear>() [] -> Mut List<T>
-```
-
-[`List`](#type-list), mutable: `Mut List()` is an empty list to fill, and
-`Mut List(1, 2)` a non-empty one.
+[`List.new_empty`](#fn-listnew_empty), mutable: `Mut List<Int>()` is an empty list to fill.
 
 On a `Mut List`, `NonEmpty` lasts until a mutation that can take it away:
 [`remove_at`](#fn-remove_at) or [`remove_first`](#fn-remove_first) gives it up, and [`add`](#fn-add) puts it back.
@@ -369,13 +390,22 @@ On a `Mut List`, `NonEmpty` lasts until a mutation that can take it away:
 let xs: Mut List<Int> = Mut List()
 add(xs, 7)
 let seven = first(xs)                    // 7, an Int: add made xs NonEmpty
+let named = List.Mut.new_empty<Int>()
 ```
+
+### fn List.Mut.new
 
 ```rust
-fn Mut List<T canbe linear>(first: T, ...rest: Array<T>) [] -> NonEmpty Mut List<T> => !first, !rest
+fn List.Mut.new<T canbe linear>(first: T, ...rest: Array<T>) [] -> NonEmpty Mut List<T> => !first, !rest
 ```
 
-`Mut List` with at least one element: the answer is known non-empty.
+[`List.new`](#fn-listnew), mutable, with at least one element: `Mut List(1, 2)` is a
+`NonEmpty Mut List<Int>`, so the answer is known non-empty.
+
+```rust
+let xs = Mut List(1, 2)
+add(xs, 3)
+```
 
 ### fn append
 
@@ -429,10 +459,10 @@ fn mut_list_by<T, [E]>(size: Int, init: (Int) [E] -> T) [E] -> Mut List<T>
 
 [`list_by`](#fn-list_by), answering a mutable list.
 
-### fn get
+### fn List.get
 
 ```rust
-fn get<T canbe linear>(list: List<T>, index: Int) [] -> (T in list)?
+fn List.get<T canbe linear>(list: List<T>, index: Int) [] -> (T in list)?
 ```
 
 The element at an index, or `None` when the index is out of range.
@@ -478,11 +508,13 @@ fn heal_second(squad: List<Mut Player>) -> None {
 }
 ```
 
+### fn Idx.get
+
 ```rust
-fn get<T canbe linear>(list: List<T>, index: Idx(list) Int) [] -> T in list
+fn Idx.get<T canbe linear>(list: List<T>, index: Idx(list) Int) [] -> T in list
 ```
 
-[`get`](#fn-get) at an index proven in range: answers the element itself, with no
+[`get`](#fn-listget) at an index proven in range: answers the element itself, with no
 `None` to handle.
 
 A call reaches this overload whenever the index's type carries
@@ -497,10 +529,10 @@ if i is Idx(xs) {
 }
 ```
 
-### fn swap
+### fn Idx.swap
 
 ```rust
-fn swap<T>(list: Mut List<T>, i: Idx(list) Int, j: Idx(list) Int) [] -> None => list: Mut
+fn Idx.swap<T>(list: Mut List<T>, i: Idx(list) Int, j: Idx(list) Int) [] -> None => list: Mut
 ```
 
 Exchanges two elements of a list, at indices proven in range.
@@ -516,27 +548,6 @@ let j = 2
 if i is Idx(xs) && j is Idx(xs) {
     swap(xs, i, j)                       // [3, 2, 1]
 }
-```
-
-```rust
-fn swap<T canbe linear>(list: Mut List<T>, i: Int, j: Int) [] -> Checked<Bool> => list: Mut
-```
-
-[`swap`](#fn-swap) at indices not proven in range: answers, wrapped in a `Checked`,
-whether it swapped.
-
-The answer is `false` when either index is out of range, and then
-nothing moved. A swap moves no value in or out of the list, so it is the
-one reordering a list of linear values allows.
-
-A swap that silently did nothing would be a bug with no symptom, so the
-answer is a [`Checked`](std-core-checked#struct-checked), which cannot be dropped by accident: `detach` it
-to read the answer, or `ignore` it to say that not looking is intended.
-
-```rust
-let xs = Mut List(1, 2)
-let swapped = detach(swap(xs, 0, 9))     // false: nothing moved
-ignore(swap(xs, 0, 1))                   // [2, 1]
 ```
 
 ### fn replace
@@ -703,6 +714,29 @@ let mid = remove_range(xs, 1, 3)         // [2, 3]; xs is [1, 4, 5]
 - `from` — the first index to remove
 - `to` — the index after the last one to remove
 
+### fn List.swap
+
+```rust
+fn List.swap<T canbe linear>(list: Mut List<T>, i: Int, j: Int) [] -> Checked<Bool> => list: Mut
+```
+
+[`swap`](#fn-idxswap) at indices not proven in range: answers, wrapped in a `Checked`,
+whether it swapped.
+
+The answer is `false` when either index is out of range, and then
+nothing moved. A swap moves no value in or out of the list, so it is the
+one reordering a list of linear values allows.
+
+A swap that silently did nothing would be a bug with no symptom, so the
+answer is a [`Checked`](std-core-checked#struct-checked), which cannot be dropped by accident: `detach` it
+to read the answer, or `ignore` it to say that not looking is intended.
+
+```rust
+let xs = Mut List(1, 2)
+let swapped = detach(swap(xs, 0, 9))     // false: nothing moved
+ignore(swap(xs, 0, 1))                   // [2, 1]
+```
+
 ### fn drain
 
 ```rust
@@ -751,10 +785,10 @@ let xs = Mut List(1, 2, 3)
 let three = remove_last(xs)              // 3; xs is [1, 2]
 ```
 
-### fn first
+### fn List.first
 
 ```rust
-fn first<T canbe linear>(list: List<T>) [] -> (T in list)?
+fn List.first<T canbe linear>(list: List<T>) [] -> (T in list)?
 ```
 
 The first element, borrowed, or `None` when the list is empty.
@@ -769,11 +803,13 @@ let ys = List(1, 2)
 let one = first(ys)                      // 1, an Int
 ```
 
+### fn NonEmpty.first
+
 ```rust
-fn first<T canbe linear>(list: NonEmpty List<T>) [] -> T in list
+fn NonEmpty.first<T canbe linear>(list: NonEmpty List<T>) [] -> T in list
 ```
 
-[`first`](#fn-first) of a list known non-empty: answers the element itself.
+[`first`](#fn-listfirst) of a list known non-empty: answers the element itself.
 
 ### fn size
 
@@ -864,10 +900,10 @@ let xs = Mut List(7, 3, 8, 9)
 let big = remove_back_while(xs, (x: Int) -> x > 5)      // [8, 9]; xs is [7, 3]
 ```
 
-### fn slice
+### fn List.slice
 
 ```rust
-fn slice<T>(list: List<T>, from: Int, to: Int) [] -> Array<T> in list
+fn List.slice<T>(list: List<T>, from: Int, to: Int) [] -> Array<T> in list
 ```
 
 A slice of a list: the elements from one index up to (not including)
@@ -885,12 +921,14 @@ let mid = slice(xs, 1, 3)                // [2, 3]
 println(size(mid))                       // 2
 ```
 
+### fn Mut.slice
+
 ```rust
-fn slice<T>(list: Mut List<T>, from: Int, to: Int) [] -> Mut Array<T> in list
+fn Mut.slice<T>(list: Mut List<T>, from: Int, to: Int) [] -> Mut Array<T> in list
 ```
 
-[`slice`](#fn-slice) of a `Mut` list: the slice may be written through, and its
-elements replaced and rearranged ([`std.core.array`](std-core-array)'s [`swap`](#fn-swap), [`sort`](#fn-sort),
+[`slice`](#fn-listslice) of a `Mut` list: the slice may be written through, and its
+elements replaced and rearranged ([`std/core/array/`](std-core-array)'s [`swap`](#fn-idxswap), [`sort`](#fn-sort),
 [`reverse`](#fn-reverse), [`fill`](std-core-array#fn-fill)), which changes the list; it can never be resized.
 
 ```rust
@@ -898,8 +936,10 @@ let xs = Mut List(4, 3, 2, 1)
 sort(slice(xs, 0, 2))                    // xs: [3, 4, 2, 1]
 ```
 
+### fn List.slice_all
+
 ```rust
-fn slice<T>(list: List<T>) [] -> Array<T> in list
+fn List.slice_all<T>(list: List<T>) [] -> Array<T> in list
 ```
 
 The whole list as a slice: how a function written over `Array<T>` is
@@ -907,14 +947,16 @@ handed a list, at no cost.
 
 ```rust
 let xs = Mut List(3, 1, 2)
-sort(slice(xs))                          // xs: [1, 2, 3]
+sort(slice_all(xs))                          // xs: [1, 2, 3]
 ```
+
+### fn Mut.slice_all
 
 ```rust
-fn slice<T>(list: Mut List<T>) [] -> Mut Array<T> in list
+fn Mut.slice_all<T>(list: Mut List<T>) [] -> Mut Array<T> in list
 ```
 
-[`slice`](#fn-slice) of the whole of a `Mut` list, which may be written through.
+[`slice`](#fn-listslice) of the whole of a `Mut` list, which may be written through.
 
 ### fn find_first
 
@@ -924,7 +966,7 @@ fn find_first<T, [E]>(list: List<T>, pick: (T) [E] -> Bool) [E] -> Idx(list) Int
 
 The index of the first element a predicate accepts, or `None`.
 
-The index answered is proven in range, so [`get`](#fn-get) at it answers the element
+The index answered is proven in range, so [`get`](#fn-listget) at it answers the element
 itself. O(n): the elements are tried front to back until one is accepted.
 
 ```rust
@@ -1077,28 +1119,14 @@ for x in taking(iter(xs), 2) {
 }
 ```
 
-### fn next
+### fn ListIter.next
 
 ```rust
-fn next<T>(p: Mut ListIter<T>(?l)) [] -> (T in ?l)? => p: Mut
+fn ListIter.next<T>(p: Mut ListIter<T>(?l)) [] -> (T in ?l)? => p: Mut
 ```
 
 Answers the element at the iterator's position and moves past it, or the
 end once the position is past the last element.
-
-```rust
-fn next<T>(p: Mut ListReversedIter<T>(?l)) [] -> (T in ?l)? => p: Mut
-```
-
-Answers the element at the walk's position and moves one back, or the
-end once the first element has been emitted.
-
-```rust
-fn next<T>(p: Mut ListEnumerateIter<T>(?l)) [] -> Enumerated<T>(?l)? => p: Mut
-```
-
-Answers the next element with its index and moves on, or the end. The
-emitted pair borrows the list.
 
 ### fn reversed
 
@@ -1119,6 +1147,15 @@ for x in reversed(xs) {
     println("${x}")                      // 3, 2, 1
 }
 ```
+
+### fn ListReversedIter.next
+
+```rust
+fn ListReversedIter.next<T>(p: Mut ListReversedIter<T>(?l)) [] -> (T in ?l)? => p: Mut
+```
+
+Answers the element at the walk's position and moves one back, or the
+end once the first element has been emitted.
 
 ### fn enumerate
 
@@ -1152,6 +1189,15 @@ for pair in enumerate_rev(xs) {
     println("${pair.index}: ${pair.elem}")   // 1: b, then 0: a
 }
 ```
+
+### fn ListEnumerateIter.next
+
+```rust
+fn ListEnumerateIter.next<T>(p: Mut ListEnumerateIter<T>(?l)) [] -> Enumerated<T>(?l)? => p: Mut
+```
+
+Answers the next element with its index and moves on, or the end. The
+emitted pair borrows the list.
 
 ### fn to_str
 
@@ -1238,7 +1284,7 @@ Only a sorted list is accepted: over an unordered one the answer would
 mean nothing. An element matches when the list's ordering ties it with
 the one asked for (`cmp(a, b) == 0`), not by `==`; with several matches,
 the lowest index is answered, on both backends. The index answered is
-proven in range, so [`get`](#fn-get) at it answers the element itself. The Rust
+proven in range, so [`get`](#fn-listget) at it answers the element itself. The Rust
 backend searches in O(log n); the Kotlin backend currently scans, O(n).
 
 ```rust

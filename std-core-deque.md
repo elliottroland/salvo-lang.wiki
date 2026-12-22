@@ -13,7 +13,7 @@ O(1); removing from the middle with [`remove_at`](#fn-remove_at) shifts elements
 O(n).
 
 ```rust
-let jobs: Mut Deque<Str> = mut_deque_of("b")
+let jobs: Mut Deque<Str> = Mut Deque("b")
 add_last(jobs, "c")
 add_first(jobs, "a")
 let next = remove_first(jobs)            // "a", as a Str?
@@ -21,11 +21,11 @@ let back = remove_last(jobs)             // "c"
 println("${jobs}")                       // [b]
 ```
 
-**Like a list.** Reads project: [`get`](#fn-get), [`first`](#fn-first) and [`last`](#fn-last) answer the
+**Like a list.** Reads project: [`get`](#fn-dequeget), [`first`](#fn-first) and [`last`](#fn-last) answer the
 deque's own element, which may be written through in place when the
 element type is `Mut X`. Writes move: elements go in and come out by move. An index
 counts from the front and answers `None` when out of range; with
-`i is Idx(d)` proven, [`get`](#fn-get) answers the element itself and [`replace`](#fn-replace) writes in
+`i is Idx(d)` proven, [`get`](#fn-dequeget) answers the element itself and [`replace`](#fn-replace) writes in
 place. `for x in d` and [`reversed`](#fn-reversed) walk it front to back and back to
 front, and [`to_list`](#fn-to_list) and [`to_deque`](#fn-to_deque) convert.
 
@@ -47,8 +47,10 @@ node hold and send deques freely.
 | type | [`Deque`](#type-deque) | A sequence that grows and shrinks at both ends, read by index from the front. |
 | struct | [`DequeIter`](#struct-dequeiter) | The iterator [`iter`](#fn-iter) answers over a deque: the deque, borrowed, and a position in it. |
 | struct | [`DequeReversedIter`](#struct-dequereversediter) | The iterator [`reversed`](#fn-reversed) answers over a deque: the deque, borrowed, and the index of the next element to emit, counting down. |
-| fn | [`deque_of`](#fn-deque_of) | Builds a deque of the elements written, front to back; with none, an empty deque. |
-| fn | [`mut_deque_of`](#fn-mut_deque_of) | [`deque_of`](#fn-deque_of), answering a mutable deque: `mut_deque_of()` is an empty one to fill. |
+| fn | [`Deque.new_empty`](#fn-dequenew_empty) | Builds an empty deque: `Deque<Int>()` calls this constructor, `Deque.new_empty<Int>()` names it. |
+| fn | [`Deque.new`](#fn-dequenew) | Builds a deque of the elements written, front to back; `Deque(1, 2, 3)` calls this constructor. |
+| fn | [`Deque.Mut.new_empty`](#fn-dequemutnew_empty) | [`Deque.new_empty`](#fn-dequenew_empty), answering a mutable deque: `Mut Deque<Str>()` is an empty one to fill. |
+| fn | [`Deque.Mut.new`](#fn-dequemutnew) | [`Deque.new`](#fn-dequenew), answering a mutable deque: known non-empty. |
 | fn | [`deque_by`](#fn-deque_by) | Builds a deque of a given size, each element computed from its index, front to back. |
 | fn | [`mut_deque_by`](#fn-mut_deque_by) | [`deque_by`](#fn-deque_by), answering a mutable deque. |
 | fn | [`add_last`](#fn-add_last) | Adds an element at the back, moving it in. |
@@ -56,7 +58,8 @@ node hold and send deques freely.
 | fn | [`remove_first`](#fn-remove_first) | Takes the front element out, or answers `None` when the deque is empty. |
 | fn | [`remove_last`](#fn-remove_last) | Takes the back element out, or answers `None` when the deque is empty. |
 | fn | [`remove_at`](#fn-remove_at) | Takes the element at an index, counting from the front, out of the deque, or answers `None` when the index is out of range. |
-| fn | [`get`](#fn-get) | The element at an index from the front, or `None` when the index is out of range. |
+| fn | [`Deque.get`](#fn-dequeget) | The element at an index from the front, or `None` when the index is out of range. |
+| fn | [`Idx.get`](#fn-idxget) | [`get`](#fn-dequeget) at an index proven in range: answers the element itself, with no `None` to handle. |
 | fn | [`replace`](#fn-replace) | Writes a value at an index proven in range and answers the element it displaced. |
 | fn | [`first`](#fn-first) | The front element, or `None` when the deque is empty. |
 | fn | [`last`](#fn-last) | The back element, or `None` when the deque is empty. |
@@ -66,8 +69,9 @@ node hold and send deques freely.
 | fn | [`to_list`](#fn-to_list) | The elements of a deque as a new list, front to back. |
 | fn | [`to_deque`](#fn-to_deque) | The elements of a list as a new deque, front to back. |
 | fn | [`iter`](#fn-iter) | A fresh iterator over the deque, front to back. |
-| fn | [`next`](#fn-next) | Answers the element at the iterator's position and moves past it, or the end once every element has been emitted. |
+| fn | [`DequeIter.next`](#fn-dequeiternext) | Answers the element at the iterator's position and moves past it, or the end once every element has been emitted. |
 | fn | [`reversed`](#fn-reversed) | Walks a deque back to front, borrowing it. |
+| fn | [`DequeReversedIter.next`](#fn-dequereversediternext) | Answers the element at the walk's position and moves one back, or the end once the front element has been emitted. |
 
 ## Types
 
@@ -86,7 +90,7 @@ linear itself, and ends with [`drain`](#fn-drain). A deque prints as `[1, 2, 3]`
 to back.
 
 ```rust
-let d = deque_of(1, 2, 3)
+let d = Deque(1, 2, 3)
 let front = first(d)                     // 1, as an Int?
 println("${d} ${size(d)}")               // [1, 2, 3] 3
 ```
@@ -121,51 +125,58 @@ the index of the next element to emit, counting down.
 
 ## Functions
 
-### fn deque_of
+### fn Deque.new_empty
 
 ```rust
-fn deque_of<T canbe linear>() [] -> Deque<T>
+fn Deque.new_empty<T canbe linear>() [] -> Deque<T>
 ```
 
-Builds a deque of the elements written, front to back; with none, an
-empty deque.
+Builds an empty deque: `Deque<Int>()` calls this constructor, `Deque.new_empty<Int>()` names it.
+
+The element type comes from where the deque is used or is written.
+
+```rust
+let empty: Deque<Int> = Deque()
+let none = Deque<Str>()
+```
+
+### fn Deque.new
+
+```rust
+fn Deque.new<T canbe linear>(first: T, ...rest: Array<T>) [] -> Deque<T> as NonEmpty => !first, !rest
+```
+
+Builds a deque of the elements written, front to back; `Deque(1, 2, 3)` calls this constructor.
 
 Writing at least one element makes the deque known non-empty. The
 elements are moved in, a spread with them, so a deque of linear values is
-built in one call. An empty deque takes its element type from where it is
-used, or from `deque_of<Int>()`.
+built in one call.
 
 ```rust
-let empty: Deque<Int> = deque_of()
-let none = deque_of<Str>()
-let d = deque_of(1, 2, 3)                // [1, 2, 3]
+let d = Deque(1, 2, 3)                   // [1, 2, 3]
+let front = first(d)                     // 1, as an Int?
 ```
 
+### fn Deque.Mut.new_empty
+
 ```rust
-fn deque_of<T canbe linear>(first: T, ...rest: Array<T>) [] -> Deque<T> as NonEmpty => !first, !rest
+fn Deque.Mut.new_empty<T canbe linear>() [] -> Mut Deque<T>
 ```
 
-[`deque_of`](#fn-deque_of) with at least one element: the answer is known non-empty.
-
-### fn mut_deque_of
+[`Deque.new_empty`](#fn-dequenew_empty), answering a mutable deque: `Mut Deque<Str>()` is an empty one to fill.
 
 ```rust
-fn mut_deque_of<T canbe linear>() [] -> Mut Deque<T>
-```
-
-[`deque_of`](#fn-deque_of), answering a mutable deque: `mut_deque_of()` is an empty one
-to fill.
-
-```rust
-let jobs: Mut Deque<Str> = mut_deque_of()
+let jobs: Mut Deque<Str> = Mut Deque()
 add_last(jobs, "a")
 ```
 
+### fn Deque.Mut.new
+
 ```rust
-fn mut_deque_of<T canbe linear>(first: T, ...rest: Array<T>) [] -> Mut Deque<T> as NonEmpty => !first, !rest
+fn Deque.Mut.new<T canbe linear>(first: T, ...rest: Array<T>) [] -> Mut Deque<T> as NonEmpty => !first, !rest
 ```
 
-[`mut_deque_of`](#fn-mut_deque_of) with at least one element: the answer is known non-empty.
+[`Deque.new`](#fn-dequenew), answering a mutable deque: known non-empty.
 
 ### fn deque_by
 
@@ -226,7 +237,7 @@ O(1). The element is moved out, which is how a linear value leaves a
 deque one at a time. With `?: break`, it drives a take-until-empty loop:
 
 ```rust
-let jobs = mut_deque_of("a", "b")
+let jobs = Mut Deque("a", "b")
 while true {
     let job = remove_first(jobs) ?: break
     println(job)                         // a, then b
@@ -255,10 +266,10 @@ or answers `None` when the index is out of range.
 O(n): the elements around it shift to close the gap. For the occasional
 out-of-order removal; the ends are what a deque is fast at.
 
-### fn get
+### fn Deque.get
 
 ```rust
-fn get<T canbe linear>(d: Deque<T>, index: Int) [] -> (T in d)?
+fn Deque.get<T canbe linear>(d: Deque<T>, index: Int) [] -> (T in d)?
 ```
 
 The element at an index from the front, or `None` when the index is out
@@ -271,19 +282,21 @@ proven in range (`i is Idx(d)`) picks the overload below, which answers
 the element itself.
 
 ```rust
-let d = deque_of(10, 20)
+let d = Deque(10, 20)
 let second = get(d, 1)                   // 20, as an Int?
 ```
 
+### fn Idx.get
+
 ```rust
-fn get<T canbe linear>(d: Deque<T>, index: Idx(d) Int) [] -> T in d
+fn Idx.get<T canbe linear>(d: Deque<T>, index: Idx(d) Int) [] -> T in d
 ```
 
-[`get`](#fn-get) at an index proven in range: answers the element itself, with no
+[`get`](#fn-dequeget) at an index proven in range: answers the element itself, with no
 `None` to handle.
 
 ```rust
-let d = deque_of(10, 20)
+let d = Deque(10, 20)
 let i = 1
 if i is Idx(d) {
     println("${get(d, i) + 1}")          // 21
@@ -303,7 +316,7 @@ Nothing written is lost, so this is safe on a deque of linear values. A
 write moves no boundary, so every `Idx` claim on the deque survives it.
 
 ```rust
-let d = mut_deque_of(1, 2, 3)
+let d = Mut Deque(1, 2, 3)
 let i = 0
 if i is Idx(d) {
     let old = replace(d, i, 10)          // 1; d is [10, 2, 3]
@@ -382,7 +395,7 @@ The elements of a deque as a new list, front to back.
 Each element is copied with its type's `copy`, found at the call site.
 
 ```rust
-let xs = to_list(deque_of(1, 2))         // [1, 2]
+let xs = to_list(Deque(1, 2))         // [1, 2]
 ```
 
 ### fn to_deque
@@ -412,21 +425,14 @@ The iterator borrows the deque, as a list's does, so nothing is copied.
 A `for` loop over a deque needs no `iter`; it is what the functions of
 `std.core.seq` take.
 
-### fn next
+### fn DequeIter.next
 
 ```rust
-fn next<T>(p: Mut DequeIter<T>(?l)) [] -> (T in ?l)? => p: Mut
+fn DequeIter.next<T>(p: Mut DequeIter<T>(?l)) [] -> (T in ?l)? => p: Mut
 ```
 
 Answers the element at the iterator's position and moves past it, or the
 end once every element has been emitted.
-
-```rust
-fn next<T>(p: Mut DequeReversedIter<T>(?l)) [] -> (T in ?l)? => p: Mut
-```
-
-Answers the element at the walk's position and moves one back, or the
-end once the front element has been emitted.
 
 ### fn reversed
 
@@ -437,9 +443,18 @@ fn reversed<T>(d: Deque<T>) [] -> Mut DequeReversedIter<T>(d)
 Walks a deque back to front, borrowing it.
 
 ```rust
-let d = deque_of(1, 2, 3)
+let d = Deque(1, 2, 3)
 for x in reversed(d) {
     println("${x}")                      // 3, 2, 1
 }
 ```
+
+### fn DequeReversedIter.next
+
+```rust
+fn DequeReversedIter.next<T>(p: Mut DequeReversedIter<T>(?l)) [] -> (T in ?l)? => p: Mut
+```
+
+Answers the element at the walk's position and moves one back, or the
+end once the front element has been emitted.
 

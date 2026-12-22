@@ -25,15 +25,15 @@ code that uses files does not change:
 - [`RestrictedFs`](std-fs-restricted#handler-restrictedfs) (`std.fs.restricted`), which wraps either of them and
   confines the code under it to one directory.
 
-Each lives in its own module, so `import std.fs` brings this surface and
-nothing else; [`Path`](std-fs-path#struct-path) comes from `import std.fs.path`, and a program that
-names `InStream` or `StreamError` imports `std.stream`.
+Each lives in its own module, so `import std/fs/` brings this surface and
+nothing else; [`Path`](std-fs-path#struct-path) comes from `import std/fs/path/`, and a program that
+names `InStream` or `StreamError` imports `std/stream/`.
 
 ```rust
-import std.fs
-import std.fs.path
-import std.fs.host
-import std.stream.host
+import std/fs/
+import std/fs/path/
+import std/fs/host/
+import std/stream/host/
 
 fn count_lines(name: Str) [Fs] -> Int => name {
     let all = read_lines(path(name))
@@ -65,9 +65,9 @@ A test (in a `.test.sv` file) runs the same code against [`MemFs`](std-fs-mem#ha
 starts empty and touches no disk:
 
 ```rust
-import std.fs
-import std.fs.path
-import std.fs.mem
+import std/fs/
+import std/fs/path/
+import std/fs/mem/
 
 test "a written file reads back" {
     use MemFs()
@@ -297,9 +297,9 @@ to confine either to a directory. A handler of your own that implements
 included.
 
 ```rust
-import std.fs
-import std.fs.path
-import std.stream
+import std/fs/
+import std/fs/path/
+import std/stream/
 
 fn first_line(file: Path) [Fs] -> Str? => file {
     let opened = open_read(file)
@@ -310,7 +310,7 @@ fn first_line(file: Path) [Fs] -> Str? => file {
         }
         is Ok s {
             let line = read_line(s)
-            let closed = close(s)
+            let closed = in_close(s)
             if closed is Err closed_err {
                 ignore(closed_err)
             }
@@ -360,9 +360,9 @@ come without their line endings. Use it for a file too big to read at
 once; [`read_lines`](#fn-read_lines) reads every line in one call.
 
 ```rust
-import std.fs
-import std.fs.path
-import std.stream
+import std/fs/
+import std/fs/path/
+import std/stream/
 
 fn longest(file: Path) [Fs] -> Int => file {
     let opened = open_lines(file)
@@ -402,9 +402,9 @@ on. The iterator (`Chunks`, from `std.stream`) owns the open stream and
 must be closed, which closes the file.
 
 ```rust
-import std.fs
-import std.fs.path
-import std.stream
+import std/fs/
+import std/fs/path/
+import std/stream/
 
 fn total_bytes(file: Path) [Fs] -> Int => file {
     let opened = open_chunks(file, 65536)
@@ -442,8 +442,8 @@ an error (the [`Streaming`](#struct-streaming) kind, holding `InvalidUtf8`), nev
 replacement characters. For data that is not text, use [`read_to_bytes`](#fn-read_to_bytes).
 
 ```rust
-import std.fs
-import std.fs.path
+import std/fs/
+import std/fs/path/
 
 fn config(name: Str) [Fs] -> Str => name {
     let text = read_to_str(path(name))
@@ -475,8 +475,8 @@ error, as for [`read_to_str`](#fn-read_to_str). To handle the lines one at a tim
 holding them all, use [`open_lines`](#fn-open_lines).
 
 ```rust
-import std.fs
-import std.fs.path
+import std/fs/
+import std/fs/path/
 
 fn entries(name: Str) [Fs] -> Int => name {
     let all = read_lines(path(name))
@@ -503,8 +503,8 @@ A write that fails is reported when the file is closed, which this
 function does before answering, so an `Ok` means the text was written.
 
 ```rust
-import std.fs
-import std.fs.path
+import std/fs/
+import std/fs/path/
 
 fn save(note: Str) [Fs, Console] -> None => note {
     let wrote = write_str(path("note.txt"), note)
@@ -525,8 +525,8 @@ Reads a whole file as bytes, with nothing decoded: [`read_to_str`](#fn-read_to_s
 that is not text.
 
 ```rust
-import std.fs
-import std.fs.path
+import std/fs/
+import std/fs/path/
 
 fn digest_input(name: Str) [Fs] -> Str => name {
     let data = read_to_bytes(path(name))
@@ -551,8 +551,8 @@ answers how many it wrote. A failed write is reported, as for
 [`write_str`](#fn-write_str).
 
 ```rust
-import std.fs
-import std.fs.path
+import std/fs/
+import std/fs/path/
 
 fn save_header() [Fs] -> None {
     let wrote = write_bytes_to(path("header.bin"), bytes_of(to_byte(1), to_byte(2)))
@@ -577,8 +577,8 @@ closed whatever happens; when several steps fail, the first failure is
 the one answered.
 
 ```rust
-import std.fs
-import std.fs.path
+import std/fs/
+import std/fs/path/
 
 fn backup(file: Path) [Fs] -> Bool => file {
     let copied = copy_file(file, with_extension(file, "bak"))

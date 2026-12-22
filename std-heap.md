@@ -2,18 +2,18 @@
 
 Module **`std.heap`**
 
-A binary heap, a priority queue: [`push`](#fn-push) adds an element, and [`pop`](#fn-pop) takes
+A binary heap, a priority queue: [`push`](#fn-push) adds an element, and [`pop`](#fn-heappop) takes
 out the smallest under the heap's ordering. It is not a container of its
 own but a **claim on an ordinary `List<T>`**: `Heap<T>(cmp)` says the list
 is arranged as a binary heap under the ordering `cmp`, and the functions
 here keep it that way.
 
-[`push`](#fn-push) and [`pop`](#fn-pop) take O(log n), [`peek`](#fn-peek) O(1), and [`heapify`](#fn-heapify) arranges a
+[`push`](#fn-push) and [`pop`](#fn-heappop) take O(log n), [`peek`](#fn-heappeek) O(1), and [`heapify`](#fn-heapheapify) arranges a
 whole list in O(n). Not part of `std.core`, so it arrives by asking:
-`import std.heap`.
+`import std/heap/`.
 
 ```rust
-let tasks = heap_of<Int>()
+let tasks = Heap<Int>()
 push(tasks, 5)
 push(tasks, 1)
 push(tasks, 9)
@@ -25,7 +25,7 @@ let top = peek(tasks)                    // 9, as an Int?
 **The ordering is in the type.** A heap is ordered by its element type's
 `cmp`, found where it is made, or by the one passed as `cmp = ...`, which
 is how a max-heap is made. Heaps ordered differently are different types
-and refuse to mix, so [`push`](#fn-push) and [`pop`](#fn-pop) always work in the order the heap
+and refuse to mix, so [`push`](#fn-push) and [`pop`](#fn-heappop) always work in the order the heap
 was built with.
 
 ```rust
@@ -34,19 +34,19 @@ fn desc(a: Int, b: Int) -> Int {
 }
 
 fn example() -> None {
-    let biggest = heap_of(3, 8, 5, cmp = desc)
+    let biggest = Heap(3, 8, 5, cmp = desc)
     let eight = pop(biggest)             // 8: smallest under desc
 }
 ```
 
 **Still a list.** A heap is a `Mut List<T>`, so the list functions read
 it (`size`, a `for` loop, printing), in heap order rather than sorted
-order. Changing it with anything but [`push`](#fn-push) and [`pop`](#fn-pop) gives the claim up,
-and the heap functions then refuse the list until [`heapify`](#fn-heapify) arranges it
+order. Changing it with anything but [`push`](#fn-push) and [`pop`](#fn-heappop) gives the claim up,
+and the heap functions then refuse the list until [`heapify`](#fn-heapheapify) arranges it
 again.
 
-**Known non-empty.** [`heap_of`](#fn-heap_of) with elements, and a heap just pushed to,
-are `NonEmpty`, and [`peek`](#fn-peek) and [`pop`](#fn-pop) then answer the element itself
+**Known non-empty.** [`Heap.new`](#fn-heapnew) with elements, and a heap just pushed to,
+are `NonEmpty`, and [`peek`](#fn-heappeek) and [`pop`](#fn-heappop) then answer the element itself
 rather than an optional.
 
 ## Contents
@@ -54,11 +54,15 @@ rather than an optional.
 | | Name | Summary |
 |---|---|---|
 | qualifier | [`Heap`](#qualifier-heap) | The claim that a list is arranged as a binary heap under the ordering `cmp`. |
-| fn | [`heap_of`](#fn-heap_of) | Makes an empty heap, a list that trivially has the heap property. |
-| fn | [`heapify`](#fn-heapify) | Arranges a list as a heap, in place, and gives it the claim. |
-| fn | [`peek`](#fn-peek) | The smallest element under the heap's ordering, borrowed, or `None` when the heap is empty. |
+| fn | [`Heap.new_empty`](#fn-heapnew_empty) | Makes an empty heap, a list that trivially has the heap property: `Heap<Int>()` calls this constructor, `Heap.new_empty<Int>()` names it. |
+| fn | [`Heap.new`](#fn-heapnew) | A heap of the elements written, known non-empty: `Heap(5, 1, 9)` calls this constructor. |
+| fn | [`Heap.heapify`](#fn-heapheapify) | Arranges a list as a heap, in place, and gives it the claim. |
+| fn | [`NonEmpty.heapify`](#fn-nonemptyheapify) | [`heapify`](#fn-heapheapify) of a list known non-empty, which stays known non-empty. |
+| fn | [`Heap.peek`](#fn-heappeek) | The smallest element under the heap's ordering, borrowed, or `None` when the heap is empty. |
+| fn | [`NonEmpty.peek`](#fn-nonemptypeek) | [`peek`](#fn-heappeek) of a heap known non-empty: answers the element itself. |
 | fn | [`push`](#fn-push) | Adds an element to the heap, keeping the heap property. |
-| fn | [`pop`](#fn-pop) | Takes the smallest element under the heap's ordering out of the heap, or answers `None` when it is empty. |
+| fn | [`Heap.pop`](#fn-heappop) | Takes the smallest element under the heap's ordering out of the heap, or answers `None` when it is empty. |
+| fn | [`NonEmpty.pop`](#fn-nonemptypop) | [`pop`](#fn-heappop) of a heap known non-empty: answers the element itself. |
 
 ## Qualifiers
 
@@ -71,44 +75,47 @@ qualifier Heap<T> for List<T>
 The claim that a list is arranged as a binary heap under the ordering
 `cmp`.
 
-Established by [`heap_of`](#fn-heap_of) and [`heapify`](#fn-heapify), kept by [`push`](#fn-push) and [`pop`](#fn-pop), and
+Established by [`Heap.new`](#fn-heapnew) and [`heapify`](#fn-heapheapify), kept by [`push`](#fn-push) and [`pop`](#fn-heappop), and
 given up by any other change to the list. `Heap<T>(by_age)` and
 `Heap<T>(by_name)` are different types; a signature that accepts any
 ordering writes `Heap List<T>`.
 
 ## Functions
 
-### fn heap_of
+### fn Heap.new_empty
 
 ```rust
-fn heap_of<T>() -> Mut List<T> as Heap<T>(?cmp)
+fn Heap.new_empty<T>() -> Mut List<T> as Heap<T>(?cmp)
 ```
 
-Makes an empty heap, a list that trivially has the heap property.
+Makes an empty heap, a list that trivially has the heap property: `Heap<Int>()` calls this
+constructor, `Heap.new_empty<Int>()` names it.
 
 The ordering is the element type's `cmp`, found at the call site, or the
 one passed as `cmp = ...`; the answer's type carries it.
 
 ```rust
-let h = heap_of<Int>()
+let h = Heap<Int>()
 push(h, 3)
 ```
 
+### fn Heap.new
+
 ```rust
-fn heap_of<T>(first: T, ...elems: Array<T>) -> Heap<T>(?cmp) NonEmpty Mut List<T> => !first, !elems
+fn Heap.new<T>(first: T, ...elems: Array<T>) -> Heap<T>(?cmp) NonEmpty Mut List<T> => !first, !elems
 ```
 
-[`heap_of`](#fn-heap_of) with elements: a heap of them, known non-empty.
+A heap of the elements written, known non-empty: `Heap(5, 1, 9)` calls this constructor.
 
 ```rust
-let h = heap_of(5, 1, 9)
+let h = Heap(5, 1, 9)
 let one = peek(h)                        // 1, an Int
 ```
 
-### fn heapify
+### fn Heap.heapify
 
 ```rust
-fn heapify<T>(list: Mut List<T>) -> None => list: Mut Heap
+fn Heap.heapify<T>(list: Mut List<T>) -> None => list: Mut Heap
 ```
 
 Arranges a list as a heap, in place, and gives it the claim.
@@ -123,16 +130,18 @@ heapify(xs)
 let one = pop(xs) ?: 0                   // 1
 ```
 
+### fn NonEmpty.heapify
+
 ```rust
-fn heapify<T>(list: NonEmpty Mut List<T>) -> None => list: NonEmpty Mut Heap
+fn NonEmpty.heapify<T>(list: NonEmpty Mut List<T>) -> None => list: NonEmpty Mut Heap
 ```
 
-[`heapify`](#fn-heapify) of a list known non-empty, which stays known non-empty.
+[`heapify`](#fn-heapheapify) of a list known non-empty, which stays known non-empty.
 
-### fn peek
+### fn Heap.peek
 
 ```rust
-fn peek<T>(heap: Heap List<T>) -> (T in heap)?
+fn Heap.peek<T>(heap: Heap List<T>) -> (T in heap)?
 ```
 
 The smallest element under the heap's ordering, borrowed, or `None` when
@@ -142,17 +151,19 @@ O(1): the smallest element is always at the front. On a heap known to be
 `NonEmpty`, the overload below answers the element itself.
 
 ```rust
-let h = heap_of<Int>()
+let h = Heap<Int>()
 let none = peek(h)                       // None
 push(h, 4)
 let four = peek(h)                       // 4, an Int
 ```
 
+### fn NonEmpty.peek
+
 ```rust
-fn peek<T>(heap: NonEmpty Heap List<T>) -> T in heap
+fn NonEmpty.peek<T>(heap: NonEmpty Heap List<T>) -> T in heap
 ```
 
-[`peek`](#fn-peek) of a heap known non-empty: answers the element itself.
+[`peek`](#fn-heappeek) of a heap known non-empty: answers the element itself.
 
 ### fn push
 
@@ -163,19 +174,19 @@ fn push<T>(heap: Heap<T>(?cmp) Mut List<T>, elem: T) -> None => heap: NonEmpty M
 Adds an element to the heap, keeping the heap property.
 
 O(log n). The element is moved in, and the heap keeps its claim and is
-known non-empty afterwards, so a [`pop`](#fn-pop) straight after answers an element
+known non-empty afterwards, so a [`pop`](#fn-heappop) straight after answers an element
 rather than an optional.
 
 ```rust
-let h = heap_of<Int>()
+let h = Heap<Int>()
 push(h, 7)
 let seven = pop(h)                       // 7, an Int
 ```
 
-### fn pop
+### fn Heap.pop
 
 ```rust
-fn pop<T>(heap: Heap<T>(?cmp) Mut List<T>) -> T? => heap: Mut Heap
+fn Heap.pop<T>(heap: Heap<T>(?cmp) Mut List<T>) -> T? => heap: Mut Heap
 ```
 
 Takes the smallest element under the heap's ordering out of the heap, or
@@ -186,14 +197,16 @@ heap known to be `NonEmpty`, the overload below answers the element itself;
 after a pop the heap may be empty, so the next pop answers an optional.
 
 ```rust
-let h = heap_of(5, 1, 9)
+let h = Heap(5, 1, 9)
 let one = pop(h)                         // 1, an Int
 let five = pop(h) ?: 0                   // 5
 ```
 
+### fn NonEmpty.pop
+
 ```rust
-fn pop<T>(heap: NonEmpty Heap<T>(?cmp) Mut List<T>) -> T => heap: Mut Heap
+fn NonEmpty.pop<T>(heap: NonEmpty Heap<T>(?cmp) Mut List<T>) -> T => heap: Mut Heap
 ```
 
-[`pop`](#fn-pop) of a heap known non-empty: answers the element itself.
+[`pop`](#fn-heappop) of a heap known non-empty: answers the element itself.
 

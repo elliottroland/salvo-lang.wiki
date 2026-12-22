@@ -33,7 +33,7 @@ A server and a client, each the `main` of its own process. The protocol
 is an ordinary actor effect, and `hello` is written against it alone:
 
 ```rust
-import std.time
+import std/time/
 
 actor effect Greeter {
     send fn greet(name: Str, out: Reply<Str>) => !name, !out
@@ -85,7 +85,7 @@ endpoint as it starts, and whichever node comes up second completes the
 handshake.
 
 **What can cross.** A message crosses the wire in the canonical encoding
-of [`std.codec`](std-codec), which both backends share, so a Kotlin node and a Rust node
+of [`std/codec/`](std-codec), which both backends share, so a Kotlin node and a Rust node
 can be peers. Every type has a wire form unless it is declared `noremote`
 or holds something that is. [`actor_group`](#fn-actor_group) refuses, at compile time, a
 protocol whose messages carry such a payload. Two nodes compare a hash of
@@ -157,15 +157,17 @@ more length.
 | handler | [`HostTcpTransport`](#handler-hosttcptransport) | The transport over TCP: what each node of a real cluster uses, one node per process. |
 | handler | [`MemNetwork`](#handler-memnetwork) | The in-memory network: spawn one per test (or per in-process cluster) and give its address to each node's [`MemTransport`](#handler-memtransport). |
 | handler | [`MemTransport`](#handler-memtransport) | One node's [`Transport`](#effect-transport) over a shared [`MemNetwork`](#handler-memnetwork): `me` is the endpoint it stands for, and `net` the network. |
-| fn | [`to_str`](#fn-to_str) | An endpoint as `host:port`. |
+| fn | [`NodeEndpoint.to_str`](#fn-nodeendpointto_str) | An endpoint as `host:port`. |
+| fn | [`NetError.to_str`](#fn-neterrorto_str) | A failure as one line of text: `unreachable: b:1`, or `wire failed to b:1: ` and the transport's reason. |
 | fn | [`Inbound.receive_frame`](#fn-inboundreceive_frame) |  |
 | fn | [`this_node`](#fn-this_node) | The node this code runs on: the node of the pool the current actor (or `main`) runs on. |
 | fn | [`new_node`](#fn-new_node) | Hosts a fresh **virtual node** in this process, and answers its id. |
 | fn | [`pool_at`](#fn-pool_at) | A pool of `size` worker threads belonging to `node`: what runs that node's actors. |
 | fn | [`credits`](#fn-credits) | How many more messages a proxy may send before it waits for room in the far mailbox; `None` for an actor on this node. |
 | fn | [`Outbound.send_frame`](#fn-outboundsend_frame) |  |
-| fn | [`connected`](#fn-connected) | Whether the current node is on the wire: whether [`connect`](#fn-connect) has run on it, directly or from a node group. |
-| fn | [`connect`](#fn-connect) | Connects the current node to the wire at endpoint `me`, over the [`Transport`](#effect-transport) in scope, and answers whether this call did it. |
+| fn | [`connected`](#fn-connected) | Whether the current node is on the wire: whether [`connect`](#fn-nodeendpointconnect) has run on it, directly or from a node group. |
+| fn | [`NodeEndpoint.connect`](#fn-nodeendpointconnect) | Connects the current node to the wire at endpoint `me`, over the [`Transport`](#effect-transport) in scope, and answers whether this call did it. |
+| fn | [`NodeEndpoint.connect_on`](#fn-nodeendpointconnect_on) | [`connect`](#fn-nodeendpointconnect) with the two wire actors on the pool `on`. |
 | fn | [`NodeGroup.members`](#fn-nodegroupmembers) | Answers every node this node knows of, itself excluded. |
 | fn | [`NodeGroup.subscribe`](#fn-nodegroupsubscribe) | Subscribes `w`: it first hears `joined` for every node already known, then hears of every arrival and departure. |
 | fn | [`NodeGroup.leave`](#fn-nodegroupleave) | Tells every known peer this node is leaving. |
@@ -175,6 +177,7 @@ more length.
 | fn | [`protocol`](#fn-protocol) | The actor protocol `E` as a value: its name, as written, and the hash of its shape. |
 | fn | [`pending`](#fn-pending) | How many messages are waiting for an actor, as seen from this node. |
 | fn | [`actor_group`](#fn-actor_group) | Opens the [`ActorGroup`](#effect-actorgroup) of protocol `E` on this node, over the node group `nodes`, and answers its replica. |
+| fn | [`Str.actor_group`](#fn-stractor_group) | [`actor_group`](#fn-actor_group) under a `name` of your own, for several groups of one protocol: `actor_group<Ping>("east", nodes)` and `actor_group<Ping>("west", nodes)` are two groups. |
 | fn | [`join`](#fn-join) | Adds `member` to `group`; every replica of the group comes to know it. |
 | fn | [`node_of`](#fn-node_of) | The node an actor lives on: the node of the pool it was spawned on, also for a proxy of an actor on another node. |
 | fn | [`route_view`](#fn-route_view) | The members of `group` a router chooses from now, read on the sender's thread from a copy the replica keeps: no message to the replica. |
@@ -375,7 +378,7 @@ how a send to an empty group, or to a group without a leader, waits for
 one rather than failing.
 
 ```rust
-import std.time
+import std/time/
 
 fn quick() [] -> RouteConfig {
     return RouteConfig { first_wait: millis(10), max_wait: seconds(1) }
@@ -408,7 +411,7 @@ an actor serving `Inbound` and registers its address with
 frame, in the order each sender sent them. The frame is opaque `Bytes`;
 what it means is up to the actor that registered.
 
-A program rarely serves this itself: [`connect`](#fn-connect) registers the runtime's
+A program rarely serves this itself: [`connect`](#fn-nodeendpointconnect) registers the runtime's
 own receiver, which routes each frame to the actor, reply or proxy it is
 for. Serving it is how you use a transport as a plain message pipe:
 
@@ -462,7 +465,7 @@ over this one.
 
 std has two handlers: [`HostTcpTransport`](#handler-hosttcptransport), over TCP, and [`MemTransport`](#handler-memtransport),
 over a [`MemNetwork`](#handler-memnetwork) in this process. A node binds one with `use`, and
-everything that needs the wire (its node group, [`connect`](#fn-connect)) finds it there.
+everything that needs the wire (its node group, [`connect`](#fn-nodeendpointconnect)) finds it there.
 Over [`MemTransport`](#handler-memtransport), with a test's faults:
 
 ```rust
@@ -509,7 +512,7 @@ Every frame the runtime wants sent (a message to a proxy, a reply, a
 credit, a group's handshake) is sent to this actor as `send_frame`, and the
 actor calls `Transport.deliver` for it. Sending is an actor's job so that
 the transport's call, which may wait on a socket, never runs while the
-scheduler holds its lock. [`connect`](#fn-connect) spawns the one handler, [`Sending`](#handler-sending); a
+scheduler holds its lock. [`connect`](#fn-nodeendpointconnect) spawns the one handler, [`Sending`](#handler-sending); a
 program does not send to it.
 
 **Send members**
@@ -533,7 +536,7 @@ A node group is an actor, one per node, spawned with the node's
 [`Transport`](#effect-transport) in scope. Its handlers are the ways of finding peers:
 [`StaticNodeGroup`](#handler-staticnodegroup) for a fixed list of endpoints, [`GossipNodeGroup`](#handler-gossipnodegroup) for a
 few seeds that introduce the rest. Each starts itself as it is spawned:
-it connects the node to the wire if nothing has ([`connect`](#fn-connect)) and greets the
+it connects the node to the wire if nothing has ([`connect`](#fn-nodeendpointconnect)) and greets the
 endpoints it knows. When two nodes meet they exchange the group's name
 (nodes of differently named groups ignore each other), their endpoints,
 and a hash of every actor protocol they speak ([`peer_protocol`](#fn-peer_protocol)).
@@ -756,7 +759,7 @@ Two nodes in one process: `a` is `main`'s own node, and `b` is a virtual
 node, booted from an actor on its own pool with its own transport.
 
 ```rust
-import std.time
+import std/time/
 
 actor effect Ping {
     send fn ping(out: Reply<Str>) => !out
@@ -813,7 +816,7 @@ fn main() [use, spawn] {
 
 - [`MemNet.attach`](#fn-memnetattach) — Registers `sink` as the listener at `at`, replacing any previous one, and brings a killed endpoint back. `MemTransport.listen` sends it.
 - [`MemNet.detach`](#fn-memnetdetach) — Drops the listener at `at`. `MemTransport.unlisten` sends it.
-- [`MemNet.route`](#fn-memnetroute) — Answers the listener a frame from `from` to `to` goes to, or `None` when `to` is partitioned from `from`, killed, or has no listener; an answered listener counts as one delivered frame. `MemTransport.deliver` asks it.
+- [`MemNet.route`](#fn-memnetroute) — Answers the listener a frame from [`from`](std-throw#fn-errortracefrom) to `to` goes to, or `None` when `to` is partitioned from [`from`](std-throw#fn-errortracefrom), killed, or has no listener; an answered listener counts as one delivered frame. `MemTransport.deliver` asks it.
 - [`MemNet.partition`](#fn-memnetpartition) — Severs `a` from `b`, in both directions, until `heal(a, b)`.
 - [`MemNet.heal`](#fn-memnetheal) — Undoes `partition(a, b)`.
 - [`MemNet.kill`](#fn-memnetkill) — Takes `node` off the network: its listener is dropped, and every frame to it is unreachable until something listens there again.
@@ -829,7 +832,7 @@ handler Sending for Outbound
 
 The runtime's outgoing side: hands each frame to the [`Transport`](#effect-transport) it was
 spawned with. A frame the transport refuses is dropped, as the transport's
-at-most-once delivery allows. [`connect`](#fn-connect) spawns it, with room for 256
+at-most-once delivery allows. [`connect`](#fn-nodeendpointconnect) spawns it, with room for 256
 frames in its mailbox.
 
 ### handler Receiving
@@ -841,7 +844,7 @@ handler Receiving for Inbound
 The runtime's incoming side: an [`Inbound`](#effect-inbound) actor that hands each arriving
 frame to the runtime, which finds the actor, reply or proxy it is for. A
 frame for an actor that does not exist, or with an address whose
-capability bits do not match, is dropped. [`connect`](#fn-connect) spawns it and
+capability bits do not match, is dropped. [`connect`](#fn-nodeendpointconnect) spawns it and
 registers it with `Transport.listen`, with room for 256 frames in its
 mailbox.
 
@@ -978,13 +981,13 @@ joins or leaves, many keys move to another member (there is no consistent
 hashing yet). With no members the send waits for one, as `config` says.
 
 ```rust
-import std.net.shard
+import std/net/shard/
 
 actor effect Inventory {
     send fn reserve(ShardKey sku: Str, qty: Int, out: Reply<Str>) => !sku, !out
 }
 
-fn key(m: message[Inventory]) [] -> Long? => m by shard
+fn key(m: message[Inventory]) [] -> Long? => m by shard/
 
 fn shop(stock: eff[ActorGroup<Inventory>]) [use, Console] -> None => !stock {
     use Sharded(stock)
@@ -1022,7 +1025,7 @@ leader's node leaves, its members are withdrawn, and the next send asks
 the leader again: this is how a singleton fails over.
 
 ```rust
-import std.time
+import std/time/
 
 actor effect Sequencer {
     send fn next(out: Reply<Str>) => !out
@@ -1047,7 +1050,7 @@ The transport over TCP: what each node of a real cluster uses, one node
 per process.
 
 `bind` is this node's endpoint: `listen` opens a TCP listener there (a
-node group or [`connect`](#fn-connect) does that for you), and it is the `from` of every
+node group or [`connect`](#fn-nodeendpointconnect) does that for you), and it is the `from` of every
 frame this node sends. The first frame to a peer opens one TCP connection
 to it, which carries every later frame; the caller's thread waits while
 it connects, with no time limit of its own. A connection that cannot be
@@ -1113,16 +1116,18 @@ fn main() [use, spawn] {
 
 ## Functions
 
-### fn to_str
+### fn NodeEndpoint.to_str
 
 ```rust
-fn to_str(e: NodeEndpoint) [] -> Str
+fn NodeEndpoint.to_str(e: NodeEndpoint) [] -> Str
 ```
 
 An endpoint as `host:port`.
 
+### fn NetError.to_str
+
 ```rust
-fn to_str(e: NetError) [] -> Str
+fn NetError.to_str(e: NetError) [] -> Str
 ```
 
 A failure as one line of text: `unreachable: b:1`, or
@@ -1134,7 +1139,7 @@ A failure as one line of text: `unreachable: b:1`, or
 send fn receive_frame(from: NodeEndpoint, frame: Bytes) -> None => !from, !frame
 ```
 
-**Message** `Inbound.ReceiveFrame`: a send of `receive_frame` as a value, one of `message[Inbound]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `Inbound.ReceiveFrame`: a send of `receive_frame` as a value, one of `message[Inbound]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -1164,7 +1169,7 @@ A virtual node stands in for another machine. Pools made for it with
 address of one of them that crosses the wire to another node arrives as a
 proxy, and its messages travel through the transport as frames. Together
 with [`MemTransport`](#handler-memtransport), this runs a whole cluster in one process. A virtual
-node is on the wire once something running on it calls [`connect`](#fn-connect) or
+node is on the wire once something running on it calls [`connect`](#fn-nodeendpointconnect) or
 spawns a node group, with that node's own transport in scope.
 
 ```rust
@@ -1234,7 +1239,7 @@ handler Counting() for Ordered Counter {
 send fn send_frame(to: NodeEndpoint, frame: Bytes) -> None => !to, !frame
 ```
 
-**Message** `Outbound.SendFrame`: a send of `send_frame` as a value, one of `message[Outbound]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `Outbound.SendFrame`: a send of `send_frame` as a value, one of `message[Outbound]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -1247,13 +1252,13 @@ send fn send_frame(to: NodeEndpoint, frame: Bytes) -> None => !to, !frame
 fn connected() [] -> Bool
 ```
 
-Whether the current node is on the wire: whether [`connect`](#fn-connect) has run on
+Whether the current node is on the wire: whether [`connect`](#fn-nodeendpointconnect) has run on
 it, directly or from a node group.
 
-### fn connect
+### fn NodeEndpoint.connect
 
 ```rust
-fn connect(me: NodeEndpoint) [spawn, Transport] -> Bool => !me
+fn NodeEndpoint.connect(me: NodeEndpoint) [spawn, Transport] -> Bool => !me
 ```
 
 Connects the current node to the wire at endpoint `me`, over the
@@ -1294,11 +1299,13 @@ fn main() [use, spawn] {
 
 - `true` when this call connected the node
 
+### fn NodeEndpoint.connect_on
+
 ```rust
-fn connect(me: NodeEndpoint, on: Pool) [spawn, Transport] -> Bool => !me, !on
+fn NodeEndpoint.connect_on(me: NodeEndpoint, on: Pool) [spawn, Transport] -> Bool => !me, !on
 ```
 
-[`connect`](#fn-connect) with the two wire actors on the pool `on`.
+[`connect`](#fn-nodeendpointconnect) with the two wire actors on the pool `on`.
 
 ### fn NodeGroup.members
 
@@ -1308,7 +1315,7 @@ send fn members(out: Reply<List<Node>>) -> None => !out
 
 Answers every node this node knows of, itself excluded.
 
-**Message** `NodeGroup.Members`: a send of `members` as a value, one of `message[NodeGroup]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `NodeGroup.Members`: a send of `members` as a value, one of `message[NodeGroup]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -1323,7 +1330,7 @@ send fn subscribe(w: eff[NodeGroupWatcher]) -> None => !w
 Subscribes `w`: it first hears `joined` for every node already known,
 then hears of every arrival and departure.
 
-**Message** `NodeGroup.Subscribe`: a send of `subscribe` as a value, one of `message[NodeGroup]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `NodeGroup.Subscribe`: a send of `subscribe` as a value, one of `message[NodeGroup]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -1337,7 +1344,7 @@ send fn leave() -> None
 
 Tells every known peer this node is leaving.
 
-**Message** `NodeGroup.Leave`: a send of `leave` as a value, one of `message[NodeGroup]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `NodeGroup.Leave`: a send of `leave` as a value, one of `message[NodeGroup]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 
 ### fn NodeGroupWatcher.joined
@@ -1348,7 +1355,7 @@ send fn joined(n: Node) -> None => !n
 
 `n` has joined, or was already known when the subscriber subscribed.
 
-**Message** `NodeGroupWatcher.Joined`: a send of `joined` as a value, one of `message[NodeGroupWatcher]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `NodeGroupWatcher.Joined`: a send of `joined` as a value, one of `message[NodeGroupWatcher]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -1362,7 +1369,7 @@ send fn left(n: Node, why: Str) -> None => !n, !why
 
 `n` has gone; `why` is `"left"` when it announced it with `leave`.
 
-**Message** `NodeGroupWatcher.Left`: a send of `left` as a value, one of `message[NodeGroupWatcher]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `NodeGroupWatcher.Left`: a send of `left` as a value, one of `message[NodeGroupWatcher]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -1487,8 +1494,10 @@ handler Pinging() for Ordered Ping {
 - `nodes` — this node's node group, through which the replicas meet
 - `protocol` — found at the call site: the protocol's name and hash
 
+### fn Str.actor_group
+
 ```rust
-fn actor_group<E>(name: Str, nodes: eff[NodeGroup], protocol: () -> Protocol<E>) [spawn] -> eff[ActorGroup<E>] => !name, !nodes
+fn Str.actor_group<E>(name: Str, nodes: eff[NodeGroup], protocol: () -> Protocol<E>) [spawn] -> eff[ActorGroup<E>] => !name, !nodes
 ```
 
 [`actor_group`](#fn-actor_group) under a `name` of your own, for several groups of one
@@ -1632,7 +1641,7 @@ send fn attach(at: NodeEndpoint, sink: eff[Inbound]) -> None => !at, !sink
 Registers `sink` as the listener at `at`, replacing any previous one,
 and brings a killed endpoint back. `MemTransport.listen` sends it.
 
-**Message** `MemNet.Attach`: a send of `attach` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `MemNet.Attach`: a send of `attach` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -1647,7 +1656,7 @@ send fn detach(at: NodeEndpoint) -> None => !at
 
 Drops the listener at `at`. `MemTransport.unlisten` sends it.
 
-**Message** `MemNet.Detach`: a send of `detach` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `MemNet.Detach`: a send of `detach` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -1664,7 +1673,7 @@ when `to` is partitioned from `from`, killed, or has no listener; an
 answered listener counts as one delivered frame. `MemTransport.deliver`
 asks it.
 
-**Message** `MemNet.Route`: a send of `route` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `MemNet.Route`: a send of `route` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -1680,7 +1689,7 @@ send fn partition(a: NodeEndpoint, b: NodeEndpoint) -> None => !a, !b
 
 Severs `a` from `b`, in both directions, until `heal(a, b)`.
 
-**Message** `MemNet.Partition`: a send of `partition` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `MemNet.Partition`: a send of `partition` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -1695,7 +1704,7 @@ send fn heal(a: NodeEndpoint, b: NodeEndpoint) -> None => !a, !b
 
 Undoes `partition(a, b)`.
 
-**Message** `MemNet.Heal`: a send of `heal` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `MemNet.Heal`: a send of `heal` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -1711,7 +1720,7 @@ send fn kill(node: NodeEndpoint) -> None => !node
 Takes `node` off the network: its listener is dropped, and every frame
 to it is unreachable until something listens there again.
 
-**Message** `MemNet.Kill`: a send of `kill` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `MemNet.Kill`: a send of `kill` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -1726,7 +1735,7 @@ send fn delivered(out: Reply<Int>) -> None => !out
 Answers how many frames have been routed so far: what a test checks
 after a partition to see that nothing got through.
 
-**Message** `MemNet.Delivered`: a send of `delivered` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `MemNet.Delivered`: a send of `delivered` as a value, one of `message[MemNet]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 

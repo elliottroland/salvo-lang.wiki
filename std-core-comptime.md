@@ -7,7 +7,7 @@ their names, types and defaults.
 
 A `comptime fn` is code that runs over the *shape* of a type while the
 program is compiled, and is stamped out once per type that asks for it,
-as `by auto` does for `cmp` and `hash` ([`std.core.auto`](std-core-auto)). Inside one, the
+as `by auto` does for `cmp` and `hash` ([`std/core/auto/`](std-core-auto)). Inside one, the
 bound type parameter `T` is described by the structs declared here: `T` is
 a [`Struct`](#struct-struct), a [`Union`](#struct-union) or a [`Tuple`](#struct-tuple), `T.fields` is a list of [`Field`](#struct-field)s, and
 `[for field in T.fields]` unrolls its body once per field:
@@ -17,9 +17,9 @@ comptime fn field_names<T is Struct>(value: T) [] -> Str => value {
     let out: Mut Str = Mut Str("")
     [for field in T.fields] {
         [if !field.first] {
-            append@string(out, ", ")
+            string/append(out, ", ")
         }
-        append@string(out, field.name)
+        string/append(out, field.name)
     }
     return out
 }
@@ -53,7 +53,7 @@ stamped.
 | | Name | Summary |
 |---|---|---|
 | struct | [`Struct`](#struct-struct) | A struct type: its name, its fields in declaration order, and what it declares about itself. |
-| struct | [`Union`](#struct-union) | A union type: a named one (`type Source = A \| B`), or one written out where a function is stamped (`fn key_eq(a: Json \| Str, b: Json \| Str) -> Bool by eq@auto`). |
+| struct | [`Union`](#struct-union) | A union type: a named one (`type Source = A \| B`), or one written out where a function is stamped (`fn key_eq(a: Json \| Str, b: Json \| Str) -> Bool by auto/eq`). |
 | struct | [`Tuple`](#struct-tuple) | A tuple type, such as `(Str, Int)`: its elements, in order. |
 | struct | [`FnType`](#struct-fntype) | A function type. |
 | struct | [`Basic`](#struct-basic) | A type declared `intrinsic type`, such as `Int`, `Str` or `List<T>`: there is nothing to look inside, so a comptime fn calls the functions it needs at it. |
@@ -99,7 +99,7 @@ struct Union
 
 A union type: a named one (`type Source = A | B`), or one written
 out where a function is stamped (`fn key_eq(a: Json | Str, b: Json | Str)
--> Bool by eq@auto`). Its arms are as spelled there, a named union among
+-> Bool by auto/eq`). Its arms are as spelled there, a named union among
 them one arm (spelled out in place, in its own order, only where the set
 has a `None` arm or is an optional), `None` included.
 
@@ -126,11 +126,11 @@ comptime fn show<T is Tuple>(t: T) [] -> Str => t {
     let out: Mut Str = Mut Str("(")
     [for index in T.indices] {
         [if !index.first] {
-            append@string(out, ", ")
+            string/append(out, ", ")
         }
-        append@string(out, to_str@[site](t.[index]))
+        string/append(out, [site]/to_str(t.[index]))
     }
-    append@string(out, ")")
+    string/append(out, ")")
     return out
 }
 
@@ -205,11 +205,11 @@ comptime fn kinds<T is Struct>(value: T) [] -> Str => value {
     let out: Mut Str = Mut Str("")
     [for field in T.fields] {
         [when field.type.kind] {
-            is Struct { append@string(out, "s") }
-            is Union { append@string(out, "u") }
-            is Tuple { append@string(out, "t") }
-            is FnType { append@string(out, "f") }
-            is Opaque { append@string(out, "o") }
+            is Struct { string/append(out, "s") }
+            is Union { string/append(out, "u") }
+            is Tuple { string/append(out, "t") }
+            is FnType { string/append(out, "f") }
+            is Opaque { string/append(out, "o") }
         }
     }
     return out

@@ -8,7 +8,7 @@ clocks, and a timer that fires after a delay.
 The module is not part of `std.core`; one line brings all of it:
 
 ```rust
-import std.time
+import std/time/
 ```
 
 **Three types.** A [`Duration`](#struct-duration) is a span of time ("1.5 seconds"). An
@@ -39,7 +39,7 @@ A timeout measured against the wall clock could therefore expire early or
 never. The monotonic clock never jumps, but its starting point is
 arbitrary, so a `Tick` on its own cannot say what time it is. Measure with
 ticks; record and report with instants. Mixing them is a type error:
-[`between`](#fn-between) takes two points of one clock, and an `Instant` cannot be
+[`between`](#fn-instantbetween) takes two points of one clock, and an `Instant` cannot be
 compared with a `Tick`.
 
 **Reading a clock is an effect.** A function whose answer depends on when
@@ -85,7 +85,7 @@ machine events.
 
 | | Name | Summary |
 |---|---|---|
-| struct | [`Duration`](#struct-duration) | A span of time, in nanoseconds: what a [`Timer`](#effect-timer) waits, what [`between`](#fn-between) answers, and what moves a point along its clock. |
+| struct | [`Duration`](#struct-duration) | A span of time, in nanoseconds: what a [`Timer`](#effect-timer) waits, what [`between`](#fn-instantbetween) answers, and what moves a point along its clock. |
 | struct | [`Instant`](#struct-instant) | A point on the **wall clock**, as nanoseconds since the Unix epoch (1970-01-01T00:00:00Z). |
 | struct | [`Tick`](#struct-tick) | A point on the **monotonic clock**, the clock intervals and deadlines are measured on. |
 | struct | [`Fired`](#struct-fired) | What a [`Timer`](#effect-timer) sends when a wait is over. |
@@ -107,8 +107,8 @@ machine events.
 | fn | [`to_micros`](#fn-to_micros) | `d` in whole microseconds, truncated toward zero. |
 | fn | [`to_millis`](#fn-to_millis) | `d` in whole milliseconds, truncated toward zero. |
 | fn | [`to_seconds`](#fn-to_seconds) | `d` in whole seconds, truncated toward zero. |
-| fn | [`plus`](#fn-plus) | The sum of two spans: what `d1 + d2` means. |
-| fn | [`minus`](#fn-minus) | `d2` taken off `d1`, which is negative when `d2` is the longer: what `d1 - d2` means. |
+| fn | [`Duration.plus`](#fn-durationplus) | The sum of two spans: what `d1 + d2` means. |
+| fn | [`Duration.minus`](#fn-durationminus) | `d2` taken off `d1`, which is negative when `d2` is the longer: what `d1 - d2` means. |
 | fn | [`times`](#fn-times) | `d` repeated `n` times: what `d * n` means. |
 | fn | [`abs`](#fn-abs) | `d` with its sign removed. |
 | fn | [`to_str`](#fn-to_str) | The text form of `d`: a whole number and the largest unit that divides the span exactly, one of `s`, `ms`, `us` and `ns`. |
@@ -118,7 +118,12 @@ machine events.
 | fn | [`to_epoch_nano`](#fn-to_epoch_nano) | `at` as nanoseconds since the Unix epoch. |
 | fn | [`to_epoch_milli`](#fn-to_epoch_milli) | `at` as whole milliseconds since the Unix epoch, truncated toward zero: the number to hand to a system that speaks epoch milliseconds. |
 | fn | [`to_epoch_second`](#fn-to_epoch_second) | `at` as whole seconds since the Unix epoch, truncated toward zero. |
-| fn | [`between`](#fn-between) | The span from `start` to `end` on the wall clock, negative when `end` is the earlier. |
+| fn | [`Instant.between`](#fn-instantbetween) | The span from `start` to `end` on the wall clock, negative when `end` is the earlier. |
+| fn | [`Tick.between`](#fn-tickbetween) | The span from `start` to `end` on the monotonic clock, negative when `end` is the earlier. |
+| fn | [`Instant.plus`](#fn-instantplus) | The wall-clock point `d` after `at`: what `at + d` means. |
+| fn | [`Instant.minus`](#fn-instantminus) | The wall-clock point `d` before `at`: what `at - d` means. |
+| fn | [`Tick.plus`](#fn-tickplus) | The monotonic point `d` after `at`: what `at + d` means, and how a deadline is computed. |
+| fn | [`Tick.minus`](#fn-tickminus) | The monotonic point `d` before `at`: what `at - d` means. |
 | fn | [`elapsed`](#fn-elapsed) | How long ago `since` was on the monotonic clock: `between(since, tick())`, the shape almost every measurement takes. |
 | fn | [`monotonic_nanos`](#fn-monotonic_nanos) | The monotonic clock's reading, in nanoseconds from an arbitrary starting point. |
 | fn | [`epoch_nanos`](#fn-epoch_nanos) | The wall clock's reading, in nanoseconds since the Unix epoch. |
@@ -133,10 +138,10 @@ machine events.
 struct Duration : Ordered<self>, Hashed<self>
 ```
 
-A span of time, in nanoseconds: what a [`Timer`](#effect-timer) waits, what [`between`](#fn-between)
+A span of time, in nanoseconds: what a [`Timer`](#effect-timer) waits, what [`between`](#fn-instantbetween)
 answers, and what moves a point along its clock.
 
-Durations are **signed**, so [`between`](#fn-between) with its arguments the other way
+Durations are **signed**, so [`between`](#fn-instantbetween) with its arguments the other way
 round answers a negative span rather than failing. A `Long` of
 nanoseconds spans about ±292 years. Make one with `nanos`, [`micros`](#fn-micros),
 [`millis`](#fn-millis), [`seconds`](#fn-seconds), [`minutes`](#fn-minutes) or [`hours`](#fn-hours), and read it back with
@@ -261,7 +266,7 @@ fn main() [use] -> None {
 
 **Members**
 
-- `fn tick() -> Tick` — The monotonic clock's reading now. Two readings subtract into the time that passed between them ([`between`](#fn-between)); one on its own means nothing.
+- `fn tick() -> Tick` — The monotonic clock's reading now. Two readings subtract into the time that passed between them ([`between`](#fn-instantbetween)); one on its own means nothing.
 
 ### effect Clock
 
@@ -564,47 +569,22 @@ fn to_seconds(d: Duration) [] -> Long
 
 `d` in whole seconds, truncated toward zero.
 
-### fn plus
+### fn Duration.plus
 
 ```rust
-fn plus(d1: Duration, d2: Duration) [] -> Duration
+fn Duration.plus(d1: Duration, d2: Duration) [] -> Duration
 ```
 
 The sum of two spans: what `d1 + d2` means.
 
-```rust
-fn plus(at: Instant, d: Duration) [] -> Instant
-```
-
-The wall-clock point `d` after `at`: what `at + d` means.
+### fn Duration.minus
 
 ```rust
-fn plus(at: Tick, d: Duration) [] -> Tick
-```
-
-The monotonic point `d` after `at`: what `at + d` means, and how a
-deadline is computed.
-
-### fn minus
-
-```rust
-fn minus(d1: Duration, d2: Duration) [] -> Duration
+fn Duration.minus(d1: Duration, d2: Duration) [] -> Duration
 ```
 
 `d2` taken off `d1`, which is negative when `d2` is the longer: what
 `d1 - d2` means.
-
-```rust
-fn minus(at: Instant, d: Duration) [] -> Instant
-```
-
-The wall-clock point `d` before `at`: what `at - d` means.
-
-```rust
-fn minus(at: Tick, d: Duration) [] -> Tick
-```
-
-The monotonic point `d` before `at`: what `at - d` means.
 
 ### fn times
 
@@ -698,10 +678,10 @@ fn to_epoch_second(at: Instant) [] -> Long
 
 `at` as whole seconds since the Unix epoch, truncated toward zero.
 
-### fn between
+### fn Instant.between
 
 ```rust
-fn between(start: Instant, end: Instant) [] -> Duration
+fn Instant.between(start: Instant, end: Instant) [] -> Duration
 ```
 
 The span from `start` to `end` on the wall clock, negative when `end` is
@@ -713,13 +693,48 @@ let b = epoch_second(160L)
 println("${between(a, b)} ${between(b, a)}")           // 60s -60s
 ```
 
+### fn Tick.between
+
 ```rust
-fn between(start: Tick, end: Tick) [] -> Duration
+fn Tick.between(start: Tick, end: Tick) [] -> Duration
 ```
 
 The span from `start` to `end` on the monotonic clock, negative when
 `end` is the earlier. This is the reliable way to measure an interval,
 because no clock adjustment can distort it; [`elapsed`](#fn-elapsed) measures up to now.
+
+### fn Instant.plus
+
+```rust
+fn Instant.plus(at: Instant, d: Duration) [] -> Instant
+```
+
+The wall-clock point `d` after `at`: what `at + d` means.
+
+### fn Instant.minus
+
+```rust
+fn Instant.minus(at: Instant, d: Duration) [] -> Instant
+```
+
+The wall-clock point `d` before `at`: what `at - d` means.
+
+### fn Tick.plus
+
+```rust
+fn Tick.plus(at: Tick, d: Duration) [] -> Tick
+```
+
+The monotonic point `d` after `at`: what `at + d` means, and how a
+deadline is computed.
+
+### fn Tick.minus
+
+```rust
+fn Tick.minus(at: Tick, d: Duration) [] -> Tick
+```
+
+The monotonic point `d` before `at`: what `at - d` means.
 
 ### fn elapsed
 
@@ -766,7 +781,7 @@ Sends `done` once at least `wait` has passed. A `wait` of zero or less
 fires as soon as the scheduler looks, which is still a later
 activation and never inside the call to `after`.
 
-**Message** `Timer.After`: a send of `after` as a value, one of `message[Timer]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `Timer.After`: a send of `after` as a value, one of `message[Timer]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 
@@ -782,7 +797,7 @@ send fn advance(by: Duration) -> None => !by
 Moves virtual time forward by `by`, firing every deadline it reaches,
 in deadline order.
 
-**Message** `TimerCtl.Advance`: a send of `advance` as a value, one of `message[TimerCtl]` (built, matched and sent on with [`send`](std-core-actor#fn-send) like any struct).
+**Message** `TimerCtl.Advance`: a send of `advance` as a value, one of `message[TimerCtl]` (built, matched and sent on with [`send`](std-core-actor#fn-replysend) like any struct).
 
 **Fields**
 

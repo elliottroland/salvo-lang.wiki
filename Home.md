@@ -131,8 +131,8 @@ Two companions have different jobs:
 * **The standard library's own documentation**, a page per module, written
   from the doc comments in `lib/std`: what each type and function does, with
   examples. The pages below link into it, for example
-  [`std.core.list`](std-core-list) or
-  [`std.core.actor`](std-core-actor).
+  [`std/core/list`](std-core-list) or
+  [`std/core/actor`](std-core-actor).
 * **`LANGUAGE_SPEC.md`**, at the repository's root: the same features as
   short *labeled rules* (`[qual-erasure]`, `[deduce-syntax]`), plus the
   compiler decisions under each. It is written for whoever changes the
@@ -167,7 +167,7 @@ Start at the top; each page stands on its own, so jumping in is fine too.
 | [Lambdas and Variadics](Lambdas-and-Variadics) | function values, effect variables and variadic arguments |
 | [Iteration](Iteration) | using `for` and the sequence functions: eager `map`/`filter`/`reduce`, lazy adaptors, combinators over `Next` |
 | [Iterators](Iterators) | how `for` really works: the protocol, writing an iterator struct or an `iter fn`, sources |
-| [Comparison and Hashing](Comparison-and-Hashing) | equality, ordering and hashing as declared capabilities, and `by auto` |
+| [Comparison and Hashing](Comparison-and-Hashing) | equality, ordering and hashing as declared capabilities, and `by auto/` |
 | [Compile-Time Functions](Compile-Time-Functions) | `comptime fn` and `by`: the structural implementations written once, over the fields of any struct or the arms of any union |
 
 ### Guarantees
@@ -179,7 +179,7 @@ Start at the top; each page stands on its own, so jumping in is fine too.
 | [Linear Types](Linear-Types) | values that must be used |
 | [Throwing](Throwing) | leaving early with a message, and `try` |
 | [Effects and Handlers](Effects-and-Handlers) | capabilities, `use`, dependencies, interception, monitors, mixed handlers |
-| [Command-line tools](Command-Line) | a struct as a command line (`FromArgs<self> by args`), and the raw arguments, exit status and environment |
+| [Command-line tools](Command-Line) | a struct as a command line (`FromArgs<self> by args/`), and the raw arguments, exit status and environment |
 | [Concurrency](Concurrency) | actors, tasks, pools and waiting, on one machine and across several |
 
 ### The surrounding world
@@ -187,6 +187,7 @@ Start at the top; each page stands on its own, so jumping in is fine too.
 | Page | What it covers |
 |---|---|
 | [Modules](Modules) | files as modules, `export`, `import`, namespaces, and documentation comments |
+| [Names and modules](Names-and-Modules) | full names (`shop.Person.cmp`), namespaces, reaching a function by any trailing part of its name, claim namespaces |
 | [The Manifest](Manifest) | `salvo.toml`: projects, build settings, dependencies, host libraries, and every valid option |
 | [Formatting](Formatting) | `salvo fmt` and the editor's formatting: the layout, what is kept as written, and the import order |
 | [Testing](Testing) | `test` declarations, where they live, assertions, actor tests, and checking a type when compiling with `type!` |
@@ -210,7 +211,7 @@ Every module, and an [index](Index) of every documented name.
 |---|---|
 | [`std.args`](std-args) | The program's command-line arguments, and parsers for them derived from a struct. |
 | [`std.args.lex`](std-args-lex) | Splits a command line into tokens by the usual Unix conventions, without knowing which options a program has. |
-| [`std.codec`](std-codec) | Salvo's canonical encoding of values as bytes: what actors send across the network (`std.net`), what a stream's `write_value` and `read_value` write and read (`std.stream`), and what a program may use to store or send values of its own. |
+| [`std.codec`](std-codec) | Salvo's canonical encoding of values as bytes: what actors send across the network (`std/net/`), what a stream's `write_value` and `read_value` write and read (`std/stream/`), and what a program may use to store or send values of its own. |
 | [`std.core.actor`](std-core-actor) | Actors: state that runs by itself, one message at a time, on a pool of threads. |
 | [`std.core.array`](std-core-array) | Arrays: fixed-size sequences, written `Array<T>`, and slices of them. |
 | [`std.core.auto`](std-core-auto) | The structural `cmp`, `eq`, `hash` and `to_str` that `by auto` writes for a struct or a union: compare, digest or print a value by its fields, in declaration order, or by the arm it holds. |
@@ -250,9 +251,9 @@ Every module, and an [index](Index) of every documented name.
 | [`std.runtime`](std-runtime) | The scheduler every Salvo program runs its actors on, `main` included: the tables of actors, pools and waiting frames, and the operations that `spawn`, a send, `replyto` and `waitfor` come down to. |
 | [`std.runtime.routing`](std-runtime-routing) | Addresses and answers across nodes: the service that makes an `eff[E]` or a `Reply<T>` that crossed the wire work on the other node exactly as it does here. |
 | [`std.runtime.streams`](std-runtime-streams) | The process's host stream table: every stream the host opens (a file, a network body, a buffer of bytes) is registered here under a handle, and read and written through it, whoever opened it. |
-| [`std.runtime.timers`](std-runtime-timers) | The deadline service behind `std.time`'s timers: one thread that answers every pending deadline in the program when it comes due, and runs only while there is one. |
+| [`std.runtime.timers`](std-runtime-timers) | The deadline service behind `std/time/`'s timers: one thread that answers every pending deadline in the program when it comes due, and runs only while there is one. |
 | [`std.stream`](std-stream) | Byte streams: the files, network bodies and in-memory buffers a program reads and writes, and `Streams`, the one effect that reads and writes all of them. |
-| [`std.stream.host`](std-stream-host) | The machine's streams: the handlers that give `std.stream`'s `Streams` effect its host implementation, over the one process-wide stream table every host stream is registered in. |
+| [`std.stream.host`](std-stream-host) | The machine's streams: the handlers that give `std/stream/`'s `Streams` effect its host implementation, over the one process-wide stream table every host stream is registered in. |
 | [`std.test`](std-test) | Assertions for tests: what a `test` block uses to say what it expects, and to check that code fails where it is meant to. |
 | [`std.test.actor`](std-test-actor) | The runtime a `test actor` block runs on: one thread, a clock that moves only when nothing else can, and randomness from a seed, so a test about actors and timers runs the same way every time and takes no real time. |
 | [`std.test.kinds`](std-test-kinds) | The test kinds std ships: `plain` (a test with no kind written), `actor` and `property`. |

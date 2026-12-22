@@ -92,7 +92,7 @@ fn address(p: Str, n: Str) [] -> Result<Str, NonEmpty List<Str>> => p, !n {
 ```
 
 For a failure that should leave several frames at once instead of being
-returned from each, see [`std.throw`](std-throw).
+returned from each, see [`std/throw/`](std-throw).
 
 ## Contents
 

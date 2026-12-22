@@ -57,7 +57,8 @@ changes, key by `copy(…)` of it or by an index. A generic function over a
 | type | [`Set`](#type-set) | A set of elements of type `T`, each held at most once, kept in insertion order. |
 | struct | [`SetIter`](#struct-setiter) | The iterator [`iter`](#fn-iter) answers: a copy of a set's elements, owned by the iterator, and a position in it. |
 | qualifier | [`Distinct`](#qualifier-distinct) | The claim that a list holds no duplicates. |
-| fn | [`Set`](#fn-set) | Builds a set of the elements written; with none, an empty set. |
+| fn | [`Set.new`](#fn-setnew) | Builds a set of the elements written; with none, an empty set. |
+| fn | [`Set.Mut.new`](#fn-setmutnew) | [`Set.new`](#fn-setnew), answering a mutable set: `Mut Set()` is an empty set to fill. |
 | fn | [`set_by`](#fn-set_by) | Builds a set from a given number of elements, each computed from its index. |
 | fn | [`mut_set_by`](#fn-mut_set_by) | [`set_by`](#fn-set_by), answering a mutable set. |
 | fn | [`to_set`](#fn-to_set) | The elements of a list as a set, in order of first appearance. |
@@ -135,10 +136,10 @@ let unique = to_list(Set(3, 1, 3))       // a Distinct List<Int>: [3, 1]
 
 ## Functions
 
-### fn Set
+### fn Set.new
 
 ```rust
-fn Set<T !canbe Mut>(...elems: Array<T>) [] -> Set<T>(?hash, ?eq) => !elems
+fn Set.new<T !canbe Mut>(...elems: Array<T>) [] -> Set<T>(?hash, ?eq) => !elems
 ```
 
 Builds a set of the elements written; with none, an empty set.
@@ -152,12 +153,15 @@ call site, or by the ones passed as `hash = ...` and `eq = ...`.
 ```rust
 let names = Set("ada", "grace", "ada")   // {ada, grace}
 ```
+`Set.new(...)` is the constructor by its full name.
+
+### fn Set.Mut.new
 
 ```rust
-fn Mut Set<T !canbe Mut>(...elems: Array<T>) [] -> Mut Set<T>(?hash, ?eq) => !elems
+fn Set.Mut.new<T !canbe Mut>(...elems: Array<T>) [] -> Mut Set<T>(?hash, ?eq) => !elems
 ```
 
-[`Set`](#type-set), answering a mutable set: `Mut Set()` is an empty set to fill.
+[`Set.new`](#fn-setnew), answering a mutable set: `Mut Set()` is an empty set to fill.
 
 ```rust
 let seen: Mut Set<Str> = Mut Set()

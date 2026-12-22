@@ -26,7 +26,7 @@ calling [`begin_actor_test`](#fn-begin_actor_test). On it:
 
 ```rust
 // In a test annex.
-import std.time
+import std/time/
 
 test actor "an hour passes at once" {
     let timer = spawn DefaultTimer() on pool(1)

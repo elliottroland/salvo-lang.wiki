@@ -2,12 +2,12 @@
 
 ## Overview
 
-Time in Salvo is a standard-library module, [`std.time`](std-time),
-rather than a language feature. It is not part of `std.core`, so it is
+Time in Salvo is a standard-library module, [`std/time`](std-time),
+rather than a language feature. It is not part of `std/core`, so it is
 imported; the surface is a few dozen names, so one line brings all of it:
 
 ```rust
-import std.time
+import std/time/
 ```
 
 The module is built from features the rest of the language already has, and

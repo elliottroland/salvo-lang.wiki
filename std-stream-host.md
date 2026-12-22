@@ -2,7 +2,7 @@
 
 Module **`std.stream.host`**
 
-The machine's streams: the handlers that give [`std.stream`](std-stream)'s [`Streams`](std-stream#effect-streams)
+The machine's streams: the handlers that give [`std/stream/`](std-stream)'s [`Streams`](std-stream#effect-streams)
 effect its host implementation, over the one process-wide stream table
 every host stream is registered in.
 
@@ -16,8 +16,8 @@ Two handlers, bound in this order at a program's composition root:
   failure in `Checked`, so it cannot be dropped unread.
 
 ```rust
-import std.stream
-import std.stream.host
+import std/stream/
+import std/stream/host/
 
 fn main() [use] -> None {
     use StdConsole()
@@ -34,13 +34,13 @@ fn main() [use] -> None {
 }
 ```
 
-A program that reads files binds [`std.fs.host`](std-fs-host)'s [`HostRawFs`](std-fs-host#handler-hostrawfs) and
+A program that reads files binds [`std/fs/host/`](std-fs-host)'s [`HostRawFs`](std-fs-host#handler-hostrawfs) and
 [`DefaultFs`](std-fs-host#handler-defaultfs) after these two: what [`HostRawFs`](std-fs-host#handler-hostrawfs) opens is registered in the
 same table, so a file, a network body and a buffer are all read by the
 same [`Streams`](std-stream#effect-streams).
 
 **Only for the real world.** A program or test that fakes the filesystem
-binds [`std.fs.mem`](std-fs-mem)'s [`MemFs`](std-fs-mem#handler-memfs) instead, which implements [`Streams`](std-stream#effect-streams) itself,
+binds [`std/fs/mem/`](std-fs-mem)'s [`MemFs`](std-fs-mem#handler-memfs) instead, which implements [`Streams`](std-stream#effect-streams) itself,
 and never imports this module. Do not mix the two: a stream belongs to
 the table that minted it, and handing a `MemFs` stream to these handlers
 (or the reverse) traps.
@@ -50,7 +50,7 @@ host stream, which later reads take from first; text is decoded strictly
 as UTF-8; a read or write failure is recorded and reported by `flush` or
 `close`; and `receive` reads on a host thread of its own, so it cannot be
 used in an actor test. The table
-itself is [`std.runtime.streams`](std-runtime-streams), whose page has the details.
+itself is [`std/runtime/streams/`](std-runtime-streams), whose page has the details.
 
 ## Contents
 
@@ -153,8 +153,8 @@ discharges it. Bind
 [`HostRawStreams`](#handler-hostrawstreams) before this one.
 
 ```rust
-import std.stream
-import std.stream.host
+import std/stream/
+import std/stream/host/
 
 fn main() [use] -> None {
     use StdConsole()
@@ -168,7 +168,7 @@ fn main() [use] -> None {
         is Ok got_ok {
             let {bytes, stream} = got_ok
             println("${size(bytes)} bytes")          // 5 bytes
-            let closed = close(stream)
+            let closed = in_close(stream)
             if closed is Err closed_err {
                 ignore(closed_err)
             }

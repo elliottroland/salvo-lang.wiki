@@ -33,10 +33,10 @@ and an integer division by zero stops the program.
 **Widths widen, classes do not mix.** An `Int` and a `Long` combine at
 `Long`, and a `Float` and a `Double` at `Double`, without a word. An
 integer and a float never combine implicitly: `1 + 2.5` is a compile-time
-error that names the conversion to write, [`to_double`](#fn-to_double) or [`to_int`](#fn-to_int).
+error that names the conversion to write, [`to_double`](#fn-intto_double) or [`to_int`](#fn-longto_int).
 
 **A `Byte` is not a number.** It is an unsigned octet, 0 to 255, with no
-arithmetic of its own: convert it with [`to_int`](#fn-to_int), compute, and convert back
+arithmetic of its own: convert it with [`to_int`](#fn-longto_int), compute, and convert back
 with [`to_byte`](#fn-to_byte).
 
 ## Contents
@@ -54,29 +54,98 @@ with [`to_byte`](#fn-to_byte).
 | type | [`Never`](#type-never) | The bottom type, which has no values: the type of an expression that never finishes, such as `return`, `throw(…)` or `exit(…)`. |
 | type | [`Number`](#type-number) | Any of the four numeric types. |
 | fns | [`ToStr`](#fns-tostr) | The promise that a type has a text form: a `to_str` taking it. |
-| fn | [`to_int`](#fn-to_int) | Converts a number to an `Int`. |
-| fn | [`to_long`](#fn-to_long) | Converts a number to a `Long`. |
-| fn | [`to_double`](#fn-to_double) | Converts a number to a `Double`. |
-| fn | [`to_float`](#fn-to_float) | Converts a number to a `Float`. |
-| fn | [`bit_and`](#fn-bit_and) | The bits set in both operands: bitwise and. |
-| fn | [`bit_or`](#fn-bit_or) | The bits set in either operand: bitwise or. |
-| fn | [`bit_xor`](#fn-bit_xor) | The bits set in exactly one operand: bitwise exclusive or. |
-| fn | [`bit_not`](#fn-bit_not) | Every bit flipped: bitwise complement. |
-| fn | [`bit_shl`](#fn-bit_shl) | Shifts the bits left by `count` places, filling with zeros. |
-| fn | [`bit_shr`](#fn-bit_shr) | Shifts the bits right by `count` places, keeping the sign: the top bit is copied into the places vacated, so `bit_shr(-8, 1)` is `-4`. |
-| fn | [`bit_ushr`](#fn-bit_ushr) | Shifts the bits right by `count` places, filling with zeros, so a negative value becomes a positive one: `bit_ushr(-8, 28)` is `15`. |
+| fn | [`Number.to_str`](#fn-numberto_str) | The text of the number it holds, as that type writes it: `3`, `3`, `2.5`, `2.5`. |
+| fn | [`Number.eq`](#fn-numbereq) |  |
+| fn | [`Long.to_int`](#fn-longto_int) | Converts a number to an `Int`. |
+| fn | [`Double.to_int`](#fn-doubleto_int) |  |
+| fn | [`Float.to_int`](#fn-floatto_int) |  |
+| fn | [`Int.to_long`](#fn-intto_long) | Converts a number to a `Long`. |
+| fn | [`Double.to_long`](#fn-doubleto_long) |  |
+| fn | [`Float.to_long`](#fn-floatto_long) |  |
+| fn | [`Int.to_double`](#fn-intto_double) | Converts a number to a `Double`. |
+| fn | [`Long.to_double`](#fn-longto_double) |  |
+| fn | [`Float.to_double`](#fn-floatto_double) |  |
+| fn | [`Int.to_float`](#fn-intto_float) | Converts a number to a `Float`. |
+| fn | [`Long.to_float`](#fn-longto_float) |  |
+| fn | [`Double.to_float`](#fn-doubleto_float) |  |
+| fn | [`Int.bit_and`](#fn-intbit_and) | The bits set in both operands: bitwise and. |
+| fn | [`Long.bit_and`](#fn-longbit_and) |  |
+| fn | [`Int.bit_or`](#fn-intbit_or) | The bits set in either operand: bitwise or. |
+| fn | [`Long.bit_or`](#fn-longbit_or) |  |
+| fn | [`Int.bit_xor`](#fn-intbit_xor) | The bits set in exactly one operand: bitwise exclusive or. |
+| fn | [`Long.bit_xor`](#fn-longbit_xor) |  |
+| fn | [`Int.bit_not`](#fn-intbit_not) | Every bit flipped: bitwise complement. |
+| fn | [`Long.bit_not`](#fn-longbit_not) |  |
+| fn | [`Int.bit_shl`](#fn-intbit_shl) | Shifts the bits left by `count` places, filling with zeros. |
+| fn | [`Long.bit_shl`](#fn-longbit_shl) |  |
+| fn | [`Int.bit_shr`](#fn-intbit_shr) | Shifts the bits right by `count` places, keeping the sign: the top bit is copied into the places vacated, so `bit_shr(-8, 1)` is `-4`. |
+| fn | [`Long.bit_shr`](#fn-longbit_shr) |  |
+| fn | [`Int.bit_ushr`](#fn-intbit_ushr) | Shifts the bits right by `count` places, filling with zeros, so a negative value becomes a positive one: `bit_ushr(-8, 28)` is `15`. |
+| fn | [`Long.bit_ushr`](#fn-longbit_ushr) |  |
 | fn | [`to_byte`](#fn-to_byte) | Converts an `Int` to a `Byte`, keeping its low 8 bits: `to_byte(300)` is `44` and `to_byte(-1)` is `255`. |
+| fn | [`Byte.to_int`](#fn-byteto_int) | [`to_int`](#fn-longto_int) of a `Byte`: its value, 0 to 255. |
 | fn | [`copy`](#fn-copy) | Duplicates a value. |
-| fn | [`to_str`](#fn-to_str) | The text of a basic value, as interpolation writes it: `to_str(42)` is `"42"`, `to_str(true)` is `"true"`, `to_str('a')` is `"a"`. |
-| fn | [`cmp`](#fn-cmp) | Compares two basic values: negative when `a` is less, zero when they are equal, positive when `a` is greater. |
-| fn | [`eq`](#fn-eq) | Whether two basic values are equal. |
-| fn | [`plus`](#fn-plus) | Adds two numbers: what `a + b` calls. |
-| fn | [`minus`](#fn-minus) | Subtracts `b` from `a`: what `a - b` calls. |
-| fn | [`times`](#fn-times) | Multiplies two numbers: what `a * b` calls. |
-| fn | [`divide`](#fn-divide) | Divides `a` by `b`: what `a / b` calls. |
-| fn | [`rem`](#fn-rem) | The remainder of dividing `a` by `b`: what `a % b` calls. |
-| fn | [`neg`](#fn-neg) | The negation of a number: what unary `-a` calls. |
-| fn | [`pow`](#fn-pow) | Raises a number to a power: what `a ** b` calls. |
+| fn | [`Int.to_str`](#fn-intto_str) | The text of a basic value, as interpolation writes it: `to_str(42)` is `"42"`, `to_str(true)` is `"true"`, `to_str('a')` is `"a"`. |
+| fn | [`Long.to_str`](#fn-longto_str) |  |
+| fn | [`Byte.to_str`](#fn-byteto_str) |  |
+| fn | [`Char.to_str`](#fn-charto_str) |  |
+| fn | [`Bool.to_str`](#fn-boolto_str) |  |
+| fn | [`Double.to_str`](#fn-doubleto_str) | The text of a float, the same on both backends: the shortest digits that read back as the same number, always with a decimal point, and scientific notation outside `[0.001, 10000000)`. |
+| fn | [`Float.to_str`](#fn-floatto_str) |  |
+| fn | [`Tuple2.to_str`](#fn-tuple2to_str) | The text of a pair, each part by its own `to_str`: `(1, 2.5)`. |
+| fn | [`Tuple3.to_str`](#fn-tuple3to_str) | The text of a triple, each part by its own `to_str`: `(1, "a", true)` is `(1, a, true)`. |
+| fn | [`Int.cmp`](#fn-intcmp) | Compares two basic values: negative when `a` is less, zero when they are equal, positive when `a` is greater. |
+| fn | [`Long.cmp`](#fn-longcmp) |  |
+| fn | [`Byte.cmp`](#fn-bytecmp) |  |
+| fn | [`Char.cmp`](#fn-charcmp) |  |
+| fn | [`Bool.cmp`](#fn-boolcmp) |  |
+| fn | [`Float.cmp`](#fn-floatcmp) | Compares two floats by IEEE comparison: `-1` when `a < b`, `1` when `a > b`, and `0` otherwise, so a `NaN` ties with everything. |
+| fn | [`Double.cmp`](#fn-doublecmp) |  |
+| fn | [`Int.eq`](#fn-inteq) | Whether two basic values are equal. |
+| fn | [`Long.eq`](#fn-longeq) |  |
+| fn | [`Double.eq`](#fn-doubleeq) |  |
+| fn | [`Float.eq`](#fn-floateq) |  |
+| fn | [`Byte.eq`](#fn-byteeq) |  |
+| fn | [`Char.eq`](#fn-chareq) |  |
+| fn | [`Bool.eq`](#fn-booleq) |  |
+| fn | [`Int.plus`](#fn-intplus) | Adds two numbers: what `a + b` calls. |
+| fn | [`Long.plus`](#fn-longplus) |  |
+| fn | [`Float.plus`](#fn-floatplus) |  |
+| fn | [`Double.plus`](#fn-doubleplus) |  |
+| fn | [`Int.minus`](#fn-intminus) | Subtracts `b` from `a`: what `a - b` calls. |
+| fn | [`Long.minus`](#fn-longminus) |  |
+| fn | [`Float.minus`](#fn-floatminus) |  |
+| fn | [`Double.minus`](#fn-doubleminus) |  |
+| fn | [`Int.times`](#fn-inttimes) | Multiplies two numbers: what `a * b` calls. |
+| fn | [`Long.times`](#fn-longtimes) |  |
+| fn | [`Float.times`](#fn-floattimes) |  |
+| fn | [`Double.times`](#fn-doubletimes) |  |
+| fn | [`Int.divide`](#fn-intdivide) | Divides `a` by `b`: what `a / b` calls. |
+| fn | [`Long.divide`](#fn-longdivide) |  |
+| fn | [`Float.divide`](#fn-floatdivide) |  |
+| fn | [`Double.divide`](#fn-doubledivide) |  |
+| fn | [`Int.rem`](#fn-intrem) | The remainder of dividing `a` by `b`: what `a % b` calls. |
+| fn | [`Long.rem`](#fn-longrem) |  |
+| fn | [`Float.rem`](#fn-floatrem) |  |
+| fn | [`Double.rem`](#fn-doublerem) |  |
+| fn | [`Int.neg`](#fn-intneg) | The negation of a number: what unary `-a` calls. |
+| fn | [`Long.neg`](#fn-longneg) |  |
+| fn | [`Float.neg`](#fn-floatneg) |  |
+| fn | [`Double.neg`](#fn-doubleneg) |  |
+| fn | [`Int.pow`](#fn-intpow) | Raises a number to a power: what `a ** b` calls. |
+| fn | [`Long.pow`](#fn-longpow) |  |
+| fn | [`Double.pow`](#fn-doublepow) |  |
+| fn | [`Double.pow_double`](#fn-doublepow_double) |  |
+| fn | [`Tuple2.eq`](#fn-tuple2eq) | Whether two pairs are equal: both parts equal, each by its own type's `eq`, so a `(Person, Int)` compares by `Person`'s declared `eq`. |
+| fn | [`Tuple2.cmp`](#fn-tuple2cmp) | Orders two pairs lexicographically: by the first part, and by the second when the first parts tie, each by its own type's `cmp`. |
+| fn | [`Tuple3.eq`](#fn-tuple3eq) | Whether two triples are equal: every part equal, each by its own type's `eq`. |
+| fn | [`Tuple3.cmp`](#fn-tuple3cmp) | Orders two triples lexicographically, part by part, each by its own type's `cmp`. |
+| fn | [`Tuple4.eq`](#fn-tuple4eq) | Whether two 4-tuples are equal: every part equal, each by its own type's `eq`. |
+| fn | [`Tuple4.cmp`](#fn-tuple4cmp) | Orders two 4-tuples lexicographically, part by part, each by its own type's `cmp`. |
+| fn | [`Tuple5.eq`](#fn-tuple5eq) | Whether two 5-tuples are equal: every part equal, each by its own type's `eq`. |
+| fn | [`Tuple5.cmp`](#fn-tuple5cmp) | Orders two 5-tuples lexicographically, part by part, each by its own type's `cmp`. |
+| fn | [`Tuple6.eq`](#fn-tuple6eq) | Whether two 6-tuples are equal: every part equal, each by its own type's `eq`. |
+| fn | [`Tuple6.cmp`](#fn-tuple6cmp) | Orders two 6-tuples lexicographically, part by part, each by its own type's `cmp`. |
 
 ## Types
 
@@ -87,7 +156,7 @@ intrinsic type Byte : Ordered<self>, Eq<self>, Hashed<self>, ToStr<self>
 ```
 
 A byte: an unsigned 8-bit value, 0 to 255. It has no arithmetic operators;
-[`to_int`](#fn-to_int) and [`to_byte`](#fn-to_byte) convert it.
+[`to_int`](#fn-longto_int) and [`to_byte`](#fn-to_byte) convert it.
 
 ### type Int
 
@@ -189,14 +258,29 @@ A generic function that needs to print a `T` asks for `?ToStr<T>`.
 
 ## Functions
 
-### fn to_int
+### fn Number.to_str
 
 ```rust
-fn to_int(value: Long) [] -> Int
+fn Number.to_str(value: Number) -> Str
 ```
 
-Converts a number to an `Int`. This and [`to_long`](#fn-to_long), [`to_double`](#fn-to_double) and
-[`to_float`](#fn-to_float) are the explicit conversions the operators ask for where they
+The text of the number it holds, as that type writes it: `3`, `3`,
+`2.5`, `2.5`.
+
+### fn Number.eq
+
+```rust
+fn Number.eq(a: Number, b: Number) -> Bool
+```
+
+### fn Long.to_int
+
+```rust
+fn Long.to_int(value: Long) [] -> Int
+```
+
+Converts a number to an `Int`. This and [`to_long`](#fn-intto_long), [`to_double`](#fn-intto_double) and
+[`to_float`](#fn-intto_float) are the explicit conversions the operators ask for where they
 refuse to mix an integer with a float (`Int + Double` is an error naming
 `to_double`).
 
@@ -213,81 +297,91 @@ let whole = to_int(avg)                              // 3
 let big = to_long(n) * 1000000000L                   // 7000000000
 ```
 
+### fn Double.to_int
+
 ```rust
-fn to_int(value: Double) [] -> Int
+fn Double.to_int(value: Double) [] -> Int
 ```
 
+### fn Float.to_int
+
 ```rust
-fn to_int(value: Float) [] -> Int
+fn Float.to_int(value: Float) [] -> Int
 ```
 
-```rust
-fn to_int(value: Byte) [] -> Int
-```
-
-[`to_int`](#fn-to_int) of a `Byte`: its value, 0 to 255.
-
-### fn to_long
+### fn Int.to_long
 
 ```rust
-fn to_long(value: Int) [] -> Long
+fn Int.to_long(value: Int) [] -> Long
 ```
 
 Converts a number to a `Long`. From a float, the value is truncated toward
-zero and saturates at the `Long` bounds, as for [`to_int`](#fn-to_int).
+zero and saturates at the `Long` bounds, as for [`to_int`](#fn-longto_int).
+
+### fn Double.to_long
 
 ```rust
-fn to_long(value: Double) [] -> Long
+fn Double.to_long(value: Double) [] -> Long
 ```
 
+### fn Float.to_long
+
 ```rust
-fn to_long(value: Float) [] -> Long
+fn Float.to_long(value: Float) [] -> Long
 ```
 
-### fn to_double
+### fn Int.to_double
 
 ```rust
-fn to_double(value: Int) [] -> Double
+fn Int.to_double(value: Int) [] -> Double
 ```
 
 Converts a number to a `Double`.
 
+### fn Long.to_double
+
 ```rust
-fn to_double(value: Long) [] -> Double
+fn Long.to_double(value: Long) [] -> Double
 ```
 
+### fn Float.to_double
+
 ```rust
-fn to_double(value: Float) [] -> Double
+fn Float.to_double(value: Float) [] -> Double
 ```
 
-### fn to_float
+### fn Int.to_float
 
 ```rust
-fn to_float(value: Int) [] -> Float
+fn Int.to_float(value: Int) [] -> Float
 ```
 
 Converts a number to a `Float`.
 
+### fn Long.to_float
+
 ```rust
-fn to_float(value: Long) [] -> Float
+fn Long.to_float(value: Long) [] -> Float
 ```
 
+### fn Double.to_float
+
 ```rust
-fn to_float(value: Double) [] -> Float
+fn Double.to_float(value: Double) [] -> Float
 ```
 
-### fn bit_and
+### fn Int.bit_and
 
 ```rust
-fn bit_and(a: Int, b: Int) [] -> Int
+fn Int.bit_and(a: Int, b: Int) [] -> Int
 ```
 
 The bits set in both operands: bitwise and.
 
 The bitwise operations on `Int` and `Long` are functions, since `&`, `|`,
-`^` and `>>` already mean other things in Salvo's grammar: [`bit_and`](#fn-bit_and),
-[`bit_or`](#fn-bit_or), [`bit_xor`](#fn-bit_xor), [`bit_not`](#fn-bit_not), and the shifts [`bit_shl`](#fn-bit_shl), [`bit_shr`](#fn-bit_shr) and
-[`bit_ushr`](#fn-bit_ushr).
+`^` and `>>` already mean other things in Salvo's grammar: [`bit_and`](#fn-intbit_and),
+[`bit_or`](#fn-intbit_or), [`bit_xor`](#fn-intbit_xor), [`bit_not`](#fn-intbit_not), and the shifts [`bit_shl`](#fn-intbit_shl), [`bit_shr`](#fn-intbit_shr) and
+[`bit_ushr`](#fn-intbit_ushr).
 
 ```rust
 let flags = bit_or(1, 4)                             // 5
@@ -298,86 +392,100 @@ let sign = bit_shr(-8, 1)                            // -4
 let zeros = bit_ushr(-8, 28)                         // 15
 ```
 
+### fn Long.bit_and
+
 ```rust
-fn bit_and(a: Long, b: Long) [] -> Long
+fn Long.bit_and(a: Long, b: Long) [] -> Long
 ```
 
-### fn bit_or
+### fn Int.bit_or
 
 ```rust
-fn bit_or(a: Int, b: Int) [] -> Int
+fn Int.bit_or(a: Int, b: Int) [] -> Int
 ```
 
 The bits set in either operand: bitwise or.
 
+### fn Long.bit_or
+
 ```rust
-fn bit_or(a: Long, b: Long) [] -> Long
+fn Long.bit_or(a: Long, b: Long) [] -> Long
 ```
 
-### fn bit_xor
+### fn Int.bit_xor
 
 ```rust
-fn bit_xor(a: Int, b: Int) [] -> Int
+fn Int.bit_xor(a: Int, b: Int) [] -> Int
 ```
 
 The bits set in exactly one operand: bitwise exclusive or.
 
+### fn Long.bit_xor
+
 ```rust
-fn bit_xor(a: Long, b: Long) [] -> Long
+fn Long.bit_xor(a: Long, b: Long) [] -> Long
 ```
 
-### fn bit_not
+### fn Int.bit_not
 
 ```rust
-fn bit_not(a: Int) [] -> Int
+fn Int.bit_not(a: Int) [] -> Int
 ```
 
 Every bit flipped: bitwise complement.
 
+### fn Long.bit_not
+
 ```rust
-fn bit_not(a: Long) [] -> Long
+fn Long.bit_not(a: Long) [] -> Long
 ```
 
-### fn bit_shl
+### fn Int.bit_shl
 
 ```rust
-fn bit_shl(value: Int, count: Int) [] -> Int
+fn Int.bit_shl(value: Int, count: Int) [] -> Int
 ```
 
 Shifts the bits left by `count` places, filling with zeros.
 
 The count is taken modulo the width (0 to 31 for an `Int`, 0 to 63 for a
 `Long`), so `bit_shl(1, 33)` is `2`, the same on both backends; so for
-[`bit_shr`](#fn-bit_shr) and [`bit_ushr`](#fn-bit_ushr).
+[`bit_shr`](#fn-intbit_shr) and [`bit_ushr`](#fn-intbit_ushr).
+
+### fn Long.bit_shl
 
 ```rust
-fn bit_shl(value: Long, count: Int) [] -> Long
+fn Long.bit_shl(value: Long, count: Int) [] -> Long
 ```
 
-### fn bit_shr
+### fn Int.bit_shr
 
 ```rust
-fn bit_shr(value: Int, count: Int) [] -> Int
+fn Int.bit_shr(value: Int, count: Int) [] -> Int
 ```
 
 Shifts the bits right by `count` places, keeping the sign: the top bit is
 copied into the places vacated, so `bit_shr(-8, 1)` is `-4`.
 
+### fn Long.bit_shr
+
 ```rust
-fn bit_shr(value: Long, count: Int) [] -> Long
+fn Long.bit_shr(value: Long, count: Int) [] -> Long
 ```
 
-### fn bit_ushr
+### fn Int.bit_ushr
 
 ```rust
-fn bit_ushr(value: Int, count: Int) [] -> Int
+fn Int.bit_ushr(value: Int, count: Int) [] -> Int
 ```
 
 Shifts the bits right by `count` places, filling with zeros, so a negative
 value becomes a positive one: `bit_ushr(-8, 28)` is `15`.
 
+### fn Long.bit_ushr
+
 ```rust
-fn bit_ushr(value: Long, count: Int) [] -> Long
+fn Long.bit_ushr(value: Long, count: Int) [] -> Long
 ```
 
 ### fn to_byte
@@ -397,6 +505,14 @@ let b = to_byte(200)
 let next = to_byte(to_int(b) + 1)                    // 201
 let wrapped = to_int(to_byte(to_int(b) + 100))       // 44
 ```
+
+### fn Byte.to_int
+
+```rust
+fn Byte.to_int(value: Byte) [] -> Int
+```
+
+[`to_int`](#fn-longto_int) of a `Byte`: its value, 0 to 255.
 
 ### fn copy
 
@@ -421,10 +537,10 @@ add(b, 3)
 println("${a} ${b}")                                 // [1, 2] [1, 2, 3]
 ```
 
-### fn to_str
+### fn Int.to_str
 
 ```rust
-fn to_str(value: Int) [] -> Str
+fn Int.to_str(value: Int) [] -> Str
 ```
 
 The text of a basic value, as interpolation writes it: `to_str(42)` is
@@ -435,24 +551,34 @@ exist so that a function asking for a `to_str` (a `?ToStr<T>` or a `?to_str`
 parameter) can be given one for an `Int`, as a test's `expect_eq(count, 3)`
 is when it prints a mismatch.
 
-```rust
-fn to_str(value: Long) [] -> Str
-```
+### fn Long.to_str
 
 ```rust
-fn to_str(value: Byte) [] -> Str
+fn Long.to_str(value: Long) [] -> Str
 ```
 
-```rust
-fn to_str(value: Char) [] -> Str
-```
+### fn Byte.to_str
 
 ```rust
-fn to_str(value: Bool) [] -> Str
+fn Byte.to_str(value: Byte) [] -> Str
 ```
 
+### fn Char.to_str
+
 ```rust
-fn to_str(value: Double) [] -> Str
+fn Char.to_str(value: Char) [] -> Str
+```
+
+### fn Bool.to_str
+
+```rust
+fn Bool.to_str(value: Bool) [] -> Str
+```
+
+### fn Double.to_str
+
+```rust
+fn Double.to_str(value: Double) [] -> Str
 ```
 
 The text of a float, the same on both backends: the shortest digits that
@@ -461,12 +587,16 @@ scientific notation outside `[0.001, 10000000)`. So `2.0` is `"2.0"`,
 `0.0001` is `"1.0E-4"`, and the special values are `NaN`, `Infinity` and
 `-Infinity`.
 
-```rust
-fn to_str(value: Float) [] -> Str
-```
+### fn Float.to_str
 
 ```rust
-fn to_str<A, B>(value: (A, B), to_str: (A) -> Str, to_str: (B) -> Str) [] -> Str
+fn Float.to_str(value: Float) [] -> Str
+```
+
+### fn Tuple2.to_str
+
+```rust
+fn Tuple2.to_str<A, B>(value: (A, B), to_str: (A) -> Str, to_str: (B) -> Str) [] -> Str
 ```
 
 The text of a pair, each part by its own `to_str`: `(1, 2.5)`.
@@ -475,24 +605,19 @@ The text of a pair, each part by its own `to_str`: `(1, 2.5)`.
 
 - `to_str` — found at the call site: the text of each part
 
+### fn Tuple3.to_str
+
 ```rust
-fn to_str<A, B, C>(value: (A, B, C), to_str: (A) -> Str, to_str: (B) -> Str, to_str: (C) -> Str) [] -> Str
+fn Tuple3.to_str<A, B, C>(value: (A, B, C), to_str: (A) -> Str, to_str: (B) -> Str, to_str: (C) -> Str) [] -> Str
 ```
 
 The text of a triple, each part by its own `to_str`: `(1, "a", true)` is
 `(1, a, true)`.
 
-```rust
-fn to_str(value: Number) -> Str
-```
-
-The text of the number it holds, as that type writes it: `3`, `3`,
-`2.5`, `2.5`.
-
-### fn cmp
+### fn Int.cmp
 
 ```rust
-fn cmp(a: Int, b: Int) [] -> Int
+fn Int.cmp(a: Int, b: Int) [] -> Int
 ```
 
 Compares two basic values: negative when `a` is less, zero when they are
@@ -504,24 +629,34 @@ let order = cmp(3, 5)                                // negative
 let same = cmp('a', 'a')                             // 0
 ```
 
-```rust
-fn cmp(a: Long, b: Long) [] -> Int
-```
+### fn Long.cmp
 
 ```rust
-fn cmp(a: Byte, b: Byte) [] -> Int
+fn Long.cmp(a: Long, b: Long) [] -> Int
 ```
 
-```rust
-fn cmp(a: Char, b: Char) [] -> Int
-```
+### fn Byte.cmp
 
 ```rust
-fn cmp(a: Bool, b: Bool) [] -> Int
+fn Byte.cmp(a: Byte, b: Byte) [] -> Int
 ```
 
+### fn Char.cmp
+
 ```rust
-fn cmp(a: Float, b: Float) [] -> Int
+fn Char.cmp(a: Char, b: Char) [] -> Int
+```
+
+### fn Bool.cmp
+
+```rust
+fn Bool.cmp(a: Bool, b: Bool) [] -> Int
+```
+
+### fn Float.cmp
+
+```rust
+fn Float.cmp(a: Float, b: Float) [] -> Int
 ```
 
 Compares two floats by IEEE comparison: `-1` when `a < b`, `1` when
@@ -534,139 +669,66 @@ constructor or `put` replaces that element, and sorting a list that holds
 one leaves it wherever the merge puts it. All of it happens the same way on
 every backend.
 
+### fn Double.cmp
+
 ```rust
-fn cmp(a: Double, b: Double) [] -> Int
+fn Double.cmp(a: Double, b: Double) [] -> Int
 ```
 
-```rust
-fn cmp<A, B>(a: (A, B), b: (A, B), cmp: (A, A) -> Int, cmp: (B, B) -> Int) [] -> Int
-```
-
-Orders two pairs lexicographically: by the first part, and by the second
-when the first parts tie, each by its own type's `cmp`.
+### fn Int.eq
 
 ```rust
-fn cmp<A, B, C>(a: (A, B, C), b: (A, B, C), cmp: (A, A) -> Int, cmp: (B, B) -> Int, cmp: (C, C) -> Int) [] -> Int
-```
-
-Orders two triples lexicographically, part by part, each by its own
-type's `cmp`.
-
-```rust
-fn cmp<A, B, C, D>(a: (A, B, C, D), b: (A, B, C, D), cmp: (A, A) -> Int, cmp: (B, B) -> Int, cmp: (C, C) -> Int, cmp: (D, D) -> Int) [] -> Int
-```
-
-Orders two 4-tuples lexicographically, part by part, each by its own
-type's `cmp`.
-
-```rust
-fn cmp<A, B, C, D, E>(a: (A, B, C, D, E), b: (A, B, C, D, E), cmp: (A, A) -> Int, cmp: (B, B) -> Int, cmp: (C, C) -> Int, cmp: (D, D) -> Int, cmp: (E, E) -> Int) [] -> Int
-```
-
-Orders two 5-tuples lexicographically, part by part, each by its own
-type's `cmp`.
-
-```rust
-fn cmp<A, B, C, D, E, F>(a: (A, B, C, D, E, F), b: (A, B, C, D, E, F), cmp: (A, A) -> Int, cmp: (B, B) -> Int, cmp: (C, C) -> Int, cmp: (D, D) -> Int, cmp: (E, E) -> Int, cmp: (F, F) -> Int) [] -> Int
-```
-
-Orders two 6-tuples lexicographically, part by part, each by its own
-type's `cmp`.
-
-### fn eq
-
-```rust
-fn eq(a: Int, b: Int) [] -> Bool
+fn Int.eq(a: Int, b: Int) [] -> Bool
 ```
 
 Whether two basic values are equal. For the floats this is IEEE equality,
 the same on both backends: `NaN` equals nothing, itself included.
 
+### fn Long.eq
+
 ```rust
-fn eq(a: Long, b: Long) [] -> Bool
+fn Long.eq(a: Long, b: Long) [] -> Bool
 ```
 
+### fn Double.eq
+
 ```rust
-fn eq(a: Double, b: Double) [] -> Bool
+fn Double.eq(a: Double, b: Double) [] -> Bool
 ```
 
+### fn Float.eq
+
 ```rust
-fn eq(a: Float, b: Float) [] -> Bool
+fn Float.eq(a: Float, b: Float) [] -> Bool
 ```
 
+### fn Byte.eq
+
 ```rust
-fn eq(a: Byte, b: Byte) [] -> Bool
+fn Byte.eq(a: Byte, b: Byte) [] -> Bool
 ```
 
+### fn Char.eq
+
 ```rust
-fn eq(a: Char, b: Char) [] -> Bool
+fn Char.eq(a: Char, b: Char) [] -> Bool
 ```
 
+### fn Bool.eq
+
 ```rust
-fn eq(a: Bool, b: Bool) [] -> Bool
+fn Bool.eq(a: Bool, b: Bool) [] -> Bool
 ```
 
-```rust
-fn eq<A, B>(a: (A, B), b: (A, B), eq: (A, A) -> Bool, eq: (B, B) -> Bool) [] -> Bool
-```
-
-Whether two pairs are equal: both parts equal, each by its own type's
-`eq`, so a `(Person, Int)` compares by `Person`'s declared `eq`.
-
-Tuples compare, order and hash **part by part, through the parts' own
-functions**. A tuple has no declaration of its own, so its `to_str`, `eq`
-and `cmp` are here; its `hash` is in [`std.core.compare`](std-core-compare).
+### fn Int.plus
 
 ```rust
-let same = (1, "a") == (1, "a")                      // true
-let less = (1, "b") < (2, "a")                       // true: the first part decides
-```
-
-**Parameters**
-
-- `eq` — found at the call site: the equality of each part
-
-```rust
-fn eq<A, B, C>(a: (A, B, C), b: (A, B, C), eq: (A, A) -> Bool, eq: (B, B) -> Bool, eq: (C, C) -> Bool) [] -> Bool
-```
-
-Whether two triples are equal: every part equal, each by its own type's
-`eq`.
-
-```rust
-fn eq<A, B, C, D>(a: (A, B, C, D), b: (A, B, C, D), eq: (A, A) -> Bool, eq: (B, B) -> Bool, eq: (C, C) -> Bool, eq: (D, D) -> Bool) [] -> Bool
-```
-
-Whether two 4-tuples are equal: every part equal, each by its own
-type's `eq`.
-
-```rust
-fn eq<A, B, C, D, E>(a: (A, B, C, D, E), b: (A, B, C, D, E), eq: (A, A) -> Bool, eq: (B, B) -> Bool, eq: (C, C) -> Bool, eq: (D, D) -> Bool, eq: (E, E) -> Bool) [] -> Bool
-```
-
-Whether two 5-tuples are equal: every part equal, each by its own
-type's `eq`.
-
-```rust
-fn eq<A, B, C, D, E, F>(a: (A, B, C, D, E, F), b: (A, B, C, D, E, F), eq: (A, A) -> Bool, eq: (B, B) -> Bool, eq: (C, C) -> Bool, eq: (D, D) -> Bool, eq: (E, E) -> Bool, eq: (F, F) -> Bool) [] -> Bool
-```
-
-Whether two 6-tuples are equal: every part equal, each by its own
-type's `eq`.
-
-```rust
-fn eq(a: Number, b: Number) -> Bool
-```
-
-### fn plus
-
-```rust
-fn plus(a: Int, b: Int) [] -> Int
+fn Int.plus(a: Int, b: Int) [] -> Int
 ```
 
 Adds two numbers: what `a + b` calls.
 
-`plus`, [`minus`](#fn-minus), [`times`](#fn-times), [`divide`](#fn-divide), [`rem`](#fn-rem) and [`neg`](#fn-neg) are the arithmetic of
+`plus`, [`minus`](#fn-intminus), [`times`](#fn-inttimes), [`divide`](#fn-intdivide), [`rem`](#fn-intrem) and [`neg`](#fn-intneg) are the arithmetic of
 the numeric types. Integer arithmetic wraps on overflow, `Int / Int`
 divides toward zero, `%` keeps the dividend's sign, and an integer
 division or remainder by zero stops the program. Operands of different
@@ -680,127 +742,163 @@ let r = -7 % 2                                       // -1
 let x = 1.5 * 4.0                                    // 6.0
 ```
 
+### fn Long.plus
+
 ```rust
-fn plus(a: Long, b: Long) [] -> Long
+fn Long.plus(a: Long, b: Long) [] -> Long
 ```
 
+### fn Float.plus
+
 ```rust
-fn plus(a: Float, b: Float) [] -> Float
+fn Float.plus(a: Float, b: Float) [] -> Float
 ```
 
+### fn Double.plus
+
 ```rust
-fn plus(a: Double, b: Double) [] -> Double
+fn Double.plus(a: Double, b: Double) [] -> Double
 ```
 
-### fn minus
+### fn Int.minus
 
 ```rust
-fn minus(a: Int, b: Int) [] -> Int
+fn Int.minus(a: Int, b: Int) [] -> Int
 ```
 
 Subtracts `b` from `a`: what `a - b` calls. Integers wrap on overflow.
 
+### fn Long.minus
+
 ```rust
-fn minus(a: Long, b: Long) [] -> Long
+fn Long.minus(a: Long, b: Long) [] -> Long
 ```
 
+### fn Float.minus
+
 ```rust
-fn minus(a: Float, b: Float) [] -> Float
+fn Float.minus(a: Float, b: Float) [] -> Float
 ```
 
+### fn Double.minus
+
 ```rust
-fn minus(a: Double, b: Double) [] -> Double
+fn Double.minus(a: Double, b: Double) [] -> Double
 ```
 
-### fn times
+### fn Int.times
 
 ```rust
-fn times(a: Int, b: Int) [] -> Int
+fn Int.times(a: Int, b: Int) [] -> Int
 ```
 
 Multiplies two numbers: what `a * b` calls. Integers wrap on overflow.
 
+### fn Long.times
+
 ```rust
-fn times(a: Long, b: Long) [] -> Long
+fn Long.times(a: Long, b: Long) [] -> Long
 ```
 
+### fn Float.times
+
 ```rust
-fn times(a: Float, b: Float) [] -> Float
+fn Float.times(a: Float, b: Float) [] -> Float
 ```
 
+### fn Double.times
+
 ```rust
-fn times(a: Double, b: Double) [] -> Double
+fn Double.times(a: Double, b: Double) [] -> Double
 ```
 
-### fn divide
+### fn Int.divide
 
 ```rust
-fn divide(a: Int, b: Int) [] -> Int
+fn Int.divide(a: Int, b: Int) [] -> Int
 ```
 
 Divides `a` by `b`: what `a / b` calls. Integer division truncates toward
 zero (`7 / -2` is `-3`), and an integer division by zero stops the
 program.
 
+### fn Long.divide
+
 ```rust
-fn divide(a: Long, b: Long) [] -> Long
+fn Long.divide(a: Long, b: Long) [] -> Long
 ```
 
+### fn Float.divide
+
 ```rust
-fn divide(a: Float, b: Float) [] -> Float
+fn Float.divide(a: Float, b: Float) [] -> Float
 ```
 
+### fn Double.divide
+
 ```rust
-fn divide(a: Double, b: Double) [] -> Double
+fn Double.divide(a: Double, b: Double) [] -> Double
 ```
 
-### fn rem
+### fn Int.rem
 
 ```rust
-fn rem(a: Int, b: Int) [] -> Int
+fn Int.rem(a: Int, b: Int) [] -> Int
 ```
 
 The remainder of dividing `a` by `b`: what `a % b` calls. It has the sign
 of `a` (`-7 % 2` is `-1`), and an integer remainder by zero stops the
 program.
 
+### fn Long.rem
+
 ```rust
-fn rem(a: Long, b: Long) [] -> Long
+fn Long.rem(a: Long, b: Long) [] -> Long
 ```
 
+### fn Float.rem
+
 ```rust
-fn rem(a: Float, b: Float) [] -> Float
+fn Float.rem(a: Float, b: Float) [] -> Float
 ```
 
+### fn Double.rem
+
 ```rust
-fn rem(a: Double, b: Double) [] -> Double
+fn Double.rem(a: Double, b: Double) [] -> Double
 ```
 
-### fn neg
+### fn Int.neg
 
 ```rust
-fn neg(a: Int) [] -> Int
+fn Int.neg(a: Int) [] -> Int
 ```
 
 The negation of a number: what unary `-a` calls. Integers wrap, so the
 negation of the smallest `Int` is itself.
 
+### fn Long.neg
+
 ```rust
-fn neg(a: Long) [] -> Long
+fn Long.neg(a: Long) [] -> Long
 ```
 
+### fn Float.neg
+
 ```rust
-fn neg(a: Float) [] -> Float
+fn Float.neg(a: Float) [] -> Float
 ```
 
+### fn Double.neg
+
 ```rust
-fn neg(a: Double) [] -> Double
+fn Double.neg(a: Double) [] -> Double
 ```
 
-### fn pow
+### fn Int.pow
 
 ```rust
-fn pow(base: Int, exponent: Int) [] -> Int
+fn Int.pow(base: Int, exponent: Int) [] -> Int
 ```
 
 Raises a number to a power: what `a ** b` calls.
@@ -820,15 +918,124 @@ let half = 2.0 ** -1                                 // 0.5
 let root = 2.0 ** 0.5                                // 1.4142135623730951
 ```
 
-```rust
-fn pow(base: Long, exponent: Int) [] -> Long
-```
+### fn Long.pow
 
 ```rust
-fn pow(base: Double, exponent: Int) [] -> Double
+fn Long.pow(base: Long, exponent: Int) [] -> Long
 ```
 
+### fn Double.pow
+
 ```rust
-fn pow(base: Double, exponent: Double) [] -> Double
+fn Double.pow(base: Double, exponent: Int) [] -> Double
 ```
+
+### fn Double.pow_double
+
+```rust
+fn Double.pow_double(base: Double, exponent: Double) [] -> Double
+```
+
+### fn Tuple2.eq
+
+```rust
+fn Tuple2.eq<A, B>(a: (A, B), b: (A, B), eq: (A, A) -> Bool, eq: (B, B) -> Bool) [] -> Bool
+```
+
+Whether two pairs are equal: both parts equal, each by its own type's
+`eq`, so a `(Person, Int)` compares by `Person`'s declared `eq`.
+
+Tuples compare, order and hash **part by part, through the parts' own
+functions**. A tuple has no declaration of its own, so its `to_str`, `eq`
+and `cmp` are here; its `hash` is in [`std/core/compare/`](std-core-compare).
+
+```rust
+let same = (1, "a") == (1, "a")                      // true
+let less = (1, "b") < (2, "a")                       // true: the first part decides
+```
+
+**Parameters**
+
+- `eq` — found at the call site: the equality of each part
+
+### fn Tuple2.cmp
+
+```rust
+fn Tuple2.cmp<A, B>(a: (A, B), b: (A, B), cmp: (A, A) -> Int, cmp: (B, B) -> Int) [] -> Int
+```
+
+Orders two pairs lexicographically: by the first part, and by the second
+when the first parts tie, each by its own type's `cmp`.
+
+### fn Tuple3.eq
+
+```rust
+fn Tuple3.eq<A, B, C>(a: (A, B, C), b: (A, B, C), eq: (A, A) -> Bool, eq: (B, B) -> Bool, eq: (C, C) -> Bool) [] -> Bool
+```
+
+Whether two triples are equal: every part equal, each by its own type's
+`eq`.
+
+### fn Tuple3.cmp
+
+```rust
+fn Tuple3.cmp<A, B, C>(a: (A, B, C), b: (A, B, C), cmp: (A, A) -> Int, cmp: (B, B) -> Int, cmp: (C, C) -> Int) [] -> Int
+```
+
+Orders two triples lexicographically, part by part, each by its own
+type's `cmp`.
+
+### fn Tuple4.eq
+
+```rust
+fn Tuple4.eq<A, B, C, D>(a: (A, B, C, D), b: (A, B, C, D), eq: (A, A) -> Bool, eq: (B, B) -> Bool, eq: (C, C) -> Bool, eq: (D, D) -> Bool) [] -> Bool
+```
+
+Whether two 4-tuples are equal: every part equal, each by its own
+type's `eq`.
+
+### fn Tuple4.cmp
+
+```rust
+fn Tuple4.cmp<A, B, C, D>(a: (A, B, C, D), b: (A, B, C, D), cmp: (A, A) -> Int, cmp: (B, B) -> Int, cmp: (C, C) -> Int, cmp: (D, D) -> Int) [] -> Int
+```
+
+Orders two 4-tuples lexicographically, part by part, each by its own
+type's `cmp`.
+
+### fn Tuple5.eq
+
+```rust
+fn Tuple5.eq<A, B, C, D, E>(a: (A, B, C, D, E), b: (A, B, C, D, E), eq: (A, A) -> Bool, eq: (B, B) -> Bool, eq: (C, C) -> Bool, eq: (D, D) -> Bool, eq: (E, E) -> Bool) [] -> Bool
+```
+
+Whether two 5-tuples are equal: every part equal, each by its own
+type's `eq`.
+
+### fn Tuple5.cmp
+
+```rust
+fn Tuple5.cmp<A, B, C, D, E>(a: (A, B, C, D, E), b: (A, B, C, D, E), cmp: (A, A) -> Int, cmp: (B, B) -> Int, cmp: (C, C) -> Int, cmp: (D, D) -> Int, cmp: (E, E) -> Int) [] -> Int
+```
+
+Orders two 5-tuples lexicographically, part by part, each by its own
+type's `cmp`.
+
+### fn Tuple6.eq
+
+```rust
+fn Tuple6.eq<A, B, C, D, E, F>(a: (A, B, C, D, E, F), b: (A, B, C, D, E, F), eq: (A, A) -> Bool, eq: (B, B) -> Bool, eq: (C, C) -> Bool, eq: (D, D) -> Bool, eq: (E, E) -> Bool, eq: (F, F) -> Bool) [] -> Bool
+```
+
+Whether two 6-tuples are equal: every part equal, each by its own
+type's `eq`.
+
+### fn Tuple6.cmp
+
+```rust
+fn Tuple6.cmp<A, B, C, D, E, F>(a: (A, B, C, D, E, F), b: (A, B, C, D, E, F), cmp: (A, A) -> Int, cmp: (B, B) -> Int, cmp: (C, C) -> Int, cmp: (D, D) -> Int, cmp: (E, E) -> Int, cmp: (F, F) -> Int) [] -> Int
+```
+
+Orders two 6-tuples lexicographically, part by part, each by its own
+type's `cmp`.
 

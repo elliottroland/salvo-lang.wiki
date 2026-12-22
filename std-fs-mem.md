@@ -14,9 +14,9 @@ streams (a fake network client handing out bodies) binds `MemFs` too, and
 its streams are then `MemFs`'s.
 
 ```rust
-import std.fs
-import std.fs.path
-import std.fs.mem
+import std/fs/
+import std/fs/path/
+import std/fs/mem/
 
 fn main() [use] -> None {
     use StdConsole()
@@ -80,9 +80,9 @@ test binds, with `use MemFs()`, instead of the machine's filesystem. The
 module documentation above describes how it behaves.
 
 ```rust
-import std.fs
-import std.fs.path
-import std.fs.mem
+import std/fs/
+import std/fs/path/
+import std/fs/mem/
 
 fn roundtrip() [use] -> Bool {
     use MemFs()

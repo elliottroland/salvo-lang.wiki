@@ -28,11 +28,11 @@ test heap :: pops come out in order ... FAILED
 
 The tests of module `heap` live in `heap.test.sv`, the module's **test
 annex**, which sees the module's private declarations. Assertions such as
-`expect` and `expect_eq` come from [`std.test`](std-test),
+`expect` and `expect_eq` come from [`std/test`](std-test),
 which every annex sees without an import; an assertion that does not hold
 *throws*, and the harness reports the test as failed. A test that spawns
 actors is written `test actor` and runs on a single-threaded runtime with a
-virtual clock ([`std.test.actor`](std-test-actor)). A test with
+virtual clock ([`std/test/actor`](std-test-actor)). A test with
 parameters is written `test property`: it runs over values drawn at random
 for them, and reports the simplest that fails.
 
@@ -109,7 +109,7 @@ read.
 
 ## How a test fails
 
-[`std.test`](std-test) is **implicitly available in every
+[`std/test`](std-test) is **implicitly available in every
 annex**, which is why no test file imports anything to assert. It behaves as a
 whole-module import, so a declaration of the annex's own (an `expect` of its
 own) silently wins over the standard one.
@@ -182,7 +182,7 @@ A test about actors says so in its kind, and runs on a runtime built for
 testing them:
 
 ```rust
-// In an annex that imports std.time.
+// In an annex that imports std/time.
 test actor "a session expires an hour after it opens" {
     let timer = spawn DefaultTimer() on pool(1)
     use DefaultTicker()
@@ -195,7 +195,7 @@ test actor "a session expires an hour after it opens" {
 ```
 
 An actor test may `spawn`, and it runs on the **virtual runtime**
-([`std.test.actor`](std-test-actor)):
+([`std/test/actor`](std-test-actor)):
 
 - **One thread.** A pool starts no threads of its own; the test's own frame
   runs every actor's work while it waits.
@@ -247,7 +247,7 @@ The parameters follow the name, as a function's do. The kind takes
 
 **Where the values come from.** Each parameter's type names a
 *generator*, a [`Gen<T>`](std-test-random#struct-gen) found by
-the type it makes. [`std.test.random`](std-test-random), which
+the type it makes. [`std/test/random`](std-test-random), which
 every test annex sees, declares std's own. They cover the numbers (`Double`
 includes `NaN` and the infinities), `Bool`, `Char`, `Str`, `Bytes`, lists,
 optionals, and std's qualifiers:
@@ -269,17 +269,21 @@ error naming the `Gen` it wanted, and one whose generator cannot be called
 NonEmpty List<Int>`.
 
 **What a failure reports.** The property's failure first, then where it was
-found, how far it shrank, the parameters, and the line that runs it again:
+found, how far it shrank, the parameters, the error trace of the shrunk
+failure ([What a failure reports](#what-a-failure-reports) has its format),
+and the line that runs it again:
 
 ```text
 test lists :: the buggy sum adds everything ... FAILED
-    expected 1, got 0
-    falsified after 1 of 100 runs, shrunk 26 times
-      xs = [0, 0, 0, 1]
-    re-run: salvo test "lists :: the buggy sum adds everything" --arg seed=84585480
+    expected 2, got 0
+    falsified after 2 of 100 runs, shrunk 19 times
+      xs = [0, 0, 0, 2]
+    thrown    std/test:154:9  in std/test/expect_eq
+    called    lists/test:6:5  in test "the buggy sum adds everything"
+    re-run: salvo test "lists :: the buggy sum adds everything" --arg seed=-6174850918687595106
 ```
 
-So each parameter type needs a `to_str` (`: ToStr<self> by auto` gives a
+So each parameter type needs a `to_str` (`: ToStr<self> by auto/` gives a
 struct one).
 
 **How it shrinks.** A run's randomness is a list of draws, and every
@@ -299,7 +303,7 @@ else fresh) and its name, so running one test with a filter draws what the
 full run drew.
 
 **Your own kinds.** `plain`, `actor` and `property` are comptime fns in
-[`std.test.kinds`](std-test-kinds), and `test mykind(x=1) "name"
+[`std/test/kinds`](std-test-kinds), and `test mykind(x=1) "name"
 { … }` calls one you write. [Writing Test Kinds](Test-Kinds) is the page
 for that.
 
@@ -387,13 +391,13 @@ other failure, with the trap's own message:
 ```text
 test calc :: first passes ... ok (0 ms)
 test calc :: this one traps ... FAILED
-    salvo: n should exceed 100, was 6 at calc.test:7:5
+    salvo: n should exceed 100, was 6 at calc/test:7:5
 test calc :: and the run goes on ... ok (0 ms)
 
 3 tests: 2 passed, 1 failed
 ```
 
-Only the harness can do this: the catch is `std.test`'s own, so it exists in
+Only the harness can do this: the catch is `std/test`'s own, so it exists in
 test files and nowhere else. Production code still cannot catch a trap. A
 death the harness *cannot* catch (a process killed outright) is still handled,
 by naming the test that was running and re-running the rest.
@@ -530,11 +534,72 @@ module, line and column, and reads identically on both backends:
 
 ```text
 salvo: n must be positive, was 7 at main:5:5
-salvo: value is absent at std.core.list:153:12
+salvo: value is absent at std/core/list:153:12
 ```
 
 The mechanism underneath is each target's own trap (a panic on Rust, an
 `AssertionError` on the JVM), because neither program is meant to continue.
+
+**A failure that was thrown reports the path it travelled** under its message
+([Throwing](Throwing#where-a-failure-came-from)). A failed `expect_eq` is
+one:
+
+```rust
+test "port is 80" {
+    let port = 8080
+    expect_eq(port, 80)
+}
+```
+
+```text
+test config :: port is 80 ... FAILED
+    expected 80, got 8080
+    thrown    std/test:154:9   in std/test/expect_eq
+    called    config/test:3:5  in test "port is 80"
+```
+
+Each line is an element of the trace, innermost first: the kind (`thrown`,
+`called`, `caught`, `rethrown` or `returned`), the module, line and column, and
+the function that holds the place. The kind column is ten characters wide and the place
+column as wide as the longest place plus two, so the lines align. A test's own
+function is `test "name"`.
+
+The same report for a test whose second line is
+`let port = load_checked("80x")`, where `load_checked` chains a failure to its
+cause ([Throwing](Throwing#what-starts-continues-and-chains-a-trace)),
+shows both paths, the new failure first and its cause after `caused by:`:
+
+```text
+test config :: loads a port ... FAILED
+    bad config: not a number: 80x
+    thrown    config:17:22      in config/load_checked
+    called    config/test:2:16  in test "loads a port"
+    caused by:
+    thrown    config:6:5    in config/read_port
+    called    config:14:24  in config/load_checked
+    caught    config:14:18  in config/load_checked
+```
+
+A trace of more than 64 elements prints its innermost 16, a line
+`... 9940 elements ...` that says how many were left out, and its outermost 47;
+a cut chain of causes ends with `... 2 causes ...`. The report is ASCII only.
+
+A message of several lines keeps its own layout, and the trace follows it
+(a JSON parser's failure prints the offending input and a caret, then its
+path).
+
+- **The harness's own elements are not shown.** The harness calls each test
+  inside a `try`; the call and the catch that belong to it are never recorded,
+  so the last element is the line of the test that made the call.
+- **A property test shows the trace of the last attempt of the shrunk
+  failure**, under the arguments it failed with.
+- **A trap has no trace.** It is not a throw, and the report shows the
+  message and the place it names, as in [Traps in tests](#traps-in-tests).
+  Its place is spelled with `/` as an element's is
+  (`salvo: value is absent at std/core/list:153:12`).
+- **A `Result` that was never thrown has no trace.** `ErrorTrace.from`
+  answers `None` for it, and a test that wants a trace reads it with
+  `ErrorTrace.from` and prints it with `to_str`.
 
 ## Checking a type when compiling: `type!`
 

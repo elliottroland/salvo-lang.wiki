@@ -9,7 +9,7 @@ a dependency, and Salvo puts dependencies in signatures: such a function
 says `[Env]`, `main` provides the host's variables with `use HostEnv()`,
 and a test provides a handler holding the variables it wants.
 
-Not part of `std.core`, so it is imported: `import std.env`.
+Not part of `std.core`, so it is imported: `import std/env/`.
 
 ```rust
 fn home() [Env] -> Str {
@@ -23,7 +23,7 @@ fn main() [use] -> None {
 }
 ```
 
-The command line's arguments are a separate effect, `Args`, in [`std.args`](std-args).
+The command line's arguments are a separate effect, `Args`, in [`std/args/`](std-args).
 
 ## Contents
 

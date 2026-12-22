@@ -10,11 +10,11 @@ types, rather than by hand in each backend.
 
 **This module is std's own.** Only std's files may import it; a program
 that tries is refused at the import. A program reaches it through the
-language forms and through [`std.core.actor`](std-core-actor), whose types are handles
+language forms and through [`std/core/actor/`](std-core-actor), whose types are handles
 into the tables here: an `eff[E]` is an index into the actor table, a
 [`Pool`](std-core-actor#type-pool) an index into the pool table, a [`Reply`](std-core-actor#type-reply) wraps a [`Token`](#struct-token). Services
-built on the scheduler live under `std.runtime` ([`std.runtime.timers`](std-runtime-timers),
-[`std.runtime.routing`](std-runtime-routing), [`std.runtime.streams`](std-runtime-streams)); they may use the actor
+built on the scheduler live under `std.runtime` ([`std/runtime/timers/`](std-runtime-timers),
+[`std/runtime/routing/`](std-runtime-routing), [`std/runtime/streams/`](std-runtime-streams)); they may use the actor
 forms, while this module may not, nor import them, so the dependency
 runs one way. Each backend's `scheduler.rs` / `scheduler.kt` holds the
 entry points generated code calls, which forward here. Because it sits
@@ -156,7 +156,7 @@ arrive off the virtual clock.
 
 - Every operation on the tables (a send, an answer, a mint, taking or
   finishing an activation) takes the scheduler's lock: the `Scheduler`
-  is one handler shared by the whole process. [`std.runtime.routing`](std-runtime-routing) has a
+  is one handler shared by the whole process. [`std/runtime/routing/`](std-runtime-routing) has a
   lock of its own, always taken after this one, never before.
 - Each message and answer is erased to a [`Dyn`](#type-dyn) on its way through a
   queue: a heap box on the Rust backend.
@@ -201,7 +201,7 @@ arrive off the virtual clock.
 | fn | [`addr_of`](#fn-addr_of) | The address at `index` in the actor table, as an `eff[E]`. |
 | fn | [`pool_index`](#fn-pool_index) | The index of `p` in the pool table. |
 | fn | [`pool_of`](#fn-pool_of) | The pool at `index` in the pool table, as a `Pool`. |
-| fn | [`reply_token`](#fn-reply_token) | The scheduler's [`Token`](#struct-token) inside `r`: what [`std.core.actor`](std-core-actor)'s `watch` and `on_idle` register. |
+| fn | [`reply_token`](#fn-reply_token) | The scheduler's [`Token`](#struct-token) inside `r`: what [`std/core/actor/`](std-core-actor)'s `watch` and `on_idle` register. |
 | fn | [`new_pool_of`](#fn-new_pool_of) | Makes a pool of `n` worker threads, started now, and answers its index. |
 | fn | [`new_dedicated_pool`](#fn-new_dedicated_pool) | Makes a `Dedicated` pool, of one thread, and answers its index. |
 | fn | [`waiter_record_count`](#fn-waiter_record_count) | How many waiter records the scheduler has made: as many as the most waits ever open at once, since a finished wait's record is reused. |
@@ -261,7 +261,7 @@ It is `threadsafe`: any thread may unpark it, and it may be stored and
 shared freely. Only its own thread may park on it.
 
 ```rust
-import std.runtime
+import std/runtime/
 
 // Sleeps the calling thread until `ready` answers true, looking again
 // at least every millisecond.
@@ -422,7 +422,7 @@ fn trap_boundary(body: () -> Str?) [] -> Str?
 
 Runs `body` inside a fault boundary and answers what it answered, or,
 if it faulted, the fault's message in its place. The host prints nothing
-for the fault, since the caller reports it. What [`std.test`](std-test)'s
+for the fault, since the caller reports it. What [`std/test/`](std-test)'s
 `trapped_by` is built on.
 
 ### fn trap_boundary_once
@@ -512,7 +512,7 @@ The index of `a` in the actor table.
 An address and a pool are indices into this runtime's tables, and these
 four functions are the only way between the two. Only std can call them,
 since a program cannot import this module, so a program cannot forge an
-address or a pool. They are what lets [`std.core.actor`](std-core-actor) and [`std.net`](std-net) be
+address or a pool. They are what lets [`std/core/actor/`](std-core-actor) and [`std/net/`](std-net) be
 written in Salvo over this module. Each costs nothing: a cast on Rust,
 the value itself on Kotlin.
 
@@ -546,7 +546,7 @@ The pool at `index` in the pool table, as a `Pool`.
 fn reply_token<T canbe linear>(r: Reply<T>) [] -> Token? => !r
 ```
 
-The scheduler's [`Token`](#struct-token) inside `r`: what [`std.core.actor`](std-core-actor)'s `watch` and
+The scheduler's [`Token`](#struct-token) inside `r`: what [`std/core/actor/`](std-core-actor)'s `watch` and
 `on_idle` register. `None` for a reply minted on another node, which has
 no token here.
 

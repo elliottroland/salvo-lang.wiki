@@ -12,10 +12,10 @@ into: the host's stream table and its handler from `std.stream.host`,
 then the host's files and [`DefaultFs`](#handler-defaultfs) from here.
 
 ```rust
-import std.fs
-import std.fs.path
-import std.fs.host
-import std.stream.host
+import std/fs/
+import std/fs/path/
+import std/fs/host/
+import std/stream/host/
 
 fn main() [use] -> None {
     use StdConsole()

@@ -13,10 +13,10 @@ so the same handler confines the machine's files in production and a
 does not need to be.
 
 ```rust
-import std.fs
-import std.fs.path
-import std.fs.mem
-import std.fs.restricted
+import std/fs/
+import std/fs/path/
+import std/fs/mem/
+import std/fs/restricted/
 
 fn main() [use] -> None {
     use StdConsole()
@@ -80,10 +80,10 @@ working directory or absolute. Binding the handler consumes it, so pass a
 above describes the rules and their limits.
 
 ```rust
-import std.fs
-import std.fs.path
-import std.fs.mem
-import std.fs.restricted
+import std/fs/
+import std/fs/path/
+import std/fs/mem/
+import std/fs/restricted/
 
 fn confined(root: Path) [use] -> None => !root {
     use MemFs()

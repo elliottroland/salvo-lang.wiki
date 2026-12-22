@@ -37,6 +37,12 @@ reports the message it caught. A test body may throw a `Failure` itself
 Several independent facts are several tests, so that one failure does not
 hide another.
 
+**A failure reports the path it travelled.** `salvo test` prints the error
+trace of a thrown failure under its message, innermost element first, so
+the last line names the line of the test that started the call. A trap has
+no trace, only its message and place. A test reads a trace with
+[`ErrorTrace.from`](std-throw#fn-errortracefrom).
+
 **Your own assertions are ordinary functions.** A helper that declares
 `[Throw<Failure>]` can call these and be called from a test; there is
 nothing to register. Write it in the annex, beside the tests that use it,
@@ -70,7 +76,7 @@ traps. The catch exists only in tests: production code cannot catch a
 trap.
 
 A `test actor` block, a test that spawns actors, runs on a virtual runtime
-with one thread and a clock that jumps; see [`std.test.actor`](std-test-actor).
+with one thread and a clock that jumps; see [`std/test/actor/`](std-test-actor).
 
 ## Contents
 
@@ -90,9 +96,21 @@ with one thread and a clock that jumps; see [`std.test.actor`](std-test-actor).
 | fn | [`trap_of`](#fn-trap_of) | The message of the trap a body ended with, or `None` when it completed. |
 | fn | [`expect_trap`](#fn-expect_trap) | Fails the enclosing test unless a body traps. |
 | fn | [`expect_trap_with`](#fn-expect_trap_with) | Fails the enclosing test unless a body traps with a message containing a given text. |
+| fn | [`with_trace`](#fn-with_trace) | A thrown failure packed for [`trapped_by`](#fn-trapped_by): the message, then the report text of its error trace after a NUL (nothing after it for a failure without a trace). |
+| fn | [`failure_message`](#fn-failure_message) | The message of a failure [`with_trace`](#fn-with_trace) packed, without its trace; a trap's message is returned as it is. |
+| fn | [`failure_trace`](#fn-failure_trace) | The lines of the trace of a failure [`with_trace`](#fn-with_trace) packed: one per element, as [`ErrorTrace.to_str`](std-throw#fn-errortraceto_str) prints them, and none for a failure without a trace. |
+| fn | [`trace_lines`](#fn-trace_lines) | The report lines of `trace`: one per element as [`ErrorTrace.to_str`](std-throw#fn-errortraceto_str) prints them, and none for a failure without a trace. |
 | fn | [`run_seed`](#fn-run_seed) | The seed of this run of `salvo test`: random, unless `--arg run_seed=N` fixes it. |
-| fn | [`arg_or`](#fn-arg_or) | A kind argument `key` the test wrote as `fallback`: the `--arg` flag overrides it, and the manifest does not. |
-| fn | [`arg_or_manifest`](#fn-arg_or_manifest) | A kind argument `key` the test did not write: the `--arg` flag, else the manifest's `[test.args]`, else `fallback`. |
+| fn | [`Int.arg_or`](#fn-intarg_or) | A kind argument `key` the test wrote as `fallback`: the `--arg` flag overrides it, and the manifest does not. |
+| fn | [`Long.arg_or`](#fn-longarg_or) |  |
+| fn | [`Long.arg_or_opt`](#fn-longarg_or_opt) |  |
+| fn | [`Bool.arg_or`](#fn-boolarg_or) |  |
+| fn | [`Str.arg_or`](#fn-strarg_or) |  |
+| fn | [`Int.arg_or_manifest`](#fn-intarg_or_manifest) | A kind argument `key` the test did not write: the `--arg` flag, else the manifest's `[test.args]`, else `fallback`. |
+| fn | [`Long.arg_or_manifest`](#fn-longarg_or_manifest) |  |
+| fn | [`Long.arg_or_manifest_opt`](#fn-longarg_or_manifest_opt) |  |
+| fn | [`Bool.arg_or_manifest`](#fn-boolarg_or_manifest) |  |
+| fn | [`Str.arg_or_manifest`](#fn-strarg_or_manifest) |  |
 | fn | [`print_verdict`](#fn-print_verdict) | Prints `verdict` as the protocol lines the runner renders: the detail lines, then the verdict. |
 
 ## Types
@@ -385,6 +403,48 @@ test "the assertion names the number" {
 
 - a [`Failure`](#struct-failure) when `body` completes, or when it traps with a message that does not contain `needle`
 
+### fn with_trace
+
+```rust
+fn with_trace(message: Str, trace: ErrorTrace?) [] -> Str
+```
+
+A thrown failure packed for [`trapped_by`](#fn-trapped_by): the message, then the report text
+of its error trace after a NUL (nothing after it for a failure without a
+trace). Internal to the test kinds.
+
+**Parameters**
+
+- `message` — the failure's message
+- `trace` — the trace of the failure, from [`ErrorTrace.from`](std-throw#fn-errortracefrom)
+
+### fn failure_message
+
+```rust
+fn failure_message(failure: Str) [] -> Str
+```
+
+The message of a failure [`with_trace`](#fn-with_trace) packed, without its trace; a trap's
+message is returned as it is.
+
+### fn failure_trace
+
+```rust
+fn failure_trace(failure: Str) [] -> Mut List<Str>
+```
+
+The lines of the trace of a failure [`with_trace`](#fn-with_trace) packed: one per element,
+as [`ErrorTrace.to_str`](std-throw#fn-errortraceto_str) prints them, and none for a failure without a trace.
+
+### fn trace_lines
+
+```rust
+fn trace_lines(trace: ErrorTrace?) [] -> Mut List<Str>
+```
+
+The report lines of `trace`: one per element as [`ErrorTrace.to_str`](std-throw#fn-errortraceto_str) prints
+them, and none for a failure without a trace.
+
 ### fn run_seed
 
 ```rust
@@ -394,54 +454,70 @@ fn run_seed(config: TestConfig) [] -> Long
 The seed of this run of `salvo test`: random, unless `--arg run_seed=N`
 fixes it.
 
-### fn arg_or
+### fn Int.arg_or
 
 ```rust
-fn arg_or(config: TestConfig, key: Str, fallback: Int) [] -> Int
+fn Int.arg_or(config: TestConfig, key: Str, fallback: Int) [] -> Int
 ```
 
 A kind argument `key` the test wrote as `fallback`: the `--arg` flag
 overrides it, and the manifest does not.
 
+### fn Long.arg_or
+
 ```rust
-fn arg_or(config: TestConfig, key: Str, fallback: Long) [] -> Long
+fn Long.arg_or(config: TestConfig, key: Str, fallback: Long) [] -> Long
 ```
 
+### fn Long.arg_or_opt
+
 ```rust
-fn arg_or(config: TestConfig, key: Str, fallback: Long?) [] -> Long? => !fallback
+fn Long.arg_or_opt(config: TestConfig, key: Str, fallback: Long?) [] -> Long? => !fallback
 ```
 
+### fn Bool.arg_or
+
 ```rust
-fn arg_or(config: TestConfig, key: Str, fallback: Bool) [] -> Bool
+fn Bool.arg_or(config: TestConfig, key: Str, fallback: Bool) [] -> Bool
 ```
 
+### fn Str.arg_or
+
 ```rust
-fn arg_or(config: TestConfig, key: Str, fallback: Str) [] -> Str => !fallback
+fn Str.arg_or(config: TestConfig, key: Str, fallback: Str) [] -> Str => !fallback
 ```
 
-### fn arg_or_manifest
+### fn Int.arg_or_manifest
 
 ```rust
-fn arg_or_manifest(config: TestConfig, key: Str, fallback: Int) [] -> Int
+fn Int.arg_or_manifest(config: TestConfig, key: Str, fallback: Int) [] -> Int
 ```
 
 A kind argument `key` the test did not write: the `--arg` flag, else the
 manifest's `[test.args]`, else `fallback`.
 
-```rust
-fn arg_or_manifest(config: TestConfig, key: Str, fallback: Long) [] -> Long
-```
+### fn Long.arg_or_manifest
 
 ```rust
-fn arg_or_manifest(config: TestConfig, key: Str, fallback: Long?) [] -> Long? => !fallback
+fn Long.arg_or_manifest(config: TestConfig, key: Str, fallback: Long) [] -> Long
 ```
 
-```rust
-fn arg_or_manifest(config: TestConfig, key: Str, fallback: Bool) [] -> Bool
-```
+### fn Long.arg_or_manifest_opt
 
 ```rust
-fn arg_or_manifest(config: TestConfig, key: Str, fallback: Str) [] -> Str => !fallback
+fn Long.arg_or_manifest_opt(config: TestConfig, key: Str, fallback: Long?) [] -> Long? => !fallback
+```
+
+### fn Bool.arg_or_manifest
+
+```rust
+fn Bool.arg_or_manifest(config: TestConfig, key: Str, fallback: Bool) [] -> Bool
+```
+
+### fn Str.arg_or_manifest
+
+```rust
+fn Str.arg_or_manifest(config: TestConfig, key: Str, fallback: Str) [] -> Str => !fallback
 ```
 
 ### fn print_verdict
@@ -452,4 +528,8 @@ fn print_verdict(verdict: Verdict) [Console] -> None
 
 Prints `verdict` as the protocol lines the runner renders: the detail
 lines, then the verdict. What the generated harness calls after each test.
+
+A message of several lines is sent as its first line with the others ahead
+of the detail lines, so the report shows the message whole and the trace
+under it.
 

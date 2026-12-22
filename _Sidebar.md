@@ -25,6 +25,7 @@
 * [Command Line](Command-Line)
 * [Concurrency](Concurrency)
 * [Modules](Modules)
+* [Names and Modules](Names-and-Modules)
 * [Manifest](Manifest)
 * [Formatting](Formatting)
 * [Testing](Testing)

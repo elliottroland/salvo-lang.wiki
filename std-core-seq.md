@@ -42,7 +42,7 @@ above does: the most common case keeps the short spelling.
 **Iterators are advanced in place.** An eager function drives the
 iterator it is given and leaves it where it stopped, so a caller can read
 part of an iterator one way and the rest another. An adaptor takes its
-source over; [`detach`](#fn-detach) ends an adaptor and answers the source, at the
+source over; [`detach`](#fn-mappingdetach) ends an adaptor and answers the source, at the
 position the adaptor reached:
 
 ```rust
@@ -74,17 +74,30 @@ collection you give it.
 | fn | [`map`](#fn-map) | Applies a function to every element of an iterator, in order, and collects the results in a new list. |
 | fn | [`filter`](#fn-filter) | The elements of an iterator that a predicate accepts, in order. |
 | fn | [`reduce`](#fn-reduce) | Folds an iterator into a single value: starting from an initial value, each element is combined with the result so far. |
+| fn | [`List.map`](#fn-listmap) | [`map`](#fn-map) over a list itself: `map(xs, f)` is `map(iter(xs), f)`. |
+| fn | [`List.filter`](#fn-listfilter) | [`filter`](#fn-filter) over a list itself: the elements of `list` that `keep` accepts, in order, as projections of `list`'s own elements. |
+| fn | [`List.reduce`](#fn-listreduce) | [`reduce`](#fn-reduce) over a list itself: `reduce(xs, init, f)` is `reduce(iter(xs), init, f)`. |
 | fn | [`map_to`](#fn-map_to) | Applies a function to every element of an iterator and adds the results to a collection you provide, which it hands back. |
 | fn | [`filter_to`](#fn-filter_to) | Adds a **copy** of each element of an iterator that a predicate accepts to a collection you provide, which it hands back. |
 | fn | [`drop`](#fn-drop) | Discards a value. |
-| fn | [`next`](#fn-next) | Pulls the next element from the source and answers it mapped. |
+| fn | [`Mapping.next`](#fn-mappingnext) | Pulls the next element from the source and answers it mapped. |
 | fn | [`mapping`](#fn-mapping) | An iterator over the results of applying a function to each element of another iterator. |
-| fn | [`detach`](#fn-detach) | Ends a [`Mapping`](#struct-mapping) and answers its source, at the position it reached. |
+| fn | [`Mapping.detach`](#fn-mappingdetach) | Ends a [`Mapping`](#struct-mapping) and answers its source, at the position it reached. |
+| fn | [`Filtering.next`](#fn-filteringnext) | Pulls elements from the source until the predicate accepts one, and answers it. |
 | fn | [`filtering`](#fn-filtering) | An iterator over the elements of another iterator that a predicate accepts: the lazy form of [`filter`](#fn-filter). |
+| fn | [`Filtering.detach`](#fn-filteringdetach) | Ends a [`Filtering`](#struct-filtering) and answers its source, at the position it reached. |
+| fn | [`Taking.next`](#fn-takingnext) | Answers the source's next element, or the end once enough have been taken. |
 | fn | [`taking`](#fn-taking) | An iterator over the first elements of another iterator, at most a given number of them. |
+| fn | [`Taking.detach`](#fn-takingdetach) | Ends a [`Taking`](#struct-taking) and answers its source, at the position it reached. |
+| fn | [`TakingWhile.next`](#fn-takingwhilenext) | Answers the source's next element if the predicate accepts it, and the end from the first one it refuses. |
 | fn | [`taking_while`](#fn-taking_while) | An iterator over the elements of another iterator up to the first one a predicate refuses. |
+| fn | [`TakingWhile.detach`](#fn-takingwhiledetach) | Ends a [`TakingWhile`](#struct-takingwhile) and answers its source, at the position it reached. |
+| fn | [`Skipping.next`](#fn-skippingnext) | Discards the elements still to be skipped, if any, and answers the source's next element. |
 | fn | [`skipping`](#fn-skipping) | An iterator over the elements of another iterator after its first few. |
+| fn | [`Skipping.detach`](#fn-skippingdetach) | Ends a [`Skipping`](#struct-skipping) and answers its source, at the position it reached. |
+| fn | [`SkippingWhile.next`](#fn-skippingwhilenext) | On the first call, discards elements until the predicate refuses one and answers that one; after that, answers the source's elements as they come. |
 | fn | [`skipping_while`](#fn-skipping_while) | An iterator over the elements of another iterator from the first one a predicate refuses, that one included. |
+| fn | [`SkippingWhile.detach`](#fn-skippingwhiledetach) | Ends a [`SkippingWhile`](#struct-skippingwhile) and answers its source, at the position it reached. |
 | fn | [`to_list`](#fn-to_list) | Drives an iterator to its end and answers its elements as a list. |
 | fn | [`count`](#fn-count) | Drives an iterator to its end and answers how many elements it had. |
 | fn | [`each_mut`](#fn-each_mut) | Drives an iterator to its end, handing each element to `f` to change in place. |
@@ -212,12 +225,6 @@ let lengths = map(iter(words), (w: Str) -> size(w))  // [1, 2, 3]
 
 - a new list of the results, in the iterator's order
 
-```rust
-fn map<T, U, [E]>(list: List<T>, f: (T) [E] -> U) [E] -> Mut List<U>
-```
-
-[`map`](#fn-map) over a list itself: `map(xs, f)` is `map(iter(xs), f)`.
-
 ### fn filter
 
 ```rust
@@ -244,8 +251,43 @@ let even = filter(iter(xs), (x) -> x % 2 == 0)       // [2, 4]
 
 - the kept elements, borrowed from the source
 
+### fn reduce
+
 ```rust
-fn filter<T, [E]>(list: List<T>, keep: (T) [E] -> Bool) [E] -> Mut List<T in list>
+fn reduce<It canbe linear, T, A, [E]>(it: Mut It, init: A, f: (A, T) [E] -> A) [E] -> A => it: Mut
+```
+
+Folds an iterator into a single value: starting from an initial value,
+each element is combined with the result so far.
+
+```rust
+let xs = List(1, 2, 3, 4)
+let total = reduce(iter(xs), 0, (acc, x) -> acc + x)       // 10
+let largest = reduce(xs, 0, (acc, x) -> if x > acc { x } else { acc })   // 4
+```
+
+**Parameters**
+
+- `it` — the iterator; it is driven to its end
+- `init` — the result for an empty iterator, and the starting point
+- `f` — combines the result so far (first) with the next element
+
+**Returns**
+
+- the last result `f` produced, or `init`
+
+### fn List.map
+
+```rust
+fn List.map<T, U, [E]>(list: List<T>, f: (T) [E] -> U) [E] -> Mut List<U>
+```
+
+[`map`](#fn-map) over a list itself: `map(xs, f)` is `map(iter(xs), f)`.
+
+### fn List.filter
+
+```rust
+fn List.filter<T, [E]>(list: List<T>, keep: (T) [E] -> Bool) [E] -> Mut List<T in list>
 ```
 
 [`filter`](#fn-filter) over a list itself: the elements of `list` that `keep`
@@ -279,33 +321,10 @@ fn heal_the_hurt(squad: Mut List<Mut Player>) -> None {
 
 - the kept elements, borrowed from `list`
 
-### fn reduce
+### fn List.reduce
 
 ```rust
-fn reduce<It canbe linear, T, A, [E]>(it: Mut It, init: A, f: (A, T) [E] -> A) [E] -> A => it: Mut
-```
-
-Folds an iterator into a single value: starting from an initial value,
-each element is combined with the result so far.
-
-```rust
-let xs = List(1, 2, 3, 4)
-let total = reduce(iter(xs), 0, (acc, x) -> acc + x)       // 10
-let largest = reduce(xs, 0, (acc, x) -> if x > acc { x } else { acc })   // 4
-```
-
-**Parameters**
-
-- `it` — the iterator; it is driven to its end
-- `init` — the result for an empty iterator, and the starting point
-- `f` — combines the result so far (first) with the next element
-
-**Returns**
-
-- the last result `f` produced, or `init`
-
-```rust
-fn reduce<T, A, [E]>(list: List<T>, init: A, f: (A, T) [E] -> A) [E] -> A => !init
+fn List.reduce<T, A, [E]>(list: List<T>, init: A, f: (A, T) [E] -> A) [E] -> A => !init
 ```
 
 [`reduce`](#fn-reduce) over a list itself: `reduce(xs, init, f)` is
@@ -384,49 +403,13 @@ the function that discharges it instead (a reply's `reply`, a file's
 `close`). `drop(v)` on a linear value is a compile-time error, because
 dropping it would leave its obligation undischarged.
 
-### fn next
+### fn Mapping.next
 
 ```rust
-fn next<It canbe linear, T, U, [E]>(m: Mut Mapping<It, T, U, [E]>(?i, ?e, ?u)) [E] -> (U in ?u)? => m: Mut
+fn Mapping.next<It canbe linear, T, U, [E]>(m: Mut Mapping<It, T, U, [E]>(?i, ?e, ?u)) [E] -> (U in ?u)? => m: Mut
 ```
 
 Pulls the next element from the source and answers it mapped.
-
-```rust
-fn next<It canbe linear, T, [E]>(t: Mut Filtering<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
-```
-
-Pulls elements from the source until the predicate accepts one, and
-answers it.
-
-```rust
-fn next<It canbe linear, T, [E]>(t: Mut Taking<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
-```
-
-Answers the source's next element, or the end once enough have been
-taken. The source is not touched after that.
-
-```rust
-fn next<It canbe linear, T, [E]>(t: Mut TakingWhile<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
-```
-
-Answers the source's next element if the predicate accepts it, and the
-end from the first one it refuses.
-
-```rust
-fn next<It canbe linear, T, [E]>(t: Mut Skipping<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
-```
-
-Discards the elements still to be skipped, if any, and answers the
-source's next element.
-
-```rust
-fn next<It canbe linear, T, [E]>(t: Mut SkippingWhile<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
-```
-
-On the first call, discards elements until the predicate refuses one
-and answers that one; after that, answers the source's elements as they
-come.
 
 ### fn mapping
 
@@ -460,13 +443,13 @@ fn heal(squad: Mut List<Mut Player>) -> None {
 
 **Parameters**
 
-- `it` — the source, which the adaptor takes over (see [`detach`](#fn-detach))
+- `it` — the source, which the adaptor takes over (see [`detach`](#fn-mappingdetach))
 - `f` — the function applied to each element; what it answers is in the adaptor's third root, the elements' when it answers the element, `None` when it answers a value of its own
 
-### fn detach
+### fn Mapping.detach
 
 ```rust
-fn detach<It canbe linear, T, U, [E]>(it: Mapping<It, T, U, [E]>(?i, ?e, ?u)) [] -> It(?i) => !it
+fn Mapping.detach<It canbe linear, T, U, [E]>(it: Mapping<It, T, U, [E]>(?i, ?e, ?u)) [] -> It(?i) => !it
 ```
 
 Ends a [`Mapping`](#struct-mapping) and answers its source, at the position it reached.
@@ -474,51 +457,14 @@ Ends a [`Mapping`](#struct-mapping) and answers its source, at the position it r
 This is how a caller reads on past an adaptor, and how an adaptor over a
 source that must be closed is ended: `close(detach(m))`.
 
-```rust
-fn detach<It canbe linear, T, [E]>(it: Filtering<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
-```
-
-Ends a [`Filtering`](#struct-filtering) and answers its source, at the position it reached.
-
-This is how a caller reads on past an adaptor, and how an adaptor over a
-source that must be closed is ended: `close(detach(f))`.
+### fn Filtering.next
 
 ```rust
-fn detach<It canbe linear, T, [E]>(it: Taking<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
+fn Filtering.next<It canbe linear, T, [E]>(t: Mut Filtering<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
 ```
 
-Ends a [`Taking`](#struct-taking) and answers its source, at the position it reached.
-
-This is how a caller reads on past an adaptor, and how an adaptor over a
-source that must be closed is ended: `close(detach(t))`.
-
-```rust
-fn detach<It canbe linear, T, [E]>(it: TakingWhile<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
-```
-
-Ends a [`TakingWhile`](#struct-takingwhile) and answers its source, at the position it reached.
-
-This is how a caller reads on past an adaptor, and how an adaptor over a
-source that must be closed is ended: `close(detach(t))`.
-
-```rust
-fn detach<It canbe linear, T, [E]>(it: Skipping<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
-```
-
-Ends a [`Skipping`](#struct-skipping) and answers its source, at the position it reached.
-
-This is how a caller reads on past an adaptor, and how an adaptor over a
-source that must be closed is ended: `close(detach(s))`.
-
-```rust
-fn detach<It canbe linear, T, [E]>(it: SkippingWhile<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
-```
-
-Ends a [`SkippingWhile`](#struct-skippingwhile) and answers its source, at the position it
-reached.
-
-This is how a caller reads on past an adaptor, and how an adaptor over a
-source that must be closed is ended: `close(detach(s))`.
+Pulls elements from the source until the predicate accepts one, and
+answers it.
 
 ### fn filtering
 
@@ -538,8 +484,28 @@ for x in filtering(iter(xs), (x) -> x > 2) {
 
 **Parameters**
 
-- `it` — the source, which the adaptor takes over (see [`detach`](#fn-detach))
+- `it` — the source, which the adaptor takes over (see [`detach`](#fn-mappingdetach))
 - `keep` — answers `true` for an element to emit
+
+### fn Filtering.detach
+
+```rust
+fn Filtering.detach<It canbe linear, T, [E]>(it: Filtering<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
+```
+
+Ends a [`Filtering`](#struct-filtering) and answers its source, at the position it reached.
+
+This is how a caller reads on past an adaptor, and how an adaptor over a
+source that must be closed is ended: `close(detach(f))`.
+
+### fn Taking.next
+
+```rust
+fn Taking.next<It canbe linear, T, [E]>(t: Mut Taking<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
+```
+
+Answers the source's next element, or the end once enough have been
+taken. The source is not touched after that.
 
 ### fn taking
 
@@ -560,8 +526,28 @@ for x in taking(iter(xs), 2) {
 
 **Parameters**
 
-- `it` — the source, which the adaptor takes over (see [`detach`](#fn-detach))
+- `it` — the source, which the adaptor takes over (see [`detach`](#fn-mappingdetach))
 - `n` — how many elements to emit at most; none if it is 0 or less
+
+### fn Taking.detach
+
+```rust
+fn Taking.detach<It canbe linear, T, [E]>(it: Taking<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
+```
+
+Ends a [`Taking`](#struct-taking) and answers its source, at the position it reached.
+
+This is how a caller reads on past an adaptor, and how an adaptor over a
+source that must be closed is ended: `close(detach(t))`.
+
+### fn TakingWhile.next
+
+```rust
+fn TakingWhile.next<It canbe linear, T, [E]>(t: Mut TakingWhile<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
+```
+
+Answers the source's next element if the predicate accepts it, and the
+end from the first one it refuses.
 
 ### fn taking_while
 
@@ -571,7 +557,7 @@ fn taking_while<It canbe linear, T, [E]>(it: It(?i), keep: (T in ?e) [E] -> Bool
 
 An iterator over the elements of another iterator up to the first one a
 predicate refuses. That element is read from the source but not emitted,
-so a source resumed with [`detach`](#fn-detach) continues after it.
+so a source resumed with [`detach`](#fn-mappingdetach) continues after it.
 
 ```rust
 let xs = List(1, 2, 5, 3)
@@ -582,8 +568,28 @@ for x in taking_while(iter(xs), (x) -> x < 4) {
 
 **Parameters**
 
-- `it` — the source, which the adaptor takes over (see [`detach`](#fn-detach))
+- `it` — the source, which the adaptor takes over (see [`detach`](#fn-mappingdetach))
 - `keep` — answers `true` while elements should be emitted
+
+### fn TakingWhile.detach
+
+```rust
+fn TakingWhile.detach<It canbe linear, T, [E]>(it: TakingWhile<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
+```
+
+Ends a [`TakingWhile`](#struct-takingwhile) and answers its source, at the position it reached.
+
+This is how a caller reads on past an adaptor, and how an adaptor over a
+source that must be closed is ended: `close(detach(t))`.
+
+### fn Skipping.next
+
+```rust
+fn Skipping.next<It canbe linear, T, [E]>(t: Mut Skipping<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
+```
+
+Discards the elements still to be skipped, if any, and answers the
+source's next element.
 
 ### fn skipping
 
@@ -604,8 +610,29 @@ for x in skipping(iter(xs), 2) {
 
 **Parameters**
 
-- `it` — the source, which the adaptor takes over (see [`detach`](#fn-detach))
+- `it` — the source, which the adaptor takes over (see [`detach`](#fn-mappingdetach))
 - `n` — how many elements to skip; none if it is 0 or less
+
+### fn Skipping.detach
+
+```rust
+fn Skipping.detach<It canbe linear, T, [E]>(it: Skipping<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
+```
+
+Ends a [`Skipping`](#struct-skipping) and answers its source, at the position it reached.
+
+This is how a caller reads on past an adaptor, and how an adaptor over a
+source that must be closed is ended: `close(detach(s))`.
+
+### fn SkippingWhile.next
+
+```rust
+fn SkippingWhile.next<It canbe linear, T, [E]>(t: Mut SkippingWhile<It, T, [E]>(?i, ?e)) [E] -> (T in ?e)? => t: Mut
+```
+
+On the first call, discards elements until the predicate refuses one
+and answers that one; after that, answers the source's elements as they
+come.
 
 ### fn skipping_while
 
@@ -626,8 +653,20 @@ for x in skipping_while(iter(xs), (x) -> x < 4) {
 
 **Parameters**
 
-- `it` — the source, which the adaptor takes over (see [`detach`](#fn-detach))
+- `it` — the source, which the adaptor takes over (see [`detach`](#fn-mappingdetach))
 - `skip` — answers `true` for a leading element to discard
+
+### fn SkippingWhile.detach
+
+```rust
+fn SkippingWhile.detach<It canbe linear, T, [E]>(it: SkippingWhile<It, T, [E]>(?i, ?e)) [] -> It(?i) => !it
+```
+
+Ends a [`SkippingWhile`](#struct-skippingwhile) and answers its source, at the position it
+reached.
+
+This is how a caller reads on past an adaptor, and how an adaptor over a
+source that must be closed is ended: `close(detach(s))`.
 
 ### fn to_list
 

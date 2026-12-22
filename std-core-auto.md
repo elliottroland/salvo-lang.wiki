@@ -10,7 +10,7 @@ A type asks for them on the obligations it declares, and gets ordinary
 functions declared on the type, exactly as if it had written them:
 
 ```rust
-struct Point : Ordered<self> by auto, Hashed<self> by auto, ToStr<self> by auto {
+struct Point : Ordered<self> by auto/, Hashed<self> by auto/, ToStr<self> by auto/ {
     x: Int,
     y: Int
 }
@@ -37,12 +37,12 @@ declaration names its parameters as the group member does (`a` and `b`
 for `cmp` and `eq`, `value` for `hash` and `to_str`):
 
 ```rust
-struct Version : Eq<self> by auto {
+struct Version : Eq<self> by auto/ {
     major: Int,
     minor: Int
-
-    fn cmp(a: Version, b: Version) -> Int by auto
 }
+
+fn Version.cmp(a: Version, b: Version) -> Int by auto/cmp
 
 fn to_str(v: Version) [] -> Str => v {
     return "${v.major}.${v.minor}"
@@ -52,7 +52,7 @@ fn to_str(v: Version) [] -> Str => v {
 **What the functions mean.** For a struct, `cmp` is lexicographic in field
 declaration order, so the order of the fields is part of the meaning;
 `eq` and `hash` walk the same fields, so the three agree, as
-[`std.core.compare`](std-core-compare) requires. For a union, values in different arms order
+[`std/core/compare/`](std-core-compare) requires. For a union, values in different arms order
 by the arms' positions as the union is spelled where it is stamped (a named
 union among its arms is one arm), and values in the same arm by
 that arm's own function; `eq` and `hash` tell arms apart by their types, so
@@ -72,11 +72,11 @@ at the instance instead, where the row arm is one arm per member, in the
 order of the members' names, so two different members are unequal:
 
 ```rust
-struct Late : Eq<self> by auto { ms: Int }
-struct Lost : Eq<self> by auto { at: Int }
+struct Late : Eq<self> by auto/ { ms: Int }
+struct Lost : Eq<self> by auto/ { at: Int }
 type Outcome<T, ...E> = Done T ?| Fail ...E
 
-fn eq(a: Outcome<Int, Late | Lost>, b: Outcome<Int, Late | Lost>) -> Bool by eq@auto
+fn eq(a: Outcome<Int, Late | Lost>, b: Outcome<Int, Late | Lost>) -> Bool by auto/eq
 ```
 
 **Where errors land.** Each function calls the same function on every
@@ -88,70 +88,47 @@ key that can change while a collection holds it corrupts the collection.
 
 How a compile-time function like these is written is the Compile-time
 functions topic; what their bodies may know about a type is
-[`std.core.comptime`](std-core-comptime).
+[`std/core/comptime/`](std-core-comptime).
 
 ## Contents
 
 | | Name | Summary |
 |---|---|---|
-| fn | [`cmp`](#fn-cmp) | Orders two struct values field by field, in declaration order: the first field that differs decides, and two values whose fields all tie are equal. |
-| fn | [`eq`](#fn-eq) | Whether two struct values are equal: every field equal, by its own type's `eq`, checked in declaration order and stopping at the first that differs. |
-| fn | [`hash`](#fn-hash) | The hash of a struct value, folding its fields' own hashes in declaration order with `mix_hash`. |
-| fn | [`to_str`](#fn-to_str) | The text of a struct value in the shape of its literal, `Point { x: 1, y: 2 }`, identical on both backends. |
+| fn | [`Struct.cmp`](#fn-structcmp) | Orders two struct values field by field, in declaration order: the first field that differs decides, and two values whose fields all tie are equal. |
+| fn | [`Struct.eq`](#fn-structeq) | Whether two struct values are equal: every field equal, by its own type's `eq`, checked in declaration order and stopping at the first that differs. |
+| fn | [`Struct.hash`](#fn-structhash) | The hash of a struct value, folding its fields' own hashes in declaration order with `mix_hash`. |
+| fn | [`Struct.to_str`](#fn-structto_str) | The text of a struct value in the shape of its literal, `Point { x: 1, y: 2 }`, identical on both backends. |
+| fn | [`Union.cmp`](#fn-unioncmp) | Orders two values of a union: by the position of their arms as the union is spelled where it is stamped, and two values in the same arm by that arm's own `cmp`. |
+| fn | [`Union.eq`](#fn-unioneq) | Whether two values of a union are equal: in the same arm, which is the same type, and equal by that arm's own `eq`. |
+| fn | [`Union.hash`](#fn-unionhash) | The hash of a value of a union: a constant of its arm's type, mixed with the arm's own hash of the value, so it does not depend on the order the union is spelled in. |
+| fn | [`Union.to_str`](#fn-unionto_str) | The text of a value of a union: the text of the arm it holds, by that arm's own `to_str`, or `None` for the `None` arm. |
 
 ## Functions
 
-### fn cmp
+### fn Struct.cmp
 
 ```rust
-comptime fn cmp<T is Struct>(a: T, b: T) [] -> Int
+comptime fn Struct.cmp<T is Struct>(a: T, b: T) [] -> Int
 ```
 
 Orders two struct values field by field, in declaration order: the first
 field that differs decides, and two values whose fields all tie are
 equal. Each field is compared with its own type's `cmp`.
 
-```rust
-comptime fn cmp<T is Union>(a: T, b: T) [] -> Int
-```
-
-Orders two values of a union: by the position of their arms as the union
-is spelled where it is stamped, and two values in the same arm by that
-arm's own `cmp`. Two `None`s tie. A named union among the arms is one arm,
-ordered by its own `cmp`.
+### fn Struct.eq
 
 ```rust
-struct Manual : Ordered<self> by auto, Hashed<self> by auto { note: Str }
-struct Imported : Ordered<self> by auto, Hashed<self> by auto { feed: Str, n: Int }
-type Source = Manual | Imported : Ordered<self> by auto, Hashed<self> by auto
-```
-
-Each arm needs a `cmp` of its own (and an `eq` and a `hash` for
-`Hashed`), here also from `by auto`. Stamped at the union written out,
-`fn cmp(a: Imported | Manual, b: Imported | Manual) -> Int by auto`
-orders an `Imported` first.
-
-### fn eq
-
-```rust
-comptime fn eq<T is Struct>(a: T, b: T) [] -> Bool
+comptime fn Struct.eq<T is Struct>(a: T, b: T) [] -> Bool
 ```
 
 Whether two struct values are equal: every field equal, by its own type's
 `eq`, checked in declaration order and stopping at the first that
 differs.
 
-```rust
-comptime fn eq<T is Union>(a: T, b: T) [] -> Bool
-```
-
-Whether two values of a union are equal: in the same arm, which is the
-same type, and equal by that arm's own `eq`. Two `None`s are equal.
-
-### fn hash
+### fn Struct.hash
 
 ```rust
-comptime fn hash<T is Struct>(value: T) [] -> Long
+comptime fn Struct.hash<T is Struct>(value: T) [] -> Long
 ```
 
 The hash of a struct value, folding its fields' own hashes in declaration
@@ -161,18 +138,10 @@ A `canbe Mut` struct is refused: a key that can change while a container
 holds it corrupts the container's lookup, so only an immutable struct may
 be one. Write the `hash` by hand if you need one anyway.
 
-```rust
-comptime fn hash<T is Union>(value: T) [] -> Long
-```
-
-The hash of a value of a union: a constant of its arm's type, mixed with
-the arm's own hash of the value, so it does not depend on the order the
-union is spelled in.
-
-### fn to_str
+### fn Struct.to_str
 
 ```rust
-comptime fn to_str<T is Struct>(value: T) [] -> Str
+comptime fn Struct.to_str<T is Struct>(value: T) [] -> Str
 ```
 
 The text of a struct value in the shape of its literal,
@@ -183,8 +152,51 @@ the basic types natively, a nested struct by its own `to_str` (which it
 must have). The language fixes the format, rather than leaving it to each
 backend's own debug text, so that a program prints the same everywhere.
 
+### fn Union.cmp
+
 ```rust
-comptime fn to_str<T is Union>(value: T) [] -> Str
+comptime fn Union.cmp<T is Union>(a: T, b: T) [] -> Int
+```
+
+Orders two values of a union: by the position of their arms as the union
+is spelled where it is stamped, and two values in the same arm by that
+arm's own `cmp`. Two `None`s tie. A named union among the arms is one arm,
+ordered by its own `cmp`.
+
+```rust
+struct Manual : Ordered<self> by auto/, Hashed<self> by auto/ { note: Str }
+struct Imported : Ordered<self> by auto/, Hashed<self> by auto/ { feed: Str, n: Int }
+type Source = Manual | Imported : Ordered<self> by auto/, Hashed<self> by auto/
+```
+
+Each arm needs a `cmp` of its own (and an `eq` and a `hash` for
+`Hashed`), here also from `by auto`. Stamped at the union written out,
+`fn cmp(a: Imported | Manual, b: Imported | Manual) -> Int by auto`
+orders an `Imported` first.
+
+### fn Union.eq
+
+```rust
+comptime fn Union.eq<T is Union>(a: T, b: T) [] -> Bool
+```
+
+Whether two values of a union are equal: in the same arm, which is the
+same type, and equal by that arm's own `eq`. Two `None`s are equal.
+
+### fn Union.hash
+
+```rust
+comptime fn Union.hash<T is Union>(value: T) [] -> Long
+```
+
+The hash of a value of a union: a constant of its arm's type, mixed with
+the arm's own hash of the value, so it does not depend on the order the
+union is spelled in.
+
+### fn Union.to_str
+
+```rust
+comptime fn Union.to_str<T is Union>(value: T) [] -> Str
 ```
 
 The text of a value of a union: the text of the arm it holds, by

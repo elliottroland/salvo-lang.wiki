@@ -8,7 +8,7 @@ Text: the `Str` type and everything a program does with one. Part of
 A `Str` is an **immutable** sequence of characters. A function here that
 "changes" a string ([`replace`](#fn-replace), [`trim`](#fn-trim), [`to_upper`](#fn-to_upper)) answers a new string and
 leaves its argument as it was. To build a string piece by piece, ask for a
-`Mut Str`: `Mut Str(...)` makes one, and [`append`](#fn-append), [`set`](#fn-set) and [`clear`](#fn-clear) change it in
+`Mut Str`: `Mut Str(...)` makes one, and [`append`](#fn-strappend), [`set`](#fn-set) and [`clear`](#fn-clear) change it in
 place. A `Mut Str` can be passed wherever a `Str` is expected, so every
 reading function works on it too.
 
@@ -23,8 +23,8 @@ append(out, ", world")
 println(out)                                           // Hello, world
 ```
 
-**Indexes count characters, not bytes.** [`size`](#fn-size), [`char_at`](#fn-char_at), [`substr`](#fn-substr),
-[`index_of`](#fn-index_of) and [`set`](#fn-set) all count characters, and `for c in text` walks one
+**Indexes count characters, not bytes.** [`size`](#fn-size), [`char_at`](#fn-strchar_at), [`substr`](#fn-strsubstr),
+[`index_of`](#fn-strindex_of) and [`set`](#fn-set) all count characters, and `for c in text` walks one
 `Char` at a time. [`byte_size`](#fn-byte_size) is the one function that counts bytes: the
 length of the text in UTF-8, which is the unit file offsets are in. The
 two differ as soon as the text leaves ASCII:
@@ -66,14 +66,16 @@ point, the same order on every backend.
 | struct | [`Span`](#struct-span) | A half-open range of indexes: `start` inclusive, `end` exclusive. |
 | qualifier | [`SpanOf`](#qualifier-spanof) | The claim that a [`Span`](#struct-span) lies within one particular string: `0 <= start <= end <= size(str)`. |
 | fns | [`FromStr`](#fns-fromstr) | The types that can be read from a string, as an implicit group: `?FromStr<T>` on a function declares `?from_str: (s: Str) -> T?`, found at the call site. |
-| fn | [`Str`](#fn-str) | Makes a mutable string holding `parts`, concatenated in order. |
+| fn | [`Str.Mut.new`](#fn-strmutnew) | Makes a mutable string holding `parts`, concatenated in order. |
 | fn | [`size`](#fn-size) | The number of characters in `str`. |
 | fn | [`byte_size`](#fn-byte_size) | The number of **bytes** `str` takes in UTF-8. |
-| fn | [`char_at`](#fn-char_at) | The character at `index`, or `None` when `index` is negative or not less than [`size`](#fn-size). |
+| fn | [`Str.char_at`](#fn-strchar_at) | The character at `index`, or `None` when `index` is negative or not less than [`size`](#fn-size). |
+| fn | [`Idx.char_at`](#fn-idxchar_at) | The character at `index`, with no `None` to handle: `index` is proven to lie within `str`. |
 | fn | [`iter`](#fn-iter) | A fresh iterator over the characters of `str`, in order. |
 | fn | [`next`](#fn-next) | Answers the character at the iterator's position and moves past it, or answers the end once every character has been emitted. |
 | fn | [`split`](#fn-split) | Splits `str` around every occurrence of `sep`, and answers the parts in order, without the separators. |
-| fn | [`index_of`](#fn-index_of) | The index of the first occurrence of `needle` in `str`, or `None` when it does not occur. |
+| fn | [`Str.index_of`](#fn-strindex_of) | The index of the first occurrence of `needle` in `str`, or `None` when it does not occur. |
+| fn | [`Str.index_of_from`](#fn-strindex_of_from) | [`index_of`](#fn-strindex_of) from a starting point: the index of the first occurrence of `needle` at or after `from`, or `None`. |
 | fn | [`last_index_of`](#fn-last_index_of) | The index of the last occurrence of `needle` in `str`, or `None` when it does not occur. |
 | fn | [`replace`](#fn-replace) | `str` with every occurrence of `from` replaced by `to`. |
 | fn | [`trim_start`](#fn-trim_start) | `str` without its leading whitespace. |
@@ -84,7 +86,8 @@ point, the same order on every backend.
 | fn | [`trim`](#fn-trim) | `str` without its leading and trailing whitespace. |
 | fn | [`trim_prefix`](#fn-trim_prefix) | `str` without a leading `prefix`. |
 | fn | [`trim_suffix`](#fn-trim_suffix) | `str` without a trailing `suffix`, or unchanged when it does not end with one. |
-| fn | [`substr`](#fn-substr) | The characters of `str` from `start` (inclusive) to `end` (exclusive), as a slice of `str`, or `None` when that range does not lie within the string. |
+| fn | [`Str.substr`](#fn-strsubstr) | The characters of `str` from `start` (inclusive) to `end` (exclusive), as a slice of `str`, or `None` when that range does not lie within the string. |
+| fn | [`SpanOf.substr`](#fn-spanofsubstr) | The characters of `str` that a proven span covers, as a slice of `str`. |
 | fn | [`to_upper`](#fn-to_upper) | `str` with every character in upper case. |
 | fn | [`to_lower`](#fn-to_lower) | `str` with every character in lower case. |
 | fn | [`join`](#fn-join) | `parts` concatenated in order, with `sep` between each two. |
@@ -92,8 +95,13 @@ point, the same order on every backend.
 | fn | [`parse_long`](#fn-parse_long) | The `Long` `str` spells in decimal, or `None`: an optional sign and digits, nothing else (no whitespace, no `_`, no `L` suffix). |
 | fn | [`parse_double`](#fn-parse_double) | The `Double` `str` spells in decimal, or `None`. |
 | fn | [`parse_bool`](#fn-parse_bool) | `true` for `"true"`, `false` for `"false"`, and `None` for anything else: the two spellings Salvo writes, and no others (no `yes`, no `1`, no `True`). |
-| fn | [`from_str`](#fn-from_str) | The value `s` spells, of the type the result is wanted as, or `None`. |
-| fn | [`append`](#fn-append) | Appends `text` to the end of `str`, in place. |
+| fn | [`Str.from_str`](#fn-strfrom_str) | The value `s` spells, of the type the result is wanted as, or `None`. |
+| fn | [`Int.from_str`](#fn-intfrom_str) |  |
+| fn | [`Long.from_str`](#fn-longfrom_str) |  |
+| fn | [`Double.from_str`](#fn-doublefrom_str) |  |
+| fn | [`Bool.from_str`](#fn-boolfrom_str) |  |
+| fn | [`Str.append`](#fn-strappend) | Appends `text` to the end of `str`, in place. |
+| fn | [`Str.append_char`](#fn-strappend_char) | Appends the one character `char` to the end of `str`, in place, without making a string of it first. |
 | fn | [`set`](#fn-set) | Replaces the character at `index` with `chr`, and answers whether it did. |
 | fn | [`clear`](#fn-clear) | Removes every character from `str`, so the same builder can be filled again. |
 | fn | [`is_empty`](#fn-is_empty) | Whether `str` has no characters. |
@@ -114,7 +122,7 @@ platform type Str canbe Mut : Iter<self, StrIter, Char>
 ```
 
 A string of characters, immutable once made. A `Mut Str` is a string
-under construction: change it with [`append`](#fn-append), [`set`](#fn-set) and [`clear`](#fn-clear), and pass
+under construction: change it with [`append`](#fn-strappend), [`set`](#fn-set) and [`clear`](#fn-clear), and pass
 it anywhere a `Str` is read. On the Kotlin backend that passing converts
 the builder to a string, which copies its text.
 
@@ -175,7 +183,7 @@ The claim that a [`Span`](#struct-span) lies within one particular string: `0 <=
 <= end <= size(str)`.
 
 Test it once, with `sp is SpanOf(text)`, and the span then slices that
-string through the [`substr`](#fn-substr) that answers a plain `Str`, with no `None` to
+string through the [`substr`](#fn-strsubstr) that answers a plain `Str`, with no `None` to
 handle at each use. The span is checked as a whole, because one of the
 facts relates its two fields to each other.
 
@@ -213,10 +221,10 @@ fn use_it() [] -> Int {
 
 ## Functions
 
-### fn Str
+### fn Str.Mut.new
 
 ```rust
-fn Mut Str(...parts: Array<Str>) [] -> Mut Str
+fn Str.Mut.new(...parts: Array<Str>) [] -> Mut Str
 ```
 
 Makes a mutable string holding `parts`, concatenated in order. `Mut
@@ -258,10 +266,10 @@ where the other was meant puts an offset in the wrong place.
 let n = byte_size("héllo")                             // 6
 ```
 
-### fn char_at
+### fn Str.char_at
 
 ```rust
-fn char_at(str: Str, index: Int) [] -> Char?
+fn Str.char_at(str: Str, index: Int) [] -> Char?
 ```
 
 The character at `index`, or `None` when `index` is negative or not less
@@ -272,8 +280,10 @@ let c = char_at("abc", 1)                              // 'b'
 let none = char_at("abc", 3)                           // None
 ```
 
+### fn Idx.char_at
+
 ```rust
-fn char_at(str: Str, index: Idx(str) Int) [] -> Char
+fn Idx.char_at(str: Str, index: Idx(str) Int) [] -> Char
 ```
 
 The character at `index`, with no `None` to handle: `index` is proven to
@@ -282,7 +292,7 @@ lie within `str`.
 An `Idx(str) Int` is an `Int` the program has tested against this string,
 with `i is Idx(str)`, `assert!(i is Idx(str))` or a loop condition such as
 `while ++i is Idx(str)`, so `0 <= index < size(str)` is known where the
-call is made. An index that has not been tested calls the [`char_at`](#fn-char_at) above,
+call is made. An index that has not been tested calls the [`char_at`](#fn-strchar_at) above,
 which answers `Char?`. The read still checks the bound, as that one does.
 
 ```rust
@@ -290,8 +300,8 @@ let text = "salvo"
 let out = Mut Str()
 let i = -1
 while ++i is Idx(text) {
-    append(out, char_at(text, i))
-    append(out, '.')
+    append_char(out, char_at(text, i))
+    append_char(out, '.')
 }
 println(out)                                           // s.a.l.v.o.
 ```
@@ -336,10 +346,10 @@ let parts = split("a,b,,c", ",")                       // [a, b, , c]
 let whole = split("abc", ";")                          // [abc]
 ```
 
-### fn index_of
+### fn Str.index_of
 
 ```rust
-fn index_of(str: Str, needle: Str) [] -> Int?
+fn Str.index_of(str: Str, needle: Str) [] -> Int?
 ```
 
 The index of the first occurrence of `needle` in `str`, or `None` when it
@@ -350,16 +360,18 @@ let at = index_of("banana", "an")                      // 1
 let none = index_of("banana", "x")                     // None
 ```
 
+### fn Str.index_of_from
+
 ```rust
-fn index_of(str: Str, needle: Str, from: Int) [] -> Int?
+fn Str.index_of_from(str: Str, needle: Str, from: Int) [] -> Int?
 ```
 
-[`index_of`](#fn-index_of) from a starting point: the index of the first occurrence of
+[`index_of`](#fn-strindex_of) from a starting point: the index of the first occurrence of
 `needle` at or after `from`, or `None`. A `from` below 0 searches from the
 start.
 
 ```rust
-let second = index_of("banana", "an", 2)               // 3
+let second = index_of_from("banana", "an", 2)         // 3
 ```
 
 ### fn last_index_of
@@ -467,10 +479,10 @@ with one.
 let stem = trim_suffix("notes.txt", ".txt")            // "notes"
 ```
 
-### fn substr
+### fn Str.substr
 
 ```rust
-fn substr(str: Str, start: Int, end: Int) [] -> (Str in str)?
+fn Str.substr(str: Str, start: Int, end: Int) [] -> (Str in str)?
 ```
 
 The characters of `str` from `start` (inclusive) to `end` (exclusive), as
@@ -485,7 +497,7 @@ valid while `str` is, so a change to the variable holding `str` ends it.
 `start == end` is an empty string. A negative `start`, an `end` past the
 string's [`size`](#fn-size) or an `end` before `start` is `None`. To slice without
 the optional, prove the range first with [`SpanOf`](#qualifier-spanof) and call the other
-[`substr`](#fn-substr).
+[`substr`](#fn-strsubstr).
 
 ```rust
 let name = "salvo"
@@ -494,13 +506,15 @@ let out = substr(name, 2, 9)                           // None
 let own: Str? = copy(mid)                              // an owned "alv"
 ```
 
+### fn SpanOf.substr
+
 ```rust
-fn substr(str: Str, at: SpanOf(str) Span) [] -> Str in str
+fn SpanOf.substr(str: Str, at: SpanOf(str) Span) [] -> Str in str
 ```
 
 The characters of `str` that a proven span covers, as a slice of `str`.
 The [`SpanOf`](#qualifier-spanof) claim already says the range fits, so the answer is a `Str`
-rather than a `Str?`; like the other [`substr`](#fn-substr), it is a view of `str`, and
+rather than a `Str?`; like the other [`substr`](#fn-strsubstr), it is a view of `str`, and
 `copy` makes an owned one.
 
 ### fn to_upper
@@ -582,10 +596,10 @@ fn parse_bool(str: Str) [] -> Bool?
 the two spellings Salvo writes, and no others (no `yes`, no `1`, no
 `True`).
 
-### fn from_str
+### fn Str.from_str
 
 ```rust
-fn from_str(s: Str) [] -> Str?
+fn Str.from_str(s: Str) [] -> Str?
 ```
 
 The value `s` spells, of the type the result is wanted as, or `None`.
@@ -602,26 +616,34 @@ let ratio: Double? = from_str("0.5")                   // 0.5
 let on: Bool? = from_str("yes")                        // None
 ```
 
+### fn Int.from_str
+
 ```rust
-fn from_str(s: Str) [] -> Int?
+fn Int.from_str(s: Str) [] -> Int?
 ```
 
+### fn Long.from_str
+
 ```rust
-fn from_str(s: Str) [] -> Long?
+fn Long.from_str(s: Str) [] -> Long?
 ```
 
+### fn Double.from_str
+
 ```rust
-fn from_str(s: Str) [] -> Double?
+fn Double.from_str(s: Str) [] -> Double?
 ```
 
+### fn Bool.from_str
+
 ```rust
-fn from_str(s: Str) [] -> Bool?
+fn Bool.from_str(s: Str) [] -> Bool?
 ```
 
-### fn append
+### fn Str.append
 
 ```rust
-fn append(str: Mut Str, text: Str) [] -> None => str: Mut
+fn Str.append(str: Mut Str, text: Str) [] -> None => str: Mut
 ```
 
 Appends `text` to the end of `str`, in place.
@@ -632,8 +654,10 @@ append(path, "/log")
 println(path)                                          // /var/log
 ```
 
+### fn Str.append_char
+
 ```rust
-fn append(str: Mut Str, char: Char) [] -> None => str: Mut
+fn Str.append_char(str: Mut Str, char: Char) [] -> None => str: Mut
 ```
 
 Appends the one character `char` to the end of `str`, in place, without
@@ -642,7 +666,7 @@ held before.
 
 ```rust
 let word = Mut Str("ca")
-append(word, 't')
+append_char(word, 't')
 println(word)                                          // cat
 ```
 
@@ -655,7 +679,7 @@ fn set(str: Mut Str, index: Int, chr: Char) [] -> Bool => str: Mut
 Replaces the character at `index` with `chr`, and answers whether it did.
 
 Out of range it writes nothing and answers `false`: the string never
-grows here, which is what [`append`](#fn-append) is for. Ignore the answer where the
+grows here, which is what [`append`](#fn-strappend) is for. Ignore the answer where the
 index is known to be good.
 
 ```rust

@@ -15,9 +15,9 @@ declared `fn sum(...xs: Array<Int>)` gets its arguments as an array, and
 
 An array is also the type of a **slice**: a run of consecutive elements
 of an array or a list, seen as one value without copying it. The range
-step `arr[from..to]` and [`slice`](#fn-slice) answer one, a projection of the place it
+step `arr[from..to]` and [`slice`](#fn-arrayslice) answer one, a projection of the place it
 views (`Array<T> in xs`, or `Mut Array<T> in xs` from a `Mut`
-root): `slice(xs)[i]` is the element `xs[from + i]` itself, a write
+root): `slice_all(xs)[i]` is the element `xs[from + i]` itself, a write
 through a `Mut` slice is a write to its root, and a function written over
 `Array<T>` takes a whole array, a slice of one, and a slice of a list
 alike.
@@ -46,7 +46,7 @@ reassignment) ends the slice, as it ends every projection of the root;
 a write through it does not. Two slices into one root are assumed to
 overlap until a `Disjoint` test proves them apart.
 
-**Out of range is a trap.** A range step or [`slice`](#fn-slice) whose bounds are not
+**Out of range is a trap.** A range step or [`slice`](#fn-arrayslice) whose bounds are not
 `0 <= from <= to <= size` stops the program, as a subscript out of range
 does: `salvo: index out of range at <module>:<line>:<col>`.
 
@@ -70,8 +70,12 @@ longer holds; [`drain`](#fn-drain) is how such an array ends.
 | fn | [`iter`](#fn-iter) | A new iterator over an array's elements, front to back. |
 | fn | [`next`](#fn-next) | Advances the iterator: the element at its position, or the end of the array. |
 | fn | [`drain`](#fn-drain) | Consumes an array and hands each element to `each`, in order. |
-| fn | [`range_step`](#fn-range_step) | The run of an array's elements from one index up to (not including) another: what the range step `array[from..to]` means. |
-| fn | [`slice`](#fn-slice) | A slice of an array: the elements from one index up to (not including) another, viewed in place, as `array[from..to]` is. |
+| fn | [`Array.range_step`](#fn-arrayrange_step) | The run of an array's elements from one index up to (not including) another: what the range step `array[from..to]` means. |
+| fn | [`Mut.range_step`](#fn-mutrange_step) | [`range_step`](#fn-arrayrange_step) over a `Mut` array: the run may be written through. |
+| fn | [`Array.slice`](#fn-arrayslice) | A slice of an array: the elements from one index up to (not including) another, viewed in place, as `array[from..to]` is. |
+| fn | [`Mut.slice`](#fn-mutslice) | [`slice`](#fn-arrayslice) over a `Mut` array: the slice may be written through. |
+| fn | [`Array.slice_all`](#fn-arrayslice_all) | The whole array as a slice: what a function over a slice is handed to work on every element. |
+| fn | [`Mut.slice_all`](#fn-mutslice_all) | [`slice`](#fn-arrayslice) of the whole of a `Mut` array, which may be written through. |
 | fn | [`disjoint`](#fn-disjoint) | Whether two slices share no element: the test `Disjoint` runs for array slices. |
 | fn | [`swap`](#fn-swap) | Exchanges two elements of an array in place. |
 | fn | [`sort`](#fn-sort) | Puts an array's elements in the order an ordering gives, in place. |
@@ -91,7 +95,7 @@ struct ArrayIter<T> canbe Mut : Next<self, T in l>
 The iterator [`iter`](#fn-iter) answers over an array: the array, borrowed, and the
 position of the next element.
 
-It is the array form of [`std.core.list`](std-core-list)'s [`ListIter`](std-core-list#struct-listiter).
+It is the array form of [`std/core/list/`](std-core-list)'s [`ListIter`](std-core-list#struct-listiter).
 
 **Fields**
 
@@ -199,7 +203,7 @@ A new iterator over an array's elements, front to back. The array is
 borrowed, not moved, and each element is borrowed from it.
 
 A `for` over an array needs no `iter`; pass `iter(arr)` where a function
-asks for an iterator, such as those in [`std.core.seq`](std-core-seq).
+asks for an iterator, such as those in [`std/core/seq/`](std-core-seq).
 
 ```rust
 let xs = array_of(1, 2, 3, 4)
@@ -240,10 +244,10 @@ fn print_all(...xs: Array<Int>) [Console] -> None => !xs {
 - `items` — the array, moved into the call
 - `each` — consumes one element; its effects are the call's
 
-### fn range_step
+### fn Array.range_step
 
 ```rust
-fn range_step<T>(array: Array<T>, from: Int, to: Int) [] -> Array<T> in array
+fn Array.range_step<T>(array: Array<T>, from: Int, to: Int) [] -> Array<T> in array
 ```
 
 The run of an array's elements from one index up to (not including)
@@ -251,18 +255,20 @@ another: what the range step `array[from..to]` means.
 
 The answer is a projection of the run, not a copy: its element `i` is the
 array's element `from + i`. Bounds outside `0 <= from <= to <= size` trap.
-The step is spelled `array[from..to]`; [`slice`](#fn-slice) is the same as a function.
+The step is spelled `array[from..to]`; [`slice`](#fn-arrayslice) is the same as a function.
 
 ```rust
 let xs = array_of(1, 2, 3, 4)
 let mid = xs[1..3]                                   // [2, 3]
 ```
 
+### fn Mut.range_step
+
 ```rust
-fn range_step<T>(array: Mut Array<T>, from: Int, to: Int) [] -> Mut Array<T> in array
+fn Mut.range_step<T>(array: Mut Array<T>, from: Int, to: Int) [] -> Mut Array<T> in array
 ```
 
-[`range_step`](#fn-range_step) over a `Mut` array: the run may be written through.
+[`range_step`](#fn-arrayrange_step) over a `Mut` array: the run may be written through.
 
 ```rust
 let xs = array_of(1, 2, 3, 4)
@@ -270,10 +276,10 @@ let tail = xs[2..4]
 tail[0] = 9                                          // xs: [1, 2, 9, 4]
 ```
 
-### fn slice
+### fn Array.slice
 
 ```rust
-fn slice<T>(array: Array<T>, from: Int, to: Int) [] -> Array<T> in array
+fn Array.slice<T>(array: Array<T>, from: Int, to: Int) [] -> Array<T> in array
 ```
 
 A slice of an array: the elements from one index up to (not including)
@@ -286,24 +292,30 @@ let xs = array_of(5, 6, 7)
 let front = slice(xs, 0, 2)                          // [5, 6]
 ```
 
+### fn Mut.slice
+
 ```rust
-fn slice<T>(array: Mut Array<T>, from: Int, to: Int) [] -> Mut Array<T> in array
+fn Mut.slice<T>(array: Mut Array<T>, from: Int, to: Int) [] -> Mut Array<T> in array
 ```
 
-[`slice`](#fn-slice) over a `Mut` array: the slice may be written through.
+[`slice`](#fn-arrayslice) over a `Mut` array: the slice may be written through.
+
+### fn Array.slice_all
 
 ```rust
-fn slice<T>(array: Array<T>) [] -> Array<T> in array
+fn Array.slice_all<T>(array: Array<T>) [] -> Array<T> in array
 ```
 
 The whole array as a slice: what a function over a slice is handed to
 work on every element.
 
+### fn Mut.slice_all
+
 ```rust
-fn slice<T>(array: Mut Array<T>) [] -> Mut Array<T> in array
+fn Mut.slice_all<T>(array: Mut Array<T>) [] -> Mut Array<T> in array
 ```
 
-[`slice`](#fn-slice) of the whole of a `Mut` array, which may be written through.
+[`slice`](#fn-arrayslice) of the whole of a `Mut` array, which may be written through.
 
 ### fn disjoint
 

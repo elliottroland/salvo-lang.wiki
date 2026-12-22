@@ -10,7 +10,7 @@ exit says `[Process]`, `main` provides the host's exit with
 `use HostProcess()`, and a test can provide a handler that records the
 status instead.
 
-Not part of `std.core`, so it is imported: `import std.process`.
+Not part of `std.core`, so it is imported: `import std/process/`.
 
 ```rust
 fn usage() [Console, Process] -> Never {

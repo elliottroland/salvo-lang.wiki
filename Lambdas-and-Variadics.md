@@ -154,7 +154,7 @@ fn longer(s: Str) -> Bool { return size(s) > 2 }
 let vs = filter(iter(ws), (s) -> size(s) > 1)   // a Mut List<Str in ws>
 any(vs, longer)                                 // fine: `longer` keeps `s`
 let short = filter(vs, longer)
-let m = to_map(vs, (v) -> (v, size(v)))         // std's `hash` and `eq` of `Str` read the keys
+let m = to_map_by(vs, (v) -> (v, size(v)))      // std's `hash` and `eq` of `Str` read the keys
 ```
 
 A function that **consumes** its parameter (`=> !s`) does not fit: it would
@@ -354,14 +354,14 @@ passed to them may log, count or print:
 
 * `map`, `reduce`, `filter` over an iterator, and the lazy adaptors
   (`mapping`, `filtering`, `taking_while`, `skipping_while`), whose callbacks
-  run as the adaptor is driven ([std.core.seq](std-core-seq));
+  run as the adaptor is driven ([std/core/seq](std-core-seq));
 * `any`, `all`, `count`, `find_first`, `find_last`, `partition`,
   `remove_front_while`, `remove_back_while`, `update`, `drain`, and the `_by`
   builders written in Salvo (`list_by`, `deque_by`)
-  ([std.core.list](std-core-list),
-  [std.core.deque](std-core-deque));
-* `to_map` ([std.core.map](std-core-map)) and `map2`
-  ([std.core.result](std-core-result));
+  ([std/core/list](std-core-list),
+  [std/core/deque](std-core-deque));
+* `to_map` ([std/core/map](std-core-map)) and `map2`
+  ([std/core/result](std-core-result));
 * the ones std implements on the platform (`filter` over a list, `set_by`,
   `map_by`): the host takes the callback pure, and std's wrapper hands it
   one that passes the pack. `array_by` takes one as well.
@@ -390,14 +390,15 @@ fn max(...ints: Array<Int>) -> Int? {
 ```
 
 Variadic arguments are assigned the remainder left after the non-variadic
-arguments are assigned. For example, we might write the following overload
-for the above function:
+arguments are assigned. For example, we might write the following function
+beside the one above, in a namespace of its own (two functions of one name in
+one namespace are an error):
 
 ```rust
 // Guaranteed to have a maximum, because the first argument is given
-fn max(first: Int, ...rest: Array<Int>) -> Int {
+fn Given.max(first: Int, ...rest: Array<Int>) -> Int {
     // `...rest` spreads the array into the call. A spread can only supply a
-    // variadic tail, never the required `first`, so this calls the overload above.
+    // variadic tail, never the required `first`, so this calls the function above.
     let rest_max: Int? = max(...rest)
     if rest_max is Int && rest_max > first {
         // Because of the `is Int` check, `rest_max` is an `Int` in this block

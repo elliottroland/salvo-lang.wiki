@@ -19,8 +19,8 @@ struct Point {
     y: Int
 }
 
-// Written by `by random` from the fields' own generators.
-fn gen() -> Gen<Point> by random
+// Written by `by random/` from the fields' own generators.
+fn gen() -> Gen<Point> by random/
 
 // Or by hand, from std's generators and combinators.
 fn small_points() -> Gen<Point> {
@@ -41,7 +41,7 @@ A generator built from these shrinks toward simple values by itself.
 One built from `long` directly should keep to the same rule.
 
 **Where it lives.** This module is visible in every test annex without an
-import, as [`std.test`](std-test) is. When the file also imports `std.random`, write
+import, as [`std/test/`](std-test) is. When the file also imports `std.random`, write
 `by test.random`, since `random` then names two modules.
 
 ## Contents
@@ -66,7 +66,22 @@ import, as [`std.test`](std-test) is. When the file also imports `std.random`, w
 | fn | [`one_of`](#fn-one_of) | One of `gs`, chosen evenly, then drawn from: the first for a zero draw. |
 | fn | [`weighted`](#fn-weighted) | One of `gs`, chosen by weight, then drawn from: `weighted((9, common), (1, rare))` takes `common` nine times in ten. |
 | fn | [`list_of`](#fn-list_of) | Lists of `g`'s values: empty for a zero draw, mostly short, at most 64 elements, shorter the deeper they are nested. |
-| fn | [`gen`](#fn-gen) | `Int`s: small ones mostly, `0`, `1`, `-1` and both extremes one draw in eight; `0` for a zero draw. |
+| fn | [`Int.gen`](#fn-intgen) | `Int`s: small ones mostly, `0`, `1`, `-1` and both extremes one draw in eight; `0` for a zero draw. |
+| fn | [`Long.gen`](#fn-longgen) | `Long`s: as the `Int`s are, over 64 bits. |
+| fn | [`Double.gen`](#fn-doublegen) | `Double`s: a whole part as the `Int`s are plus a fraction, and one draw in eight `0.0`, `-0.0`, `1.0`, `-1.0`, `NaN`, `Infinity` or `-Infinity`. |
+| fn | [`Bool.gen`](#fn-boolgen) | `Bool`s: `false` for a zero draw. |
+| fn | [`Byte.gen`](#fn-bytegen) | `Byte`s, `0` to `255`. |
+| fn | [`Char.gen`](#fn-chargen) | `Char`s: printable ASCII nine draws in ten (a space for a zero draw), and otherwise a tab, a newline or a letter beyond ASCII. |
+| fn | [`Str.gen`](#fn-strgen) | `Str`s: mostly short and printable ASCII, sometimes with a tab, a newline or text beyond ASCII (an emoji included); empty for a zero draw. |
+| fn | [`Bytes.gen`](#fn-bytesgen) | `Bytes`: mostly short; empty for a zero draw. |
+| fn | [`List.gen`](#fn-listgen) | Lists of the element type's values: empty for a zero draw, mostly short. |
+| fn | [`Mut.gen`](#fn-mutgen) | Mutable lists of the element type's values, as `gen` for `List<T>` makes them: for a property that changes its list. |
+| fn | [`Option.gen`](#fn-optiongen) | Optional values: `None` one draw in four, and for a zero draw. |
+| fn | [`NonEmpty.gen`](#fn-nonemptygen) | Lists with at least one element: one for a zero draw. |
+| fn | [`InRange.gen`](#fn-inrangegen) | `Int`s in `lo` to `hi`, both included: either end one draw in four, `lo` for a zero draw. |
+| fn | [`Idx.gen`](#fn-idxgen) | Valid indices of `list`: `0` for a zero draw. |
+| fn | [`Struct.gen`](#fn-structgen) | The generator of a struct, from its fields' own: `fn gen() -> Gen<Point> by random/`. |
+| fn | [`Union.gen`](#fn-uniongen) | The generator of a union, from its arms' own: an arm chosen evenly among the arms as spelled where it is stamped (a named union among them spelled out in place), then drawn by [`draw`](#fn-draw) at its type. |
 
 ## Types
 
@@ -271,10 +286,10 @@ fn list_of<T>(g: Gen<T>) [] -> Gen<List<T>> => !g
 Lists of `g`'s values: empty for a zero draw, mostly short, at most 64
 elements, shorter the deeper they are nested.
 
-### fn gen
+### fn Int.gen
 
 ```rust
-fn gen() [] -> Gen<Int>
+fn Int.gen() [] -> Gen<Int>
 ```
 
 `Int`s: small ones mostly, `0`, `1`, `-1` and both extremes one draw in
@@ -282,53 +297,69 @@ eight; `0` for a zero draw. The extremes are a draw away from the small
 numbers, so a failure shrinks to the smallest number that fails rather
 than to an extreme.
 
+### fn Long.gen
+
 ```rust
-fn gen() [] -> Gen<Long>
+fn Long.gen() [] -> Gen<Long>
 ```
 
 `Long`s: as the `Int`s are, over 64 bits.
 
+### fn Double.gen
+
 ```rust
-fn gen() [] -> Gen<Double>
+fn Double.gen() [] -> Gen<Double>
 ```
 
 `Double`s: a whole part as the `Int`s are plus a fraction, and one draw in
 eight `0.0`, `-0.0`, `1.0`, `-1.0`, `NaN`, `Infinity` or `-Infinity`.
 
+### fn Bool.gen
+
 ```rust
-fn gen() [] -> Gen<Bool>
+fn Bool.gen() [] -> Gen<Bool>
 ```
 
 `Bool`s: `false` for a zero draw.
 
+### fn Byte.gen
+
 ```rust
-fn gen() [] -> Gen<Byte>
+fn Byte.gen() [] -> Gen<Byte>
 ```
 
 `Byte`s, `0` to `255`.
 
+### fn Char.gen
+
 ```rust
-fn gen() [] -> Gen<Char>
+fn Char.gen() [] -> Gen<Char>
 ```
 
 `Char`s: printable ASCII nine draws in ten (a space for a zero draw), and
 otherwise a tab, a newline or a letter beyond ASCII.
 
+### fn Str.gen
+
 ```rust
-fn gen() [] -> Gen<Str>
+fn Str.gen() [] -> Gen<Str>
 ```
 
 `Str`s: mostly short and printable ASCII, sometimes with a tab, a newline
 or text beyond ASCII (an emoji included); empty for a zero draw.
 
+### fn Bytes.gen
+
 ```rust
-fn gen() [] -> Gen<Bytes>
+fn Bytes.gen() [] -> Gen<Bytes>
 ```
 
 `Bytes`: mostly short; empty for a zero draw.
 
+### fn List.gen
+
 ```rust
-fn gen<T>(gen: () -> Gen<T>) [] -> Gen<List<T>>
+fn List.gen<T>(gen: () -> Gen<T>) [] -> Gen<List<T>>
 ```
 
 Lists of the element type's values: empty for a zero draw, mostly short.
@@ -337,8 +368,10 @@ Lists of the element type's values: empty for a zero draw, mostly short.
 
 - `gen` — found at the call site: the element type's generator
 
+### fn Mut.gen
+
 ```rust
-fn gen<T>(gen: () -> Gen<T>) [] -> Gen<Mut List<T>>
+fn Mut.gen<T>(gen: () -> Gen<T>) [] -> Gen<Mut List<T>>
 ```
 
 Mutable lists of the element type's values, as `gen` for `List<T>` makes
@@ -348,8 +381,10 @@ them: for a property that changes its list.
 
 - `gen` — found at the call site: the element type's generator
 
+### fn Option.gen
+
 ```rust
-fn gen<T>(gen: () -> Gen<T>) [] -> Gen<T?>
+fn Option.gen<T>(gen: () -> Gen<T>) [] -> Gen<T?>
 ```
 
 Optional values: `None` one draw in four, and for a zero draw.
@@ -358,8 +393,10 @@ Optional values: `None` one draw in four, and for a zero draw.
 
 - `gen` — found at the call site: the value type's generator
 
+### fn NonEmpty.gen
+
 ```rust
-fn gen<T>(gen: () -> Gen<T>) [] -> Gen<NonEmpty List<T>>
+fn NonEmpty.gen<T>(gen: () -> Gen<T>) [] -> Gen<NonEmpty List<T>>
 ```
 
 Lists with at least one element: one for a zero draw.
@@ -368,31 +405,39 @@ Lists with at least one element: one for a zero draw.
 
 - `gen` — found at the call site: the element type's generator
 
+### fn InRange.gen
+
 ```rust
-fn gen(lo: Int, hi: Int) [] -> Gen<InRange(lo, hi) Int>
+fn InRange.gen(lo: Int, hi: Int) [] -> Gen<InRange(lo, hi) Int>
 ```
 
 `Int`s in `lo` to `hi`, both included: either end one draw in four, `lo`
 for a zero draw. Called with the constants of the type it makes:
 `let g: Gen<InRange(1, 6) Int> = gen(1, 6)`.
 
+### fn Idx.gen
+
 ```rust
-fn gen<T>(list: NonEmpty List<T>) [] -> Gen<Idx(list) Int>
+fn Idx.gen<T>(list: NonEmpty List<T>) [] -> Gen<Idx(list) Int>
 ```
 
 Valid indices of `list`: `0` for a zero draw. Called with the list the
 indices are of: `let g: Gen<Idx(xs) Int> = gen(xs)`.
 
+### fn Struct.gen
+
 ```rust
-comptime fn gen<T is Struct>() [] -> Gen<T>
+comptime fn Struct.gen<T is Struct>() [] -> Gen<T>
 ```
 
 The generator of a struct, from its fields' own: `fn gen() -> Gen<Point>
-by random`. Each field is drawn by [draw] at its type, in declaration
+by random/`. Each field is drawn by [draw] at its type, in declaration
 order, so every field's type needs a `gen` of its own.
 
+### fn Union.gen
+
 ```rust
-comptime fn gen<T is Union>() [] -> Gen<T>
+comptime fn Union.gen<T is Union>() [] -> Gen<T>
 ```
 
 The generator of a union, from its arms' own: an arm chosen evenly among

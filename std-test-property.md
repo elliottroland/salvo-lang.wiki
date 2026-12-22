@@ -21,7 +21,7 @@ test "reversing twice gives the list back" {
 ```
 
 **How a failure shrinks.** A run's randomness is a list of draws, and a
-generator maps smaller draws to simpler values ([`std.test.random`](std-test-random)). Once a
+generator maps smaller draws to simpler values ([`std/test/random/`](std-test-random)). Once a
 run fails, the driver replays the property over smaller lists of draws —
 shorter, with chunks removed or zeroed, with single draws halved — and
 keeps each that still fails, until nothing smaller does or 1,000 replays
@@ -77,6 +77,7 @@ of the first failure, then the final replay.
 - `steps: Int`
 - `shown: List<Str>` — The final replay's parameters and outcome.
 - `last: Str?`
+- `trace: List<Str>` — The final replay's error trace, one report line per element.
 
 ## Functions
 
@@ -122,7 +123,9 @@ fn record(run: Mut PropertyRun, failure: Str?, draws: List<Long>, shown: List<St
 ```
 
 Records how the run [`next_attempt`](#fn-next_attempt) readied went: its failure, or `None`;
-the draws it made; and, on the final replay, its parameters as text.
+the draws it made; and, on the final replay, its parameters as text. A
+failure is the packed text of [std/test/with_trace]: its message, and its
+error trace on the final replay.
 
 ### fn verdict
 

@@ -25,7 +25,7 @@ println("${size(table)} ${table}")       // 8 [-1, -1, -1, -1, -1, -1, -1, -1]
 holding a given value, and has no `add` or `remove`; growing one means
 building a bigger one and copying across. Since no write moves a
 boundary, an index proven in range with `i is Idx(buf)` stays proven
-across [`replace`](#fn-replace) and [`clear`](#fn-clear), and the total [`get`](#fn-get) at it answers the number
+across [`replace`](#fn-intbufferidxreplace) and [`clear`](#fn-intbufferclear), and the total [`get`](#fn-intbufferget) at it answers the number
 itself, with no optional.
 
 **A plain value.** An `IntBuffer` cannot be changed; a `Mut IntBuffer`,
@@ -39,17 +39,26 @@ buffer has no `==`, and no wire form, so it stays on its node.
 |---|---|---|
 | type | [`IntBuffer`](#type-intbuffer) | A fixed-length array of `Int`s, every slot written when it is made. |
 | type | [`LongBuffer`](#type-longbuffer) | A fixed-length array of `Long`s: [`IntBuffer`](#type-intbuffer) over `Long`. |
-| struct | [`IntBufferIter`](#struct-intbufferiter) | The iterator [`iter`](#fn-iter) answers over an `IntBuffer`: the buffer, borrowed, and the next slot. |
-| struct | [`LongBufferIter`](#struct-longbufferiter) | The iterator [`iter`](#fn-iter) answers over a `LongBuffer`: the buffer, borrowed, and the next slot. |
+| struct | [`IntBufferIter`](#struct-intbufferiter) | The iterator [`iter`](#fn-intbufferiter) answers over an `IntBuffer`: the buffer, borrowed, and the next slot. |
+| struct | [`LongBufferIter`](#struct-longbufferiter) | The iterator [`iter`](#fn-intbufferiter) answers over a `LongBuffer`: the buffer, borrowed, and the next slot. |
 | fn | [`int_buffer`](#fn-int_buffer) | Makes an `IntBuffer` of a given number of slots, every one holding a given value. |
 | fn | [`long_buffer`](#fn-long_buffer) | Makes a `LongBuffer`: [`int_buffer`](#fn-int_buffer) over `Long`. |
-| fn | [`size`](#fn-size) | The number of slots in the buffer. |
-| fn | [`get`](#fn-get) | The value in a slot, or `None` when the index is out of range at either end. |
-| fn | [`replace`](#fn-replace) | Writes a value into a slot at an index proven in range, and answers the value it held. |
-| fn | [`clear`](#fn-clear) | Sets every slot of the buffer to a value. |
-| fn | [`iter`](#fn-iter) | A fresh iterator over the buffer's slots, in order. |
-| fn | [`next`](#fn-next) | Answers the next slot's value and moves past it, or the end once every slot has been emitted. |
-| fn | [`to_str`](#fn-to_str) | The text form of a buffer, its slots in order as a list prints them, `[1, 2, 3]`: what `"${buf}"` prints. |
+| fn | [`IntBuffer.size`](#fn-intbuffersize) | The number of slots in the buffer. |
+| fn | [`LongBuffer.size`](#fn-longbuffersize) | The number of slots in a `LongBuffer`. |
+| fn | [`IntBuffer.get`](#fn-intbufferget) | The value in a slot, or `None` when the index is out of range at either end. |
+| fn | [`LongBuffer.get`](#fn-longbufferget) | The value in a slot of a `LongBuffer`, or `None` when the index is out of range. |
+| fn | [`IntBuffer.Idx.get`](#fn-intbufferidxget) | [`get`](#fn-intbufferget) at an index proven in range: answers the value itself. |
+| fn | [`LongBuffer.Idx.get`](#fn-longbufferidxget) | [`get`](#fn-intbufferget) on a `LongBuffer` at an index proven in range: answers the value itself. |
+| fn | [`IntBuffer.Idx.replace`](#fn-intbufferidxreplace) | Writes a value into a slot at an index proven in range, and answers the value it held. |
+| fn | [`LongBuffer.Idx.replace`](#fn-longbufferidxreplace) | [`replace`](#fn-intbufferidxreplace) on a `LongBuffer`. |
+| fn | [`IntBuffer.clear`](#fn-intbufferclear) | Sets every slot of the buffer to a value. |
+| fn | [`LongBuffer.clear`](#fn-longbufferclear) | [`clear`](#fn-intbufferclear) on a `LongBuffer`. |
+| fn | [`IntBuffer.iter`](#fn-intbufferiter) | A fresh iterator over the buffer's slots, in order. |
+| fn | [`IntBufferIter.next`](#fn-intbufferiternext) | Answers the next slot's value and moves past it, or the end once every slot has been emitted. |
+| fn | [`LongBuffer.iter`](#fn-longbufferiter) | [`iter`](#fn-intbufferiter) over a `LongBuffer`. |
+| fn | [`LongBufferIter.next`](#fn-longbufferiternext) | Answers the next slot's value of a `LongBuffer` walk and moves past it, or the end. |
+| fn | [`IntBuffer.to_str`](#fn-intbufferto_str) | The text form of a buffer, its slots in order as a list prints them, `[1, 2, 3]`: what `"${buf}"` prints. |
+| fn | [`LongBuffer.to_str`](#fn-longbufferto_str) | The text form of a `LongBuffer`, as [`to_str`](#fn-intbufferto_str) of an `IntBuffer`. |
 
 ## Types
 
@@ -79,7 +88,7 @@ A fixed-length array of `Long`s: [`IntBuffer`](#type-intbuffer) over `Long`.
 struct IntBufferIter canbe Mut : Next<self, Int>
 ```
 
-The iterator [`iter`](#fn-iter) answers over an `IntBuffer`: the buffer, borrowed,
+The iterator [`iter`](#fn-intbufferiter) answers over an `IntBuffer`: the buffer, borrowed,
 and the next slot.
 
 **Fields**
@@ -93,7 +102,7 @@ and the next slot.
 struct LongBufferIter canbe Mut : Next<self, Long>
 ```
 
-The iterator [`iter`](#fn-iter) answers over a `LongBuffer`: the buffer, borrowed,
+The iterator [`iter`](#fn-intbufferiter) answers over a `LongBuffer`: the buffer, borrowed,
 and the next slot.
 
 **Fields**
@@ -135,24 +144,26 @@ Makes a `LongBuffer`: [`int_buffer`](#fn-int_buffer) over `Long`.
 let b = long_buffer(2, 3L)               // [3, 3]
 ```
 
-### fn size
+### fn IntBuffer.size
 
 ```rust
-fn size(buf: IntBuffer) [] -> Int
+fn IntBuffer.size(buf: IntBuffer) [] -> Int
 ```
 
 The number of slots in the buffer.
 
+### fn LongBuffer.size
+
 ```rust
-fn size(buf: LongBuffer) [] -> Int
+fn LongBuffer.size(buf: LongBuffer) [] -> Int
 ```
 
 The number of slots in a `LongBuffer`.
 
-### fn get
+### fn IntBuffer.get
 
 ```rust
-fn get(buf: IntBuffer, index: Int) [] -> Int?
+fn IntBuffer.get(buf: IntBuffer, index: Int) [] -> Int?
 ```
 
 The value in a slot, or `None` when the index is out of range at either
@@ -167,18 +178,22 @@ let n = get(b, 0) ?: 0                   // 7
 let none = get(b, 3)                     // None
 ```
 
+### fn LongBuffer.get
+
 ```rust
-fn get(buf: LongBuffer, index: Int) [] -> Long?
+fn LongBuffer.get(buf: LongBuffer, index: Int) [] -> Long?
 ```
 
 The value in a slot of a `LongBuffer`, or `None` when the index is out
 of range.
 
+### fn IntBuffer.Idx.get
+
 ```rust
-fn get(buf: IntBuffer, index: Idx(buf) Int) [] -> Int
+fn IntBuffer.Idx.get(buf: IntBuffer, index: Idx(buf) Int) [] -> Int
 ```
 
-[`get`](#fn-get) at an index proven in range: answers the value itself.
+[`get`](#fn-intbufferget) at an index proven in range: answers the value itself.
 
 The fast path of a probe loop: no optional, and so on the JVM no boxed
 `Int`.
@@ -191,17 +206,19 @@ if i is Idx(b) {
 }
 ```
 
+### fn LongBuffer.Idx.get
+
 ```rust
-fn get(buf: LongBuffer, index: Idx(buf) Int) [] -> Long
+fn LongBuffer.Idx.get(buf: LongBuffer, index: Idx(buf) Int) [] -> Long
 ```
 
-[`get`](#fn-get) on a `LongBuffer` at an index proven in range: answers the value
+[`get`](#fn-intbufferget) on a `LongBuffer` at an index proven in range: answers the value
 itself.
 
-### fn replace
+### fn IntBuffer.Idx.replace
 
 ```rust
-fn replace(buf: Mut IntBuffer, index: Idx(buf) Int, value: Int) [] -> Int => buf: Mut
+fn IntBuffer.Idx.replace(buf: Mut IntBuffer, index: Idx(buf) Int, value: Int) [] -> Int => buf: Mut
 ```
 
 Writes a value into a slot at an index proven in range, and answers the
@@ -218,16 +235,18 @@ if i is Idx(b) {
 }
 ```
 
+### fn LongBuffer.Idx.replace
+
 ```rust
-fn replace(buf: Mut LongBuffer, index: Idx(buf) Int, value: Long) [] -> Long => buf: Mut
+fn LongBuffer.Idx.replace(buf: Mut LongBuffer, index: Idx(buf) Int, value: Long) [] -> Long => buf: Mut
 ```
 
-[`replace`](#fn-replace) on a `LongBuffer`.
+[`replace`](#fn-intbufferidxreplace) on a `LongBuffer`.
 
-### fn clear
+### fn IntBuffer.clear
 
 ```rust
-fn clear(buf: Mut IntBuffer, fill: Int) [] -> None => buf: Mut
+fn IntBuffer.clear(buf: Mut IntBuffer, fill: Int) [] -> None => buf: Mut
 ```
 
 Sets every slot of the buffer to a value.
@@ -239,16 +258,18 @@ let b = int_buffer(3, 1)
 clear(b, 0)                              // [0, 0, 0]
 ```
 
+### fn LongBuffer.clear
+
 ```rust
-fn clear(buf: Mut LongBuffer, fill: Long) [] -> None => buf: Mut
+fn LongBuffer.clear(buf: Mut LongBuffer, fill: Long) [] -> None => buf: Mut
 ```
 
-[`clear`](#fn-clear) on a `LongBuffer`.
+[`clear`](#fn-intbufferclear) on a `LongBuffer`.
 
-### fn iter
+### fn IntBuffer.iter
 
 ```rust
-fn iter(buf: IntBuffer) [] -> Mut IntBufferIter(buf)
+fn IntBuffer.iter(buf: IntBuffer) [] -> Mut IntBufferIter(buf)
 ```
 
 A fresh iterator over the buffer's slots, in order.
@@ -262,40 +283,46 @@ let b = int_buffer(3, 2)
 let total = reduce(iter(b), 0, (acc, x) -> acc + x)   // 6
 ```
 
-```rust
-fn iter(buf: LongBuffer) [] -> Mut LongBufferIter(buf)
-```
-
-[`iter`](#fn-iter) over a `LongBuffer`.
-
-### fn next
+### fn IntBufferIter.next
 
 ```rust
-fn next(p: Mut IntBufferIter(?b)) [] -> Int? => p: Mut
+fn IntBufferIter.next(p: Mut IntBufferIter(?b)) [] -> Int? => p: Mut
 ```
 
 Answers the next slot's value and moves past it, or the end once every
 slot has been emitted.
 
+### fn LongBuffer.iter
+
 ```rust
-fn next(p: Mut LongBufferIter(?b)) [] -> Long? => p: Mut
+fn LongBuffer.iter(buf: LongBuffer) [] -> Mut LongBufferIter(buf)
+```
+
+[`iter`](#fn-intbufferiter) over a `LongBuffer`.
+
+### fn LongBufferIter.next
+
+```rust
+fn LongBufferIter.next(p: Mut LongBufferIter(?b)) [] -> Long? => p: Mut
 ```
 
 Answers the next slot's value of a `LongBuffer` walk and moves past it,
 or the end.
 
-### fn to_str
+### fn IntBuffer.to_str
 
 ```rust
-fn to_str(buf: IntBuffer) [] -> Str
+fn IntBuffer.to_str(buf: IntBuffer) [] -> Str
 ```
 
 The text form of a buffer, its slots in order as a list prints them,
 `[1, 2, 3]`: what `"${buf}"` prints.
 
+### fn LongBuffer.to_str
+
 ```rust
-fn to_str(buf: LongBuffer) [] -> Str
+fn LongBuffer.to_str(buf: LongBuffer) [] -> Str
 ```
 
-The text form of a `LongBuffer`, as [`to_str`](#fn-to_str) of an `IntBuffer`.
+The text form of a `LongBuffer`, as [`to_str`](#fn-intbufferto_str) of an `IntBuffer`.
 
